@@ -52,12 +52,13 @@ inline double_parts double_extract_parts(double value)
     uint64_t const u64_float = *reinterpret_cast<uint64_t*>(&value);
 
     uint64_t mantissa_1 = 1u;
-    mantissa_1 <<= 51u;
+    mantissa_1 <<= 52u;                 // The implicit leading '1' bit.
 
     double_parts parts = {
-        .mantissa = mantissa_1 +          bit_manip::value_get(u64_float, 51u,  0u),
-        .exponent = static_cast<uint16_t>(bit_manip::value_get(u64_float, 62u, 52u)),
-        .sign     = static_cast<uint16_t>(bit_manip::value_get(u64_float, 63u, 63u)),
+        // bit_manip::value_get(value, bit_width, bit_pos_lo)
+        .mantissa = mantissa_1 +          bit_manip::value_get(u64_float, 52u,  0u),
+        .exponent = static_cast<uint16_t>(bit_manip::value_get(u64_float, 11u, 52u)),
+        .sign     = static_cast<uint16_t>(bit_manip::value_get(u64_float,  1u, 63u)),
     };
 
     return parts;

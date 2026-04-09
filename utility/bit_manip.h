@@ -8,7 +8,7 @@
 #pragma once
 
 #include <climits>
-#include <cstdlib>
+#include <cstdint>
 #include <limits>
 #include <type_traits>
 
@@ -61,19 +61,19 @@ auto bit_mask(bit_width_t bit_width, bit_pos_t bit_pos_lo) -> uint_type
 }
 
 /**
- * Sign extend a signed or unsigned integer value.
+ * Sign extend an unsigned integer value.
  *
  * @tparam uint_type The integer type of the integer value being passed in.
  * @note This must be an unsigned integer type.
  *
- * @param int_value The integer value to sign extend.
+ * @param uint_value The integer value to sign extend.
  * @param sign_pos  The bit position of the sign bit.
  *                  This will be one less than the bit-width of an integer
  *                  value.
  * @example sign_pos for uint32_t is 31u.
  * @example sign_pos for a 24-bit number is 23u.
  *
- * @return auto The sign extended version of the int_value passed in.
+ * @return The sign extended value as the signed counterpart of uint_type.
  */
 template <typename uint_type> constexpr inline
 auto sign_extend(uint_type uint_value, bit_pos_t sign_pos) ->
@@ -86,7 +86,7 @@ auto sign_extend(uint_type uint_value, bit_pos_t sign_pos) ->
     // sign cannot be applied. Return the original value.
     if (sign_pos >= sizeof(uint_value) * CHAR_BIT)
     {
-        return uint_value;
+        return static_cast<int_type>(uint_value);
     }
 
     uint_type sign_bit_mask = 1u;
@@ -98,7 +98,7 @@ auto sign_extend(uint_type uint_value, bit_pos_t sign_pos) ->
         // The sign bit value is set to '1' since it has tested as negative.
         // Subtract 1 from the sign_bit_mask sets all bits below the sign
         // bit to '1'. Invert the mask and OR with the original value to
-        // set all bits above the sign bit to '1'.
+        // set all bits above, and including, the sign bit to '1'.
         uint_type negative_mask = sign_bit_mask - 1u;
         uint_value |= ~negative_mask;
     }
@@ -107,13 +107,39 @@ auto sign_extend(uint_type uint_value, bit_pos_t sign_pos) ->
 }
 
 /**
+ * Sign extend an unsigned integer value; the sign bit position is
+ * specified, and range checked, at compile time.
+ *
+ * @tparam sign_pos  The bit position of the sign bit.
+ *                   This will be one less than the bit-width of an integer
+ *                   value.
+ * @tparam uint_type The integer type of the integer value being passed in.
+ *                   Deduced from uint_value; must be an unsigned type.
+ *
+ * @param uint_value The integer value to sign extend.
+ * @example sign_extend<31u>(uint32_value) for a 32-bit value.
+ * @example sign_extend<23u>(uint32_value) for a 24-bit value.
+ *
+ * @return The sign extended value as the signed counterpart of uint_type.
+ */
+template <bit_pos_t sign_pos, typename uint_type> constexpr inline
+auto sign_extend(uint_type uint_value) ->
+    typename std::make_signed<uint_type>::type
+{
+    static_assert(std::is_unsigned<uint_type>::value);
+    static_assert(sign_pos < sizeof(uint_type) * CHAR_BIT);
+
+    return sign_extend(uint_value, sign_pos);
+}
+
+/**
  * Set the bits with the value_set parameter within the bit positions
  * specified by bit_width, bit_pos_lo.
  *
  * @param int_type     int_value The initial value.
- * @param int_set_type value_set The integer value which is emplaced within
- *                               the parameter int_value to form the resulting
- *                               return value.
+ * @param int_set_type value_insert
+ *        The integer value which is emplaced within the parameter int_value
+ *        to form the resulting return value.
  * @param bit_width  Specifies the bit range width.
  * @param bit_pos_lo Specifies the bit range LSbit position.
  *
@@ -122,7 +148,7 @@ auto sign_extend(uint_type uint_value, bit_pos_t sign_pos) ->
  */
 template <typename int_type, typename int_set_type> constexpr inline
 auto value_set(int_type     int_value,
-               int_set_type value_set,
+               int_set_type value_insert,
                bit_width_t  bit_width,
                bit_pos_t    bit_pos_lo) -> int_type
 {
@@ -131,23 +157,23 @@ auto value_set(int_type     int_value,
     // It is intentional that u_value_set is of type uint_type.
     // It is going to be shifted into position within the bounds of
     // u_value_origin so it needs to be the same.
-    uint_type uint_value     = static_cast<uint_type>(int_value);
-    uint_type uint_value_set = static_cast<uint_type>(value_set);
+    uint_type uint_value        = static_cast<uint_type>(int_value);
+    uint_type uint_value_insert = static_cast<uint_type>(value_insert);
 
     uint_type const mask = bit_mask<uint_type>(bit_width, bit_pos_lo);
     uint_value &= ~mask;
 
     if (bit_pos_lo < sizeof(uint_type) * CHAR_BIT)
     {
-        uint_value_set <<= bit_pos_lo;
+        uint_value_insert <<= bit_pos_lo;
     }
     else
     {
-        uint_value_set = 0u;
+        uint_value_insert = 0u;
     }
 
-    uint_value_set &= mask;
-    uint_value |= uint_value_set;
+    uint_value_insert &= mask;
+    uint_value |= uint_value_insert;
     return static_cast<int_type>(uint_value);
 }
 
@@ -185,10 +211,14 @@ auto value_get(int_type    int_value,
         uint_value = 0u;
     }
 
-    if (std::is_signed<int_type>::value)
+    if constexpr (std::is_signed<int_type>::value)
     {
-        bit_pos_t const sign_pos = bit_width - 1u;
-        uint_value               = sign_extend(uint_value, sign_pos);
+        // A zero width field has no sign bit; it extracts as zero.
+        if (bit_width == 0u) { return 0; }
+
+        bit_pos_t const sign_pos      = static_cast<bit_pos_t>(bit_width - 1u);
+        int_type  const int_value_ext = sign_extend(uint_value, sign_pos);
+        uint_value = static_cast<uint_type>(int_value_ext);
     }
 
     return static_cast<int_type>(uint_value);
@@ -201,7 +231,7 @@ inline uint16_t endian_swap_16(uint16_t value)
     return __REV16(value);
 }
 
-inline uint16_t endian_swap_32(uint32_t value)
+inline uint32_t endian_swap_32(uint32_t value)
 {
     return __REV(value);
 }
@@ -210,10 +240,10 @@ inline uint16_t endian_swap_32(uint32_t value)
 
 constexpr inline uint16_t endian_swap_16(uint16_t value)
 {
-    return (value >> 8u) | (value << 8u);
+    return static_cast<uint16_t>((value >> 8u) | (value << 8u));
 }
 
-constexpr inline uint16_t endian_swap_32(uint32_t value)
+constexpr inline uint32_t endian_swap_32(uint32_t value)
 {
     return ((value >> 24) & 0x000000ff) | ((value << 8) & 0x00ff0000) |
            ((value << 24) & 0xff000000) | ((value >> 8) & 0x0000ff00);
