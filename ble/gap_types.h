@@ -22,7 +22,7 @@ namespace gap
  * @enum flags
  * @see CSS_v5 Supplement to Bluetooth Core Specification page 12
  *
- * Bit      Decription
+ * Bit      Description
  * 0        BLE Limited Discovery mode
  * 1        BLE General Discovery mode
  * 2        BR/EDR Not Supported                  (always 1)
@@ -59,8 +59,8 @@ enum flags : uint8_t
  * low energy UUIDs, appearance characteristics, class of device.
  *
  * Each of these are TLV (Type, Length Value) where the type is enumerated
- * in gap_type_t, the length is the length of the value octects (not including
- * the type octect) and the value is an array of octects of length 'L'.
+ * in gap_type_t, the length is the length of the value octets (not including
+ * the type octet) and the value is an array of octets of length 'L'.
  *
  * Supplement to the Bluetooth Core Specification, Part A:
  * https://www.bluetooth.com/specifications/bluetooth-core-specification
@@ -193,12 +193,12 @@ enum class type : uint8_t
     /**
      * 7 octets of BLE device address.
      * The 6 least significant Octets is the Device Address.
-     * The most sigificant octet, bit 0 indicates whether the address is
+     * The most significant octet, bit 0 indicates whether the address is
      *   0: public
      *   1: random
      * The other bits in the MSByte octet are reserved.
      */
-    device_dddress = 0x1B,
+    device_address = 0x1B,
 
     /// @see enum le_role
     role = 0x1C,
@@ -301,15 +301,15 @@ enum class pairing_failure : uint8_t
     passkey_entry_failed        = 0x01,
     oob_not_available           = 0x02,
     authentication_requirements = 0x03,
-    confirm_value_faied         = 0x04,
+    confirm_value_failed        = 0x04,
     pairing_not_supported       = 0x05,
     encryption_key_size         = 0x06,
-    command_not_supoorted       = 0x07,
+    command_not_supported       = 0x07,
     unspecified_reason          = 0x08,
     repeated_attempts           = 0x09,
     invalid_parameters          = 0x0a,
     dhkey_check_failed          = 0x0b,
-    numberic_comparison         = 0x0c,
+    numeric_comparison          = 0x0c,
     br_edr_pairing_in_progress  = 0x0d,
     br_edr_key_deriv_denied     = 0x0e,
 
@@ -520,4 +520,3 @@ using pass_key = std::array<uint8_t, 6u>;
 } // namespace security
 } // namespace gap
 } // namespace ble
-
