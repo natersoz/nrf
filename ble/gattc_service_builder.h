@@ -81,7 +81,8 @@ public:
       discovery_handle_range(ble::att::handle_invalid, ble::att::handle_invalid),
       discovery_iterator(),
       descriptor_handle_range(ble::att::handle_invalid, ble::att::handle_invalid),
-      completion_notification(nullptr)
+      completion_notification(nullptr),
+      discovery_in_progress(false)
     {
     }
 
@@ -100,7 +101,13 @@ public:
      *                          completion function is called.
      *
      * @return std::errc        Whether the call to the silicon vendor call
-     *                          was a success or failure.
+     *                          was a success or failure. In addition:
+     * @retval std::errc::operation_in_progress A discovery is in progress.
+     * @retval std::errc::device_or_resource_busy The services of a previous
+     *         discovery into another container have not been released.
+     * @retval std::errc::invalid_argument service_container is not empty;
+     *         call release_services() first.
+     * On failure no completion notification is made.
      */
     std::errc discover_services(uint16_t                      connection_handle,
                                 ble::gatt::service_container& service_container,
@@ -202,6 +209,24 @@ private:
      */
     ble::att::handle_range                              descriptor_handle_range;
     completion_notify*                                  completion_notification;
+
+    /// True from a successful discovery start until completion or release.
+    bool                                                discovery_in_progress;
+
+    using discovery_request =
+        std::errc (ble::gattc::discovery_operations::*)(uint16_t, uint16_t, uint16_t);
+
+    /**
+     * Check that a discovery may start, store the discovery state, then issue
+     * the request. The state is stored first since the response may arrive
+     * (in ISR context) before the request returns; it is restored on failure.
+     */
+    std::errc discovery_start(discovery_request                 request,
+                              uint16_t                          connection_handle,
+                              ble::gatt::service_container&     svc_container,
+                              uint16_t                          gatt_handle_first,
+                              uint16_t                          gatt_handle_last,
+                              completion_notify*                notify);
 
     /**
      * Starting at iter, find the next characteristic which has room for

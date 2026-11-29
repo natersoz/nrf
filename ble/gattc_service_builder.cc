@@ -47,42 +47,89 @@ static ble::gatt::attribute_type descriptor_type(ble::att::uuid const& uuid)
 }
 
 std::errc service_builder::discover_services(
-    uint16_t                            conenction_handle,
+    uint16_t                            connection_handle,
     ble::gatt::service_container&       svc_container,
     uint16_t                            gatt_handle_first,
     uint16_t                            gatt_handle_last,
     service_builder::completion_notify* notify)
 {
-    std::errc const error = this->service_discovery.discover_primary_services(
-        conenction_handle, gatt_handle_first, gatt_handle_last);
-
-    if (is_success(error))
-    {
-        this->service_container             = &svc_container;
-        this->discovery_handle_range.first  = gatt_handle_first;
-        this->discovery_handle_range.second = gatt_handle_last;
-        this->completion_notification       = notify;
-    }
-
-    return error;
+    return this->discovery_start(
+        &ble::gattc::discovery_operations::discover_primary_services,
+        connection_handle, svc_container,
+        gatt_handle_first, gatt_handle_last, notify);
 }
 
 std::errc service_builder::discover_attributes(
-    uint16_t                            conenction_handle,
+    uint16_t                            connection_handle,
     ble::gatt::service_container&       svc_container,
     uint16_t                            gatt_handle_first,
     uint16_t                            gatt_handle_last,
     service_builder::completion_notify* notify)
 {
-    std::errc const error = this->service_discovery.discover_attributes(
-        conenction_handle, gatt_handle_first, gatt_handle_last);
+    return this->discovery_start(
+        &ble::gattc::discovery_operations::discover_attributes,
+        connection_handle, svc_container,
+        gatt_handle_first, gatt_handle_last, notify);
+}
 
-    if (is_success(error))
+std::errc service_builder::discovery_start(
+    discovery_request                   request,
+    uint16_t                            connection_handle,
+    ble::gatt::service_container&       svc_container,
+    uint16_t                            gatt_handle_first,
+    uint16_t                            gatt_handle_last,
+    service_builder::completion_notify* notify)
+{
+    logger& logger = logger::instance();
+
+    if (this->discovery_in_progress)
     {
-        this->service_container             = &svc_container;
-        this->discovery_handle_range.first  = gatt_handle_first;
-        this->discovery_handle_range.second = gatt_handle_last;
-        this->completion_notification       = notify;
+        logger.warn("service_builder: discovery already in progress");
+        return std::errc::operation_in_progress;
+    }
+
+    if ((this->service_container != nullptr) &&
+        (this->service_container != &svc_container) &&
+        (not this->service_container->empty()))
+    {
+        // The services from a previous discovery must be returned to the
+        // free lists first; otherwise release_services() would lose them.
+        logger.warn("service_builder: previous services not released");
+        return std::errc::device_or_resource_busy;
+    }
+
+    if (not svc_container.empty())
+    {
+        logger.warn("service_builder: service container is not empty");
+        return std::errc::invalid_argument;
+    }
+
+    // Store the discovery state before issuing the request: the response is
+    // delivered in BLE ISR context and may arrive before the request returns.
+    ble::gatt::service_container* const container_prev = this->service_container;
+
+    this->service_container             = &svc_container;
+    this->discovery_handle_range.first  = gatt_handle_first;
+    this->discovery_handle_range.second = gatt_handle_last;
+    this->discovery_iterator            =
+        ble::gatt::service_container::discovery_iterator();
+    this->descriptor_handle_range.first  = ble::att::handle_invalid;
+    this->descriptor_handle_range.second = ble::att::handle_invalid;
+    this->completion_notification       = notify;
+    this->discovery_in_progress         = true;
+
+    std::errc const error = (this->service_discovery.*request)(
+        connection_handle, gatt_handle_first, gatt_handle_last);
+
+    if (not is_success(error))
+    {
+        // No discovery was started; restore the prior state. The client is
+        // informed by the return value, not by a completion notification.
+        this->service_container             = container_prev;
+        this->discovery_handle_range.first  = ble::att::handle_invalid;
+        this->discovery_handle_range.second = ble::att::handle_invalid;
+        this->completion_notification       = nullptr;
+        this->discovery_in_progress         = false;
     }
 
     return error;
@@ -101,6 +148,14 @@ void service_builder::service_discovered(
 
     char uuid_char_buffer[ble::att::uuid::conversion_length];
     uuid.to_chars(std::begin(uuid_char_buffer), std::end(uuid_char_buffer));
+
+    if (not this->discovery_in_progress)
+    {
+        // No discovery is in progress; ignore a stray response.
+        logger.warn("service discovered: 0x%04x: %s: not discovering",
+                    gatt_handle_first, uuid_char_buffer);
+        return;
+    }
 
     if (gatt_error == ble::att::error_code::success)
     {
@@ -227,6 +282,14 @@ void service_builder::characteristic_discovered(
     char uuid_char_buffer[ble::att::uuid::conversion_length];
     uuid.to_chars(std::begin(uuid_char_buffer), std::end(uuid_char_buffer));
 
+    if (not this->discovery_in_progress)
+    {
+        // No discovery is in progress; ignore a stray response.
+        logger.warn("characteristic discovered: 0x%04x: %s: not discovering",
+                    gatt_handle_declaration, uuid_char_buffer);
+        return;
+    }
+
     if (gatt_error == ble::att::error_code::success)
     {
         logger.debug("characteristic discovered: h:[0x%04x, 0x%04x]: %s",
@@ -337,7 +400,8 @@ void service_builder::descriptor_discovered(
     char uuid_char_buffer[ble::att::uuid::conversion_length];
     uuid.to_chars(std::begin(uuid_char_buffer), std::end(uuid_char_buffer));
 
-    if ((this->service_container == nullptr) ||
+    if ((not this->discovery_in_progress) ||
+        (this->service_container == nullptr) ||
         (this->discovery_iterator.service_container != this->service_container) ||
         (this->discovery_iterator == this->service_container->discovery_end()))
     {
@@ -445,6 +509,14 @@ void service_builder::attribute_discovered(
     char uuid_char_buffer[ble::att::uuid::conversion_length];
     uuid.to_chars(std::begin(uuid_char_buffer), std::end(uuid_char_buffer));
 
+    if (not this->discovery_in_progress)
+    {
+        // No discovery is in progress; ignore a stray response.
+        logger.warn("attribute discovered: 0x%04x: %s: not discovering",
+                    gatt_handle_attribute, uuid_char_buffer);
+        return;
+    }
+
     if (gatt_error == ble::att::error_code::success)
     {
         logger.debug("attribute discovered: 0x%04x: %s",
@@ -513,6 +585,7 @@ void service_builder::attribute_discovered(
         {
             // Attribute discovery complete. This concludes attribute discovery.
             logger.debug("attribute discovery complete");
+            this->discovery_in_progress = false;
         }
         else
         {
@@ -585,6 +658,7 @@ void service_builder::release_services()
     this->descriptor_handle_range.first  = ble::att::handle_invalid;
     this->descriptor_handle_range.second = ble::att::handle_invalid;
     this->completion_notification       = nullptr;
+    this->discovery_in_progress         = false;
 }
 
 void service_builder::descriptors_discover_next(
@@ -640,6 +714,8 @@ void service_builder::descriptors_discover_next(
 
 void service_builder::discovery_complete(ble::att::error_code error)
 {
+    this->discovery_in_progress = false;
+
     if (error == ble::att::error_code::success)
     {
         this->trim_discovery_handle_range();

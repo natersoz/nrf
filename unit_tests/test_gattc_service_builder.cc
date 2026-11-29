@@ -18,6 +18,7 @@
 #include <boost/uuid/string_generator.hpp>
 
 #include <array>
+#include <functional>
 #include <system_error>
 #include <vector>
 
@@ -49,8 +50,13 @@ std::ostream& operator<<(std::ostream& out, request const& req)
 struct fake_discovery_operations: public ble::gattc::discovery_operations
 {
     std::vector<request>    requests;
+    bool                    fail_services        = false;
     bool                    fail_characteristics = false;
     bool                    fail_descriptors     = false;
+
+    /// Called from within discover_primary_services(), before it returns;
+    /// simulates a response delivered in ISR context.
+    std::function<void()>   on_primary_services;
 
     std::errc record(request_type type, uint16_t first, uint16_t last, bool fail)
     {
@@ -60,7 +66,9 @@ struct fake_discovery_operations: public ble::gattc::discovery_operations
     }
 
     std::errc discover_primary_services(uint16_t, uint16_t first, uint16_t last) override {
-        return record(request_type::services, first, last, false);
+        std::errc const error = record(request_type::services, first, last, fail_services);
+        if (on_primary_services) { on_primary_services(); }
+        return error;
     }
     std::errc discover_service_relationships(uint16_t, uint16_t, uint16_t) override {
         return std::errc(0);
@@ -405,4 +413,114 @@ TEST_F(ServiceBuilderTest, ServiceEndHandleIsStoredAndReleased)
     {
         EXPECT_EQ(service.end_handle, ble::att::handle_invalid);
     }
+}
+
+TEST_F(ServiceBuilderTest, ResponseBeforeRequestReturns)
+{
+    // The first response arrives before discover_primary_services() returns.
+    operations.on_primary_services = [this]() {
+        operations.on_primary_services = nullptr;
+        builder.service_discovered(connection_handle, success, 0u,
+                                   0x0001u, 0xffffu, ble::att::uuid(0x1800u), true);
+    };
+
+    ASSERT_EQ(builder.discover_services(connection_handle, container,
+                                        ble::att::handle_minimum,
+                                        ble::att::handle_maximum,
+                                        &completion),
+              std::errc(0));
+
+    ASSERT_EQ(std::distance(container.begin(), container.end()), 1);
+    EXPECT_EQ(container.front().decl.handle, 0x0001u);
+    EXPECT_EQ(operations.requests.back(),
+              (request{request_type::characteristics, 0x0001u, 0xffffu}));
+}
+
+TEST_F(ServiceBuilderTest, NonEmptyContainerIsRejected)
+{
+    discover_services();
+    discover_characteristics();
+    ASSERT_FALSE(container.empty());
+
+    // Discovery is still in progress (descriptor discovery is pending).
+    EXPECT_EQ(builder.discover_services(connection_handle, container,
+                                        ble::att::handle_minimum,
+                                        ble::att::handle_maximum, &completion),
+              std::errc::operation_in_progress);
+
+    // Complete descriptor discovery for characteristics C and D.
+    builder.descriptor_discovered(connection_handle, not_found, 0x0009u,
+        ble::att::handle_maximum, ble::att::uuid(), true);
+    builder.descriptor_discovered(connection_handle, not_found, 0x000eu,
+        ble::att::handle_maximum, ble::att::uuid(), true);
+    ASSERT_EQ(completion.count, 1u);
+    size_t const request_count = operations.requests.size();
+
+    // Discovering into the same, populated, container is rejected.
+    EXPECT_EQ(builder.discover_services(connection_handle, container,
+                                        ble::att::handle_minimum,
+                                        ble::att::handle_maximum, &completion),
+              std::errc::invalid_argument);
+
+    // Discovering into another container before releasing is rejected.
+    ble::gatt::service_container other;
+    EXPECT_EQ(builder.discover_services(connection_handle, other,
+                                        ble::att::handle_minimum,
+                                        ble::att::handle_maximum, &completion),
+              std::errc::device_or_resource_busy);
+
+    // Rejected attempts issue no request.
+    EXPECT_EQ(operations.requests.size(), request_count);
+    EXPECT_EQ(completion.count, 1u);
+
+    // After release, discovery may start again.
+    builder.release_services();
+    EXPECT_EQ(builder.discover_services(connection_handle, container,
+                                        ble::att::handle_minimum,
+                                        ble::att::handle_maximum, &completion),
+              std::errc(0));
+}
+
+TEST_F(ServiceBuilderTest, FailedStartRestoresState)
+{
+    operations.fail_services = true;
+    EXPECT_NE(builder.discover_services(connection_handle, container,
+                                        ble::att::handle_minimum,
+                                        ble::att::handle_maximum, &completion),
+              std::errc(0));
+    EXPECT_EQ(completion.count, 0u);
+
+    // No discovery is in progress: a stray response is ignored.
+    builder.service_discovered(connection_handle, success, 0u,
+                               0x0001u, 0xffffu, ble::att::uuid(0x1800u), true);
+    EXPECT_TRUE(container.empty());
+    EXPECT_EQ(completion.count, 0u);
+
+    // A later attempt succeeds.
+    operations.fail_services = false;
+    EXPECT_EQ(builder.discover_services(connection_handle, container,
+                                        ble::att::handle_minimum,
+                                        ble::att::handle_maximum, &completion),
+              std::errc(0));
+}
+
+TEST_F(ServiceBuilderTest, ResponsesAfterCompletionAreIgnored)
+{
+    discover_services();
+    builder.characteristic_discovered(connection_handle, not_found, 0x0001u,
+        ble::att::handle_maximum, ble::att::handle_maximum,
+        ble::att::uuid(), ble::gatt::properties(), true);
+    ASSERT_EQ(completion.count, 1u);
+
+    builder.service_discovered(connection_handle, success, 0u,
+                               0x0010u, 0xffffu, ble::att::uuid(0x1801u), true);
+    builder.characteristic_discovered(connection_handle, success, 0u,
+        0x0002u, 0x0003u, ble::att::uuid(0x2a00u), ble::gatt::properties(), true);
+
+    EXPECT_EQ(std::distance(container.begin(), container.end()), 2);
+    for (auto const& service : container)
+    {
+        EXPECT_TRUE(service.characteristic_list.empty());
+    }
+    EXPECT_EQ(completion.count, 1u);
 }
