@@ -159,6 +159,30 @@ add_gtest(test_make_array
 
 add_gtest(test_observer
     test_observer.cc
+
+    # ble::profile::connectable and its aggregates.
+    ${PROJECT_ROOT}/ble/gap_connection.cc
+    ${PROJECT_ROOT}/ble/gap_connection_negotiation_state.cc
+    ${PROJECT_ROOT}/ble/gatts_event_observer.cc
+
+    ${PROJECT_ROOT}/ble/gatt_attribute.cc
+    ${PROJECT_ROOT}/ble/gatt_declaration.cc
+    ${PROJECT_ROOT}/ble/gatt_service.cc
+    ${PROJECT_ROOT}/ble/gatt_service_container.cc
+    ${PROJECT_ROOT}/ble/gatt_service_discovery_iterator.cc
+    ${PROJECT_ROOT}/ble/gatt_write_ostream.cc
+    ${PROJECT_ROOT}/ble/uuid.cc
+    ${PROJECT_ROOT}/ble/gatt_enum_types_strings.cc
+
+    ${PROJECT_ROOT}/utility/int_to_string.cc
+    ${PROJECT_ROOT}/utility/vwritef.cc
+    ${PROJECT_ROOT}/utility/format_conversion.cc
+    ${PROJECT_ROOT}/utility/write_data.cc
+
+    ${PROJECT_ROOT}/logger/logger.cc
+
+    assert_stubs.cc
+    rtc_stubs.cc
 )
 
 add_gtest(test_uuid
