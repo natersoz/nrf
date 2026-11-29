@@ -42,10 +42,12 @@ function(add_firmware_postbuild target)
 
     set_target_properties(${target} PROPERTIES ADDITIONAL_CLEAN_FILES "${BUILT_EXE_ARTIFACTS}")
 
-    message(DEBUG "Creating rm_linked_target for: '${target}'")
+    message(DEBUG "Creating rm_linked_target_${target} for: '${target}'")
     message(DEBUG ${BUILT_EXE_ARTIFACTS})
 
-    add_custom_target(rm_linked_target
+    # Target names are global across the build tree; suffix with ${target}
+    # so multiple firmware images can be configured in one build directory.
+    add_custom_target(rm_linked_target_${target}
         COMMAND ${CMAKE_COMMAND} -E remove
             "$<TARGET_FILE:${target}>"
             ${BUILT_EXE_ARTIFACTS}
@@ -53,9 +55,15 @@ function(add_firmware_postbuild target)
         VERBATIM
     )
 
-    add_custom_target(relink
-        COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR} --target rm_linked_target
+    add_custom_target(relink_${target}
+        COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR} --target rm_linked_target_${target}
         COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR} --target ${target}
     )
+
+    # 'relink' relinks every firmware image configured in this build tree.
+    if(NOT TARGET relink)
+        add_custom_target(relink)
+    endif()
+    add_dependencies(relink relink_${target})
 
 endfunction()
