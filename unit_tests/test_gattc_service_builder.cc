@@ -354,3 +354,55 @@ TEST_F(ServiceBuilderTest, ReleaseServicesReturnsAndResetsNodes)
     builder.descriptor_discovered(connection_handle, success, 0u, 0x000au,
         ble::att::uuid(ble::gatt::descriptor_type::characteristic_user_description), true);
 }
+
+TEST_F(ServiceBuilderTest, DroppedServiceCharacteristicsAreNotMisattributed)
+{
+    // Only one service node is available; the second service is dropped.
+    while (std::distance(builder.free_list.services.begin(),
+                         builder.free_list.services.end()) > 1)
+    {
+        builder.free_list.services.pop_back();
+    }
+
+    discover_services();
+    ASSERT_EQ(std::distance(container.begin(), container.end()), 1);
+    EXPECT_EQ(container.front().end_handle, 0x0005u);
+
+    discover_characteristics();
+
+    // Characteristics C and D (in the dropped service) are not attached to
+    // service 0x1800, which keeps only A and B.
+    ble::gatt::service const& service = container.front();
+    EXPECT_EQ(std::distance(service.characteristic_list.begin(),
+                            service.characteristic_list.end()), 2);
+
+    // B is the last characteristic of service 0x1800 and ends with it at
+    // 0x0005; it has no room for descriptors, so discovery completes.
+    EXPECT_EQ(completion.count, 1u);
+    EXPECT_EQ(completion.error, success);
+    for (auto const& req : operations.requests)
+    {
+        EXPECT_NE(req.type, request_type::descriptors);
+    }
+
+    // Restore the nodes removed above so TearDown() can clear them.
+    for (size_t index = 1u; index < services.size(); ++index)
+    {
+        builder.free_list.services.push_back(services[index]);
+    }
+}
+
+TEST_F(ServiceBuilderTest, ServiceEndHandleIsStoredAndReleased)
+{
+    discover_services();
+    auto iter = container.begin();
+    EXPECT_EQ(iter->end_handle, 0x0005u);
+    ++iter;
+    EXPECT_EQ(iter->end_handle, 0xffffu);
+
+    builder.release_services();
+    for (auto const& service : services)
+    {
+        EXPECT_EQ(service.end_handle, ble::att::handle_invalid);
+    }
+}

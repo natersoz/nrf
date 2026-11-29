@@ -50,6 +50,10 @@ ble::gatt::service* service_container::find_service(ble::gatt::service_type uuid
  * highest declaration handle which is <= handle. The container is not required
  * to be sorted by handle. Services whose handles are unassigned
  * (ble::att::handle_invalid) are ignored.
+ *
+ * If that service's end handle is known and the handle lies beyond it then
+ * the handle belongs to no service in the container (e.g. a service which
+ * was not added) and nullptr is returned.
  */
 ble::gatt::service const*
     service_container::find_service_by_handle(uint16_t handle) const
@@ -67,6 +71,13 @@ ble::gatt::service const*
         }
     }
 
+    if (service_assoc &&
+        (service_assoc->end_handle != ble::att::handle_invalid) &&
+        (handle > service_assoc->end_handle))
+    {
+        return nullptr;
+    }
+
     return service_assoc;
 }
 
@@ -77,9 +88,10 @@ ble::gatt::service* service_container::find_service_by_handle(uint16_t handle)
 }
 
 /**
- * The service handle range ends one before the next service declaration
- * handle; i.e. the smallest assigned service handle greater than this
- * service's handle. The container is not required to be sorted by handle.
+ * When the service end handle is known it ends the range.
+ * Otherwise the service handle range ends one before the next service
+ * declaration handle; i.e. the smallest assigned service handle greater than
+ * this service's handle. The container is not required to be sorted by handle.
  * Services with unassigned handles (ble::att::handle_invalid) are ignored.
  * If there is no following service the range ends at handle_maximum.
  */
@@ -87,6 +99,13 @@ ble::att::handle_range service_container::service_handle_range(
     ble::gatt::service const& service) const
 {
     uint16_t const handle_first = service.decl.handle;
+
+    if ((service.end_handle != ble::att::handle_invalid) &&
+        (service.end_handle >= handle_first))
+    {
+        return ble::att::handle_range(handle_first, service.end_handle);
+    }
+
     uint16_t handle_next = ble::att::handle_invalid;
 
     for (ble::gatt::service const& other : *this)

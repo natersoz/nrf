@@ -126,6 +126,14 @@ public:
     declaration decl;
     att::uuid   uuid;
 
+    /**
+     * The service end group handle: the last attribute handle belonging to
+     * this service. A GATT client learns it from primary service discovery.
+     * ble::att::handle_invalid when unknown, in which case the service is
+     * taken to end just before the next service declaration.
+     */
+    uint16_t    end_handle = ble::att::handle_invalid;
+
     attribute::list_type characteristic_list;
 
     using list_hook_type = boost::intrusive::list_member_hook<

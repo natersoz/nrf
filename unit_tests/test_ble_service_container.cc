@@ -279,3 +279,26 @@ TEST_F(ServiceContainerHandlesTest, IteratorsFromDifferentContainersDiffer)
     EXPECT_EQ(ble::gatt::service_container::discovery_iterator(),
               ble::gatt::service_container::discovery_iterator());
 }
+
+TEST_F(ServiceContainerHandlesTest, ServiceEndHandleBoundsLookups)
+{
+    // Service B actually ends at 0x0005; handles 0x0006, 0x0007 belong to
+    // a service which is not in the container.
+    service_b.end_handle = 0x0005u;
+    chr_b2.descriptor_list.clear();
+
+    EXPECT_EQ(container.service_handle_range(service_b),
+              ble::att::handle_range(0x0002u, 0x0005u));
+    EXPECT_EQ(container.find_service_by_handle(0x0005u), &service_b);
+    EXPECT_EQ(container.find_service_by_handle(0x0006u), nullptr);
+    EXPECT_EQ(container.find_service_by_handle(0x0007u), nullptr);
+    EXPECT_EQ(container.find_service_by_handle(0x0008u), &service_c);
+
+    // The last characteristic of service B ends with the service.
+    auto iter = container.discovery_begin();
+    ++iter;
+    EXPECT_EQ(&iter->characteristic, &chr_b2);
+    EXPECT_EQ(iter.handle_range(), ble::att::handle_range(0x0005u, 0x0005u));
+
+    service_b.end_handle = ble::att::handle_invalid;
+}

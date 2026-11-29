@@ -109,7 +109,9 @@ void service_builder::service_discovered(
 
         if (this->free_list.services.empty())
         {
-            logger.debug(
+            // The service is dropped. Its characteristics will not be found
+            // within any service since the service end handles are stored.
+            logger.error(
                 "service discovered: h: [0x%04x, 0x%04x]: %s, free list empty",
                 gatt_handle_first, gatt_handle_last, uuid_char_buffer);
         }
@@ -121,6 +123,7 @@ void service_builder::service_discovered(
             service.decl.attribute_type =
                 ble::gatt::attribute_type::primary_service;
             service.decl.handle = gatt_handle_first;
+            service.end_handle  = gatt_handle_last;
             this->service_container->push_back(service);
         }
     }
@@ -569,6 +572,7 @@ void service_builder::release_services()
             }
 
             service.decl.handle = ble::att::handle_invalid;
+            service.end_handle  = ble::att::handle_invalid;
             this->free_list.services.push_back(service);
         }
     }
