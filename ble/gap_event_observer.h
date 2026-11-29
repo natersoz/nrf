@@ -9,12 +9,15 @@
 #include "ble/hci_error_codes.h"
 #include "ble/gap_types.h"
 
+#include <boost/intrusive/list.hpp>
 #include <cstdint>
 
 namespace ble
 {
 namespace gap
 {
+
+class event_observable;
 
 /**
  * @interface ble::gap::event_observer
@@ -473,6 +476,16 @@ public:
             (void)peer_address;
             (void)rssi_dBm;
         }
+
+private:
+    using list_hook_type = boost::intrusive::list_member_hook<
+        boost::intrusive::link_mode<boost::intrusive::auto_unlink>
+    >;
+
+    /// Allows the observer to be attached to a ble::gap::event_observable.
+    list_hook_type hook;
+
+    friend class event_observable;
 };
 
 } // namespace gap
