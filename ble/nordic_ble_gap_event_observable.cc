@@ -110,7 +110,7 @@ void ble_gap_event_notify(
         break;
 
     case BLE_GAP_EVT_SEC_PARAMS_REQUEST:
-        /// @todo Nordic secific: Reply with sd_ble_gap_sec_params_reply.
+        /// @todo Nordic specific: Reply with sd_ble_gap_sec_params_reply.
         /// Receive ble_gap_evt_sec_params_request_t
         {
             ble_gap_sec_params_t const &sec_params =

@@ -69,7 +69,7 @@ static void event_notify(ble_evt_t const* ble_event_ptr)
  * receive them.
  *
  * @note While this is an extra layer of processing (we could call
- * nordic_ble_event_handler() driectly with this data) encapuslating this
+ * nordic_ble_event_handler() directly with this data) encapsulating this
  * stack event in one place makes sense.
  */
 static void nordic_stack_event_handler(void* context)
@@ -91,7 +91,7 @@ static void nordic_stack_event_handler(void* context)
         switch (event_result)
         {
         case NRF_SUCCESS:
-            // The event was recieved from the Noridc BLE stack. Process it.
+            // The event was received from the Nordic BLE stack. Process it.
             // Don't log anything here; debug logging will be handled in
             // nordic_ble_event_handler() which is dispatched in the section
             // ".sdh_ble_observers".
@@ -121,7 +121,7 @@ static void nordic_stack_event_handler(void* context)
             break;
 
         default:
-            // Uknown event_result code.
+            // Unknown event_result code.
             logger.error(
                 "nordic_stack_event_handler(): event result code: %u 0x%x",
                 event_result, event_result);

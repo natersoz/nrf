@@ -5,7 +5,7 @@ Custom Services within this repository of BLE classes will use the base UUID:
 0000-0000-BB9B-494C-86C6-052628E7D83F
 
 Reminder: UUIDs are big-endian. They are reversed to little endian when used
-with the Noridc softdevice.
+with the Nordic softdevice.
 
 Coding the base UUID:
 

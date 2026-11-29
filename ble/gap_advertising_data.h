@@ -52,8 +52,8 @@ public:
      *
      * @return att::length_t The length of the value portion of the LTV encoded
      * data.
-     * @note The length includes the type octect as well as the payload data
-     * length octets. It does not include the length octect itself.
+     * @note The length includes the type octet as well as the payload data
+     * length octets. It does not include the length octet itself.
      */
     att::length_t length() const { return this->ltv_pointer[offset_length]; };
 
@@ -177,7 +177,7 @@ public:
 
     /**
      * Supplying a data pointer, length to the ctor is typically used within the
-     * BLE central role. The advertsing data can be iterated and parsed.
+     * BLE central role. The advertising data can be iterated and parsed.
      *
      * @param adv_data The advertising data received from a scan.
      * @param length   The length of the advertising data received from a scan.

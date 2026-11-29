@@ -24,7 +24,7 @@ namespace att
 /**
  * The invalid attribute handle value.
  * @note This is different than the ble::gap::handle_invalid value.
- *       A conneciton handle value zero is expected and is normal.
+ *       A connection handle value zero is expected and is normal.
  * @see BLUETOOTH SPECIFICATION Version 5.0 | Vol 3, Part F page 2174
  *      3.2.2 Attribute Handle
  */
@@ -50,7 +50,7 @@ using handle_range = std::pair<uint16_t, uint16_t>;
 
 /**
  * @typedef ble::att::length_t
- * Define an attribute lenth type similar to std::size_t but for use with BLE.
+ * Define an attribute length type similar to std::size_t but for use with BLE.
  * @todo - make this size_t?
  */
 using length_t          = uint16_t;
@@ -261,7 +261,7 @@ struct find_by_type_value_request
     enum op_code    op_code;        ///< Always find_by_type_value_request (0x06).
     uint16_t        handle_start;   ///< First requested handle.
     uint16_t        handle_end;     ///< Last requested handle (inclusive).
-    uint16_t        attribute_type; ///< 2-octect UUID to find.
+    uint16_t        attribute_type; ///< 2-octet UUID to find.
     void const      *data;          ///< Attribute value to find.
     length_t        data_length;    ///< 0 to (ATT_MTU - 7)
 };
@@ -273,7 +273,7 @@ struct find_by_type_value_request
 struct find_by_type_value_response
 {
     enum op_code    op_code;        ///< Always find_by_type_value_response (0x07).
-    void const      *data;          ///< A list of handle informations.
+    void const      *data;          ///< A list of handle information.
     length_t        data_length;    ///< 4 to (ATT_MTU-1),
 };
 
@@ -286,7 +286,7 @@ struct read_by_type_request
     enum op_code    op_code;        ///< Always read_by_type_request (0x08).
     uint16_t        handle_start;   ///< First requested handle.
     uint16_t        handle_end;     ///< Last requested handle (inclusive).
-    uint16_t        attribute_type; ///< 2 or 16 octect UUID to find.
+    uint16_t        attribute_type; ///< 2 or 16 octet UUID to find.
                                     ///< @todo Should we represent this with
                                     ///< The type ble::uuid?
 };
@@ -366,7 +366,7 @@ struct read_by_group_type_request
     enum op_code    op_code;        ///< Always read_by_group_type_request (0x10).
     uint16_t        handle_start;   ///< First requested handle.
     uint16_t        handle_end;     ///< Last requested handle (inclusive).
-    uint16_t        attribute_type; ///< 2 or 16 octect UUID to find.
+    uint16_t        attribute_type; ///< 2 or 16 octet UUID to find.
                                     ///< @todo Should we represent this with
                                     ///< The type ble::uuid?
 };
@@ -379,7 +379,7 @@ struct read_by_group_type_response
 {
     enum op_code    op_code;        ///< Always read_by_group_type_response (0x11).
     uint8_t         length;         ///< The size of each attribute data type.
-    void const      *data;          ///< A list of atribute data.
+    void const      *data;          ///< A list of attribute data.
     length_t        data_length;    ///< 4 to (ATT_MTU-2),
 };
 

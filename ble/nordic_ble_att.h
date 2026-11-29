@@ -21,7 +21,7 @@ namespace nordic
  * @note The softdevice function sd_ble_uuid_vs_add() must have previously been
  * called in order for this function to work properly.
  *
- * @param uuid The Nordic uuid abreviated type.
+ * @param uuid The Nordic uuid abbreviated type.
  *
  * @return ble::att::uuid The generic uuid type.
  */

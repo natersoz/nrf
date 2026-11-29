@@ -23,7 +23,7 @@ struct characteristic;
 
 /**
  * @struct descriptor_base
- * All decriptors should inherit from this base object.
+ * All descriptors should inherit from this base object.
  *
  * @details
  * In the BLE specification descriptors are merely a kind of characteristic.

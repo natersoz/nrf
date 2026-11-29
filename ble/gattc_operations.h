@@ -42,7 +42,7 @@ public:
      * @param gatt_handle_start The starting attribute handle, use
      *        ble::att::handle_minimum to start from the beginning.
      * @param gatt_handle_stop The last handle to acquire, including this
-     *        handle vaue if it contains a primary service.
+     *        handle value if it contains a primary service.
      *
      * @return std::errc The error code indicating success or failure.
      */

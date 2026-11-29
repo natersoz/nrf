@@ -76,7 +76,7 @@ void register_gap_event_observer(ble::gap::event_observer& observer);
 void deregister_gap_event_observer(ble::gap::event_observer& observer);
 
 /**
- * Specialized hack to aquire 128-bit UUIDs which have not been
+ * Specialized hack to acquire 128-bit UUIDs which have not been
  * pre-registered with the Nordic softdevice.
  *
  * @param connection_handle The connection handle to re-request the GATT handle

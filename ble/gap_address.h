@@ -84,7 +84,7 @@ struct address
 
 private:
     /**
-     * Modify the MSByte of the address octects based on the address type.
+     * Modify the MSByte of the address octets based on the address type.
      * @param bd_addr_type The bluetooth address type.
      */
     uint8_t msbyte(uint8_t octet)
@@ -92,7 +92,7 @@ private:
         switch (this->type)
         {
         case type::public_device:
-            // Public device address. Address octects are unmodified.
+            // Public device address. Address octets are unmodified.
             return octet;
 
         case type::random_static:

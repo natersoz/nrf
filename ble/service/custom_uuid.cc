@@ -18,10 +18,10 @@ namespace custom
  *
  * @note 16-bit uuid service value will be set in
  *       bytes [4:5] in big-endian order.
- * @note 16-bit uuid characteristic value will set set in
+ * @note 16-bit uuid characteristic value will be set in
  *       bytes [2:3] in big-endian order.
  * @note Bytes [0:1] must remain zero in order for Nordic GATT clients to
- *       peform service discovery.
+ *       perform service discovery.
  */
 constexpr boost::uuids::uuid const uuid_base
 {{

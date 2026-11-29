@@ -86,7 +86,7 @@ std::errc ble_stack::init(unsigned int peripheral_count,
 
     // Set default settings. The user can override these by calling the same
     // functions with their application specific settings.
-    // Note: the BLE MYU is set to maximum by default to accomodate client
+    // Note: the BLE MTU is set to maximum by default to accommodate client
     // requests that are in the valid range. Otherwise we cannot fill the request.
     std::errc error_link_count      = set_link_count(peripheral_count, central_count);
     std::errc error_custom_uuid     = set_gatt_custom_uuid_count(8u);

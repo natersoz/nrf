@@ -2,7 +2,7 @@
  * @file nordic_state_observer.h
  * @copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
  *
- * Observer interface for receiving Noridc BLE GAP events.
+ * Observer interface for receiving Nordic BLE GAP events.
  */
 
 #pragma once

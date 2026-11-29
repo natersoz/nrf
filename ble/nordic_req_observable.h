@@ -2,7 +2,7 @@
  * @file nordic_ble_req_observable.h
  * @copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
  *
- * Publish Noridc BLE GAP events.
+ * Publish Nordic BLE GAP events.
  */
 
 #pragma once

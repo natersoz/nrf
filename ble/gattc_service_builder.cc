@@ -505,7 +505,7 @@ void service_builder::attribute_discovered(
     }
     else if (gatt_error == ble::att::error_code::attribute_not_found)
     {
-        // This error indicates that there are no more atributes
+        // This error indicates that there are no more attributes
         // to be found in the range requested. Set response_end and
         // gatt_handle_attribute to complete service discovery below.
         response_end = true;

@@ -29,7 +29,7 @@ namespace att
  *       That is how this class contains the UUID: big-endian.
  * @note Nordic uses little endian format within softdevice calls.
  *       There is logic to this since uint16_t uuid values are little endian
- *       on the Nordic platorm. So 128-bit is consistent with 16-bit.
+ *       on the Nordic platform. So 128-bit is consistent with 16-bit.
  * @see  ble_types.h, comments for ble_uuid128_t.
  * @see  ble.h comments sd_ble_uuid_decode().
  * Little endian Bytes 12, 13 are compared for matching.
@@ -116,13 +116,13 @@ struct uuid: public boost::uuids::uuid
 
     /**
      * @return uint16_t The unsigned 16-bit value corresponding to a BLE
-     * shortend uuid.
+     * shortened uuid.
      */
     uint16_t get_u16() const;
 
     /**
      * @return uint32_t The unsigned 32-bit value corresponding to a BLE
-     * shortend uuid.
+     * shortened uuid.
      */
     uint32_t get_u32() const;
 

@@ -194,7 +194,7 @@ public:
 private:
     /**
      * When the service_container discovery_iterator points to the end() of
-     * the list the the characteristic iterator needs somthing valid to point
+     * the list the characteristic iterator needs something valid to point
      * to. It will point to charateristic_sentinel::end();
      */
     ble::gatt::attribute::list_type charateristic_sentinel;

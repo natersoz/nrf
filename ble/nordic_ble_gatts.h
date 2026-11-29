@@ -22,7 +22,7 @@ namespace nordic
  *                The service object life time is effectively forever.
  *                (As long as the BLE connect is in use and may be in use).
  * @note The service reference is not const; the handle of the GATTS
- *       characterisitics are updated with they are added.
+ *       characteristics are updated when they are added.
  *
  * @return uint32_t The Nordic error code.
  * @retval NRF_SUCCESS if successful.

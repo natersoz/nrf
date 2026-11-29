@@ -46,8 +46,8 @@ public:
      * Failures modes:
      *      No such attribute.
      *      Invalid attribute offset
-     *      Invalid connecion handle
-     *      System atribute missing - see sd_ble_gatts_sys_attr_set()
+     *      Invalid connection handle
+     *      System attribute missing - see sd_ble_gatts_sys_attr_set()
      *      Resources in use, wait for BLE_GATTS_EVT_HVN_TX_COMPLETE to continue
      *      Busy, wait for BLE_GATTS_EVT_HVC to continue
      */
@@ -75,7 +75,7 @@ public:
      * @param error_code
      * @param atttribute_update If true, then the offset, data, length
      *                          parameters are used to update the attribute value.
-     * @todo Why is this needed? We can just update the characteristic outselves.
+     * @todo Why is this needed? We can just update the characteristic ourselves.
      */
     virtual std::errc read_authorize_reply(
         uint16_t            connection_handle,
@@ -109,7 +109,7 @@ public:
      * Add a GATT service.
      *
      * @param service The ble::gatt:: service to add.
-     * The service must be fully contructed with the correct uuid, etc.
+     * The service must be fully constructed with the correct uuid, etc.
      *
      * @return ble::gatts::error_code
      */

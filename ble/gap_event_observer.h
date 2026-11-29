@@ -86,7 +86,7 @@ public:
         }
 
     /**
-     * A request from the peer for updating the conection parameters.
+     * A request from the peer for updating the connection parameters.
      *
      * @param connection_parameters The newly requested connection setting.
      */
@@ -100,7 +100,7 @@ public:
         }
 
     /**
-     * A request from the peer for updating the conection parameters.
+     * A request from the peer for updating the connection parameters.
      *
      * @param connection_handle The connection handle identifying the peer.
      * @param connection_parameters The newly requested connection setting.

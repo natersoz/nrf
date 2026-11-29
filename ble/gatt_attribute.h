@@ -56,7 +56,7 @@ struct attribute
      * @param length     The length of the write.
      * @param data       The data to write to the attribute.
      *
-     * @return ble::att::length_t The number of octects (bytes) written.
+     * @return ble::att::length_t The number of octets (bytes) written.
      * @retval truncated length if data_length_max() is exceeded.
      * @retval 0u If the operation is not permitted.
      */
@@ -88,7 +88,7 @@ struct attribute
     }
 
     /**
-     * All atributes, which include characterisitics and descriptors are
+     * All attributes, which include characteristics and descriptors are
      * held within some other container:
      * A service contains characteristics,
      * A characteristic contains descriptors.

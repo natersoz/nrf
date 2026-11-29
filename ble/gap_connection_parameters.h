@@ -14,7 +14,7 @@ namespace gap
 {
 
 /**
- * Convert from milliseconds to BLE conection interval units of 1.250 msec.
+ * Convert from milliseconds to BLE connection interval units of 1.250 msec.
  *
  * @param interval_msec A time interval expressed in milliseconds.
  *

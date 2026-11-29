@@ -15,7 +15,7 @@ class ble_gap_scan_parameters: public ble_gap_scan_params_t
 {
 public:
     /// Timeout values are in 10 msec ticks.
-    /// @note Timeouts are a Noridc invention, not BLE.
+    /// @note Timeouts are a Nordic invention, not BLE.
     constexpr static const uint16_t timeout_minimum   = 0x0001u;
     constexpr static const uint16_t timeout_unlimited = 0x0000u;
 

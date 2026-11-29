@@ -16,7 +16,7 @@ namespace gattc
 
 /**
  * @interface discovery_observer
- * An interface for defining how a class can aquire service discovery response
+ * An interface for defining how a class can acquire service discovery response
  * messages.
  */
 class discovery_observer

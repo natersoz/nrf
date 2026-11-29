@@ -117,11 +117,11 @@ ble::gatt::characteristic const*
 {
     for (ble::gatt::service const& service : *this)
     {
-        ble::gatt::characteristic const* charateristic =
+        ble::gatt::characteristic const* characteristic =
             service.find_characteristic(uuid);
-        if (charateristic)
+        if (characteristic)
         {
-            return charateristic;
+            return characteristic;
         }
     }
 
@@ -153,7 +153,7 @@ ble::gatt::characteristic* service_container::find_characteristic(
 
 /**
  * Point the iterator to the first characteristic of the first service in the
- * list. If there are no serivces in the container then the characteristic
+ * list. If there are no services in the container then the characteristic
  * iterator points to the charateristic_sentinel.end().
  *
  * @return ble::gatt::service_container::discovery_iterator

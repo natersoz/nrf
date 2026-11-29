@@ -205,7 +205,7 @@ static uint32_t gatts_characteristic_add(uint16_t service_handle,
     ble::gatt::server_characteristic_configuration_descriptor *sccd  = nullptr;
     ble::gatt::characteristic_presentation_format_descriptor  *presd = nullptr;
 
-    // Loop through the characteritic descriptors and find the ones supported by Nordic.
+    // Loop through the characteristic descriptors and find the ones supported by Nordic.
     for (ble::gatt::attribute &node : characteristic.descriptor_list)
     {
         // Note: with --rtti turned off in the compiler we have to use
@@ -397,7 +397,7 @@ static uint32_t nordic_add_gap_service(ble::gatt::service const& service)
             break;
 
         default:
-            // Uknown characteristic for the GAP service.
+            // Unknown characteristic for the GAP service.
             break;
         }
 

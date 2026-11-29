@@ -11,7 +11,7 @@ namespace nordic
 
 void ble_gap_scan_parameters::init(ble::gap::scan_parameters const& scan_params)
 {
-    // Setting all fiels to zero provides a good starting point.
+    // Setting all fields to zero provides a good starting point.
     // Specifically the channel mask is cleared, enabling scanning on
     // all appropriate channels.
     memset(this, 0, sizeof(*this));

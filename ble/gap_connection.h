@@ -162,7 +162,7 @@ protected:
      * with the default behavior of setting this classes' connection handle
      * A client wishing to connect would call this->operations_.connect();
      *
-     * @param connection_handle The conneciton handle of the new connection.
+     * @param connection_handle The connection handle of the new connection.
      * @param peer_address      The peer address to which we connected.
      * @param peer_address_id   A nordic index into nordic's stored addresses.
      *

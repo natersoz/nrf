@@ -98,7 +98,7 @@ private:
  * @note
  * We are relying on the implementation of the ble_gatts_operations::notify()
  * and  ble_gatts_operations::indicate() functions to update the data_ member
- * when notificaitons are made. The Nordic stack takes care of this.
+ * when notifications are made. The Nordic stack takes care of this.
  * This may be an issue for other stack implementations.
  *
  * @tparam sample_type   The data type into which ADC samples are converted.
@@ -138,7 +138,7 @@ public:
     }
 
     /**
-     * Associate an implementation of the adc_sensor_acquisition class wit this
+     * Associate an implementation of the adc_sensor_acquisition class with this
      * characteristic. This is not applied within the ctor due to mutual
      * co-dependecies: adc_samples_characteristic and the adc_sensor_acquisition
      * implementation. So the association is made once both are constructed.

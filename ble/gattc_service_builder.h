@@ -23,7 +23,7 @@ namespace gattc
 
 /**
  * @class ble::gattc:service_builder
- * Implement the service discovery observer to recieve service discovery
+ * Implement the service discovery observer to receive service discovery
  * responses and aggregate the service discovery operations to perform requests,
  * thereby building a container of services.
  *
@@ -107,7 +107,7 @@ public:
 
     /**
      * This method is implemented but not used. I don't have a specific use
-     * casee for this since the call to discover_services will aquire all
+     * case for this since the call to discover_services will acquire all
      * services, characteristics, and descriptors from the GATT server; thus
      * all attributes are acquired. Also, the implementation for
      * attribute_discovered() is not complete.
@@ -115,7 +115,7 @@ public:
      * @note For the Nordic softdevice passing in ble::att::handle_maximum will
      * cause a wait for every condition if this function is called.
      * The gatt_handle_last must be known - which requires service discovery -
-     * so this functon is pretty useless. I don't know why it exists.
+     * so this function is pretty useless. I don't know why it exists.
      */
     std::errc discover_attributes(uint16_t                      connection_handle,
                                   ble::gatt::service_container& service_container,
