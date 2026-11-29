@@ -43,6 +43,7 @@ message(DEBUG  "CMAKE_BUILD_TYPE            : ${CMAKE_BUILD_TYPE}")
 # Do NOT add -fstack-protector-all (or -fstack-protector*) flags.
 # If enabled, sd_softdevice_enable() returns NRF_ERROR_INVALID_PARAM (7)
 # on S132 7.2.0. Verified on PCA10040, Nov 2026. Root cause not traced.
+# Not yet re-checked on S132 7.3.0.
 add_compile_options(
     -fno-common
     -fstrict-aliasing
