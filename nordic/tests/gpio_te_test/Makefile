@@ -11,10 +11,24 @@ BUILD_PATH			?= _build
 BUILD_TYPE			?= Debug
 VERBOSE				?= 0
 
+# Parallel build jobs for cmake --build: make --jobs=N, make -jN, or make JOBS=N.
+# GNU make >= 4.2 reports N in MAKEFLAGS; older make (macOS 3.81) does not,
+# so fall back to parsing the invoking make command line.
+ifndef JOBS
+    JOBS := $(patsubst -j%,%,$(filter -j%,$(MAKEFLAGS)))
+    ifeq ($(JOBS),)
+        JOBS := $(shell ps -o args= -p $$PPID | sed -nE 's/.*(--jobs[= ]|-[[:alpha:]]*j ?)([0-9]+).*/\2/p')
+    endif
+endif
+
 ifeq ($(VERBOSE), 0)
     BUILD_VERBOSE=""
 else
     BUILD_VERBOSE="--verbose"
+endif
+
+ifneq ($(JOBS),)
+    BUILD_PARALLEL=--parallel $(JOBS)
 endif
 
 .DEFAULT_GOAL := all
@@ -24,7 +38,7 @@ TARGETS       := all relink clean
 
 $(TARGETS):
 	cmake -S . -B $(BUILD_PATH) -D CMAKE_BUILD_TYPE=$(BUILD_TYPE) --toolchain $(PROJECT_ROOT)/Toolchain-gcc-arm-none-eabi.cmake
-	cmake --build $(BUILD_PATH) --target $@ $(BUILD_VERBOSE)
+	cmake --build $(BUILD_PATH) --target $@ $(BUILD_VERBOSE) $(BUILD_PARALLEL)
 
 scrub:
 	rm -rf $(BUILD_PATH)
