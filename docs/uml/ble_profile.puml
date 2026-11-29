@@ -1,0 +1,16 @@
+@startuml ble_profile
+' ble::stack, ble::profile, ble::gatts and ble::gattc
+' View of ble_class_diagram.puml limited to: ble ble::profile ble::gatts ble::gattc
+' Render:  plantuml -tsvg docs/uml/ble_profile.puml
+!include ble_class_diagram.puml
+title ble::stack, ble::profile, ble::gatts and ble::gattc
+remove ble::att
+remove ble::hci
+remove ble::common
+remove ble::gap
+remove ble::gap::security
+remove ble::gatt
+remove ble::service
+remove ble::service::custom
+remove nordic
+@enduml

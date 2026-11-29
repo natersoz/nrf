@@ -1,0 +1,1638 @@
+@startuml ble_class_diagram
+' -----------------------------------------------------------------------------
+' Class diagram: all classes and data types found under ble/ (and ble/service/).
+'
+' Conventions:
+'   - Deleted copy/move constructors and assignment operators are omitted;
+'     unless noted, every class is non-copyable and non-movable.
+'   - Long parameter lists are elided as (...).
+'   - Enums with very many values show the first few, then "..." and a count.
+'   - Types from outside ble/ (boost, Nordic SDK C structs, utility) appear
+'     in the "external" package as context only.
+'
+' Render:  plantuml -tsvg docs/uml/ble_class_diagram.puml
+' -----------------------------------------------------------------------------
+
+set separator none
+hide empty members
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam linetype polyline
+skinparam nodesep 40
+skinparam ranksep 60
+skinparam class {
+    BackgroundColor<<external>> #EEEEEE
+    BorderColor<<external>> #999999
+    FontColor<<external>> #666666
+    BackgroundColor<<typedef>> #FFFFF0
+}
+
+' =============================================================================
+package "external" <<Frame>> {
+    class "boost::uuids::uuid" as ext_boost_uuid <<external>>
+    class "boost::intrusive::list<T>" as ext_intrusive_list <<external>>
+    class "boost::less_than_comparable<T>" as ext_less_than_comparable <<external>>
+    class "utility::gregorian" as ext_gregorian <<external>>
+    struct "::ble_gap_addr_t" as ext_ble_gap_addr_t <<external>>
+    struct "::ble_gap_scan_params_t" as ext_ble_gap_scan_params_t <<external>>
+    struct "::ble_gap_adv_params_t" as ext_ble_gap_adv_params_t <<external>>
+}
+
+' =============================================================================
+package "ble::att" {
+    class "handle_range" as att_handle_range <<typedef>> {
+        std::pair<uint16_t, uint16_t>
+    }
+    class "length_t" as att_length_t <<typedef>> {
+        uint16_t
+    }
+    class "signed_length_t" as att_signed_length_t <<typedef>> {
+        std::make_signed<length_t>::type
+    }
+
+    enum "permissions" as att_permissions {
+        readable = 0x01
+        writeable = 0x02
+        read_write = 0x03
+        excryption_required = 0x04
+        authentication_required = 0x08
+        authorization_required = 0x10
+    }
+
+    enum "error_code : uint16_t" as att_error_code {
+        success = 0x00
+        invalid_handle = 0x01
+        read_not_permitted = 0x02
+        write_not_permitted = 0x03
+        invalid_pdu = 0x04
+        insufficient_authentication = 0x05
+        request_not_supported = 0x06
+        invalid_offset = 0x07
+        insufficient_authorization = 0x08
+        prepare_queue_full = 0x09
+        attribute_not_found = 0x0a
+        attribute_not_long = 0x0b
+        insufficient_encryption_key_size = 0x0c
+        invalid_attribute_value_length = 0x0d
+        unlikely_error = 0x0e
+        insufficient_encryption = 0x0f
+        unsupported_group_type = 0x10
+        insufficient_resources = 0x11
+        vendor_extension_begin = 0x200
+        unknown = 0xffff
+    }
+
+    enum "op_code : uint8_t" as att_op_code {
+        invalid = 0x00
+        error_response = 0x01
+        mtu_exchange_request = 0x02
+        mtu_exchange_response = 0x03
+        find_information_request = 0x04
+        find_information_response = 0x05
+        find_by_type_value_request = 0x06
+        find_by_type_value_response = 0x07
+        read_by_type_request = 0x08
+        read_by_type_response = 0x09
+        read_request = 0x0a
+        read_response = 0x0b
+        read_blob_request = 0x0c
+        read_blob_response = 0x0d
+        read_multiple_request = 0x0e
+        read_multiple_response = 0x0f
+        read_by_group_type_request = 0x10
+        read_by_group_type_response = 0x11
+        write_request = 0x12
+        write_response = 0x13
+        write_command = 0x52
+        write_signed_command = 0xd2
+        write_prepare_request = 0x16
+        write_prepare_response = 0x17
+        write_execute_request = 0x18
+        write_execute_response = 0x19
+        handle_value_notification = 0x1b
+        handle_value_indication = 0x1d
+        handle_value_confirmation = 0x1e
+    }
+
+    struct "uuid" as att_uuid {
+        {static} +base : boost::uuids::uuid const
+        {static} +base_offset : size_t const
+        {static} +conversion_length : size_t const = 37
+        --
+        +uuid()
+        +uuid(boost::uuids::uuid const&)
+        +uuid(uint32_t uuid_32)
+        +uuid(gatt::attribute_type)
+        +uuid(gatt::descriptor_type)
+        +uuid(gatt::characteristic_type)
+        +uuid(gatt::service_type)
+        +uuid(gatt::units_type)
+        +is_ble() : bool
+        +get_u16() : uint16_t
+        +get_u32() : uint32_t
+        +reverse() : uuid
+        +to_chars(char*, char*) : std::to_chars_result
+    }
+
+    ' --- ATT PDU structures (Bluetooth Core Vol 3, Part F) ---
+    struct "error_response" as att_error_response {
+        +op_code : op_code
+        +op_code_requested : op_code
+        +attribute_handle : uint16_t
+        +error : error_code
+    }
+    struct "exchange_mtu_request" as att_exchange_mtu_request {
+        +op_code : op_code
+        +client_rx_mtu : uint16_t
+    }
+    struct "exchange_mtu_response" as att_exchange_mtu_response {
+        +op_code : op_code
+        +server_rx_mtu : uint16_t
+    }
+    struct "find_information_request" as att_find_information_request {
+        +op_code : op_code
+        +handle_start : uint16_t
+        +handle_end : uint16_t
+    }
+    struct "find_information_response" as att_find_information_response {
+        +op_code : op_code
+        +format : format
+        +data : void const*
+        +data_length : length_t
+    }
+    enum "find_information_response::format : uint8_t" as att_find_information_response_format {
+        uuid_16 = 0x01
+        uuid_128 = 0x02
+    }
+    struct "find_by_type_value_request" as att_find_by_type_value_request {
+        +op_code : op_code
+        +handle_start : uint16_t
+        +handle_end : uint16_t
+        +attribute_type : uint16_t
+        +data : void const*
+        +data_length : length_t
+    }
+    struct "find_by_type_value_response" as att_find_by_type_value_response {
+        +op_code : op_code
+        +data : void const*
+        +data_length : length_t
+    }
+    struct "read_by_type_request" as att_read_by_type_request {
+        +op_code : op_code
+        +handle_start : uint16_t
+        +handle_end : uint16_t
+        +attribute_type : uint16_t
+    }
+    struct "read_request" as att_read_request {
+        +op_code : op_code
+        +handle : uint16_t
+    }
+    struct "read_response" as att_read_response {
+        +op_code : op_code
+        +data : void const*
+        +data_length : length_t
+    }
+    struct "read_blob_request" as att_read_blob_request {
+        +op_code : op_code
+        +handle : uint16_t
+        +offset : uint16_t
+    }
+    struct "read_blob_response" as att_read_blob_response {
+        +op_code : op_code
+        +data : void const*
+        +data_length : length_t
+    }
+    struct "read_multiple_request" as att_read_multiple_request {
+        +op_code : op_code
+        +data : void const*
+        +data_length : length_t
+    }
+    struct "read_multiple_response" as att_read_multiple_response {
+        +op_code : op_code
+        +data : void const*
+        +data_length : length_t
+    }
+    struct "read_by_group_type_request" as att_read_by_group_type_request {
+        +op_code : op_code
+        +handle_start : uint16_t
+        +handle_end : uint16_t
+        +attribute_type : uint16_t
+    }
+    struct "read_by_group_type_response" as att_read_by_group_type_response {
+        +op_code : op_code
+        +length : uint8_t
+        +data : void const*
+        +data_length : length_t
+    }
+    struct "write_request" as att_write_request {
+        +op_code : op_code
+        +handle : uint16_t
+        +data : void const*
+        +data_length : length_t
+    }
+    struct "write_response" as att_write_response {
+        +op_code : op_code
+    }
+    struct "write_command" as att_write_command {
+        +op_code : op_code
+        +handle : uint16_t
+        +data : void const*
+        +data_length : length_t
+    }
+    struct "write_signed_command" as att_write_signed_command {
+        +op_code : op_code
+        +handle : uint16_t
+        +data : void const*
+        +data_length : length_t
+        +signature : void const*
+        +signature_length : length_t
+    }
+    struct "write_prepare_request" as att_write_prepare_request {
+        +op_code : op_code
+        +handle : uint16_t
+        +offset : uint16_t
+        +data : void const*
+        +data_length : length_t
+    }
+    struct "write_prepare_response" as att_write_prepare_response {
+        +op_code : op_code
+        +handle : uint16_t
+        +offset : uint16_t
+        +data : void const*
+        +data_length : length_t
+    }
+    struct "write_execute_request" as att_write_execute_request {
+        +op_code : op_code
+        +flags : flags
+    }
+    enum "write_execute_request::flags : uint8_t" as att_write_execute_request_flags {
+        cancel = 0x00
+        commit = 0x01
+    }
+    struct "write_execute_response" as att_write_execute_response {
+        +op_code : op_code
+    }
+    struct "handle_value_notification" as att_handle_value_notification {
+        +op_code : op_code
+        +handle : uint16_t
+        +data : void const*
+        +data_length : length_t
+    }
+    struct "handle_value_indication" as att_handle_value_indication {
+        +op_code : op_code
+        +handle : uint16_t
+        +data : void const*
+        +data_length : length_t
+    }
+    struct "handle_value_confirmation" as att_handle_value_confirmation {
+        +op_code : op_code
+    }
+}
+
+' =============================================================================
+package "ble::hci" {
+    enum "error_code : uint8_t" as hci_error_code {
+        success = 0x00
+        unknown_hci_command = 0x01
+        unknown_connection_identifier = 0x02
+        hardware_failure = 0x03
+        page_timeout = 0x04
+        authentication_failure = 0x05
+        ...
+        remote_user_terminated_connection = 0x13
+        ...
+        Operation_Cancelled_by_Host = 0x44
+        .. 69 values total ..
+    }
+}
+
+' =============================================================================
+package "ble::common" {
+    enum "memory_type : uint8_t" as common_memory_type {
+        invalid = 0
+        gatt_queued_writes = 1
+    }
+    class "event_observer" as common_event_observer {
+        +{abstract} ~event_observer()
+        +memory_request(conn_handle, memory_type, size_t length, uint16_t alignment)
+        +memory_release(conn_handle, memory_type, void* address, size_t length)
+    }
+}
+
+' =============================================================================
+package "ble" {
+    abstract class "stack" as ble_stack {
+        #constraints_ : constraints
+        --
+        +{abstract} init(unsigned peripheral_count, unsigned central_count) : std::errc
+        +{abstract} set_mtu_max_size(att::length_t) : std::errc
+        +{abstract} enable() : std::errc
+        +{abstract} disable() : std::errc
+        +{abstract} is_enabled() : bool
+        +{abstract} get_version() : version
+        +get_constraints() : constraints const&
+    }
+    struct "stack::constraints" as ble_stack_constraints {
+        +att_mtu_maximum_length : uint8_t
+    }
+    struct "stack::version" as ble_stack_version {
+        +link_layer_version : uint8_t
+        +company_id : uint16_t
+        +vendor_specific : std::array<uint32_t, 2>
+    }
+}
+
+' =============================================================================
+package "ble::gap" {
+    enum "flags : uint8_t" as gap_flags {
+        limited_discovery = 0x01
+        general_discovery = 0x02
+        br_edr_not_supported = 0x04
+        le_br_edr_controller = 0x08
+        le_br_edr_host = 0x10
+        le_limited_discovery = 0x05
+        le_general_discovery = 0x06
+    }
+    enum "type : uint8_t" as gap_type {
+        flags = 0x01
+        uuid_service_16_incomplete = 0x02
+        uuid_service_16_complete = 0x03
+        ...
+        local_name_short = 0x08
+        local_name_complete = 0x09
+        tx_power_level = 0x0A
+        ...
+        appearance = 0x19
+        ...
+        manufacturer_specific_data = 0xFF
+        .. 45 values total ..
+    }
+    enum "phy_layer_parameters" as gap_phy_layer_parameters {
+        rate_1_Mbps = 1
+        rate_2_Mbps = 2
+        coded = 4
+    }
+    enum "le_role : uint8_t" as gap_le_role {
+        peripheral_only = 0x00
+        central_only = 0x01
+        peripheral_preferred = 0x02
+        central_preferred = 0x03
+    }
+    enum "timeout_reason : uint8_t" as gap_timeout_reason {
+        advertising = 0
+        scanning = 1
+        connection = 2
+        authenticated_payload = 3
+    }
+
+    struct "address" as gap_address {
+        {static} +octet_length : size_t const = 6
+        {static} +length : size_t const = 7
+        +type : type const
+        +octets : std::array<uint8_t, 6> const
+        --
+        +address(std::array<uint8_t, 6> const&, type)
+        +address(uint8_t const*, uint8_t addr_type)
+        -msbyte(uint8_t) : uint8_t
+    }
+    enum "address::type : uint8_t" as gap_address_type {
+        public_device = 0x00
+        random_static = 0x01
+        random_private_resolvable = 0x02
+        random_private_non_resolvable = 0x03
+    }
+
+    struct "connection_parameters" as gap_connection_parameters <<copyable>> {
+        {static} +unspecified_interval : uint16_t const = 0xffff
+        +interval_min : uint16_t
+        +interval_max : uint16_t
+        +slave_latency : uint16_t
+        +supervision_timeout : uint16_t
+        --
+        +connection_parameters()
+        +connection_parameters(min, max, latency, timeout)
+    }
+
+    struct "scan_parameters" as gap_scan_parameters <<copyable>> {
+        {static} +interval_minimum : uint16_t const = 0x0004
+        {static} +interval_maximum : uint16_t const = 0xFFFF
+        +interval : uint16_t const
+        +window : uint16_t const
+        --
+        {static} +interval_msec(uint32_t) : uint16_t
+        +scan_parameters()
+        +scan_parameters(uint16_t interval, uint16_t window)
+    }
+
+    struct "ltv_data" as gap_ltv_data {
+        {static} +offset_length : uint8_t = 0
+        {static} +offset_type : uint8_t = 1
+        {static} +offset_data : uint8_t = 2
+        +ltv_pointer : uint8_t const* const
+        --
+        +ltv_data(void const* ltv)
+        +length() : att::length_t
+        +type() : gap::type
+        +data() : void const*
+        +begin() : uint8_t const*
+        +end() : uint8_t const*
+    }
+
+    class "advertising_data" as gap_advertising_data {
+        {static} +max_length : att::length_t const = 31
+        -data_ : container
+        -index_ : container::iterator
+        --
+        +advertising_data()
+        +advertising_data(void const*, att::length_t)
+        +push_back(uint8_t)
+        +push_back(ltv_data const&)
+        +size() : size_t
+        +capacity() : size_t
+        +begin() : iterator
+        +end() : iterator
+        +end_pointer() : uint8_t*
+        +data() : uint8_t*
+    }
+    class "advertising_data::container" as gap_advertising_data_container <<typedef>> {
+        std::array<uint8_t, max_length>
+    }
+    class "advertising_data::iterator" as gap_advertising_data_iterator <<copyable>> {
+        -ltv_pointer : uint8_t const*
+        --
+        +operator++() : iterator&
+        +operator==(iterator const&) : bool
+        +operator<(iterator const&) : bool
+        +operator*() : ltv_data
+    }
+
+    abstract class "advertising" as gap_advertising {
+        {static} +interval_unspecified : uint16_t const = 0xFFFF
+        +data : advertising_data
+        +interval : uint16_t
+        --
+        {static} +interval_msec(uint32_t) : uint16_t
+        +advertising(uint16_t interval)
+        +{abstract} start()
+        +{abstract} stop()
+    }
+
+    abstract class "scanning" as gap_scanning {
+        {static} +repsonse_max_length : att::length_t const = 31
+        +scan_parameters : scan_parameters
+        --
+        +scanning(scan_parameters const&)
+        +{abstract} start() : std::errc
+        +{abstract} stop() : std::errc
+        +{abstract} connect(address const&, connection_parameters const&) : std::errc
+    }
+
+    interface "operations" as gap_operations {
+        +{abstract} connect(address const&, connection_parameters const&) : status
+        +{abstract} connect_cancel() : status
+        +{abstract} disconnect(conn_handle, hci::error_code reason) : status
+        +{abstract} connection_parameter_update_request(conn_handle, connection_parameters const&) : status
+        +{abstract} link_layer_length_update_request(...) : status
+        +{abstract} phy_update_request(conn_handle, phy_layer_parameters rx, phy_layer_parameters tx) : status
+        +{abstract} pairing_request(conn_handle, bool create_bond, security::pairing_request const&) : status
+        +{abstract} pairing_response(conn_handle, bool create_bond, security::pairing_response const&) : status
+        +{abstract} security_authentication_key_response(conn_handle, uint8_t key_type, uint8_t* key_data) : status
+        +{abstract} pairing_dhkey_response(conn_handle, security::dhkey const&) : status
+    }
+    enum "operations::status" as gap_operations_status {
+        success = 0
+        invalid_connection
+        invalid_parameter
+        invalid_state
+        smp_timeout
+        no_authentication_resource
+        busy
+        no_ble_slots
+        unimplemented
+        unknown_error
+    }
+
+    class "event_observer" as gap_event_observer {
+        -hook : list_hook_type
+        --
+        +connect(conn_handle, address const&, uint8_t peer_address_id)
+        +disconnect(conn_handle, hci::error_code)
+        +timeout_expiration(conn_handle, timeout_reason)
+        +connection_parameter_update(conn_handle, connection_parameters const&)
+        +connection_parameter_update_request(conn_handle, connection_parameters const&)
+        +phy_update_request(conn_handle, phy_layer_parameters rx, phy_layer_parameters tx)
+        +phy_update(conn_handle, hci::error_code, phy_layer_parameters rx, phy_layer_parameters tx)
+        +link_layer_update_request(...)
+        +link_layer_update(...)
+        +security_request(conn_handle, bool bonding, security::authentication_required const&)
+        +security_pairing_request(conn_handle, bool bonding, security::pairing_request const&)
+        +security_authentication_key_request(conn_handle, uint8_t key_type)
+        +security_information_request(conn_handle, security::key_distribution const&, security::master_id const&, address const&)
+        +security_passkey_display(conn_handle, security::pass_key const&, bool match_request)
+        +security_key_pressed(conn_handle, security::passkey_event)
+        +security_DH_key_calculation_request(conn_handle, security::pubk const&, bool oob_required)
+        +security_authentication_status(...)
+        +connection_security_update(conn_handle, uint8_t mode, uint8_t level, uint8_t key_size)
+        +rssi_update(conn_handle, int8_t rssi_dBm)
+        +advertising_report(...)
+        +scan_report_request(conn_handle, address const&, int8_t rssi_dBm)
+    }
+
+    class "event_observable" as gap_event_observable {
+        -observer_list : list_type
+        --
+        +attach(event_observer&) : bool
+        +attach_first(event_observer&) : bool
+        +detach(event_observer&) : bool
+        +for_each<notify_func_type>(notify_func_type&&)
+    }
+
+    class "event_logger" as gap_event_logger {
+        +log_level : logger::level
+        --
+        +event_logger()
+        +event_logger(logger::level)
+        .. overrides every event_observer callback ..
+    }
+
+    class "connection" as gap_connection {
+        -handle_ : uint16_t
+        -mtu_size_ : att::length_t
+        -operations_ : operations&
+        -connection_parameters_ : connection_parameters
+        -negotiation_state_ : negotiation_state
+        --
+        +connection(operations&)
+        +connection(operations&, connection_parameters const&)
+        +operations() : operations&
+        +get_connection_handle() : uint16_t
+        +is_connected() : bool
+        +get_connection_parameters() : connection_parameters const&
+        +set_connection_parameters(connection_parameters const&)
+        +get_negotiation_state() : negotiation_state&
+        #set_handle(uint16_t)
+        #connect(conn_handle, address const&, uint8_t) <<override>>
+        #disconnect(conn_handle, hci::error_code) <<override>>
+    }
+    class "connection::negotiation_state" as gap_negotiation_state {
+        -gatt_mtu_exchange_pending_ : bool
+        -gap_connection_parameters_update_pending_ : bool
+        -link_layer_update_pending_ : bool
+        -phy_layer_update_pending_ : bool
+        -completion_notification_ : completion_notify*
+        --
+        +is_any_update_pending() : bool
+        +clear_all_pending()
+        +is_gatt_mtu_exchange_pending() : bool
+        +is_gap_connection_parameters_pending() : bool
+        +is_link_layer_update_pending() : bool
+        +is_phy_layer_update_pending() : bool
+        +set_gatt_mtu_exchange_pending(bool)
+        +set_gap_connection_parameters_pending(bool)
+        +set_link_layer_update_pending(bool)
+        +set_phy_layer_update_pending(bool)
+        +set_completion_notification(completion_notify*)
+        #set_pending_state_update(bool)
+        #timer_start()
+        #timer_stop()
+    }
+    interface "negotiation_state::completion_notify" as gap_negotiation_completion_notify {
+        +{abstract} notify(reason)
+    }
+    enum "completion_notify::reason" as gap_negotiation_completion_reason {
+        complete
+        timeout
+    }
+
+    class "peripheral_connection" as gap_peripheral_connection {
+        -advertising_ : advertising&
+        --
+        +peripheral_connection(operations&, advertising&)
+        +peripheral_connection(operations&, advertising&, connection_parameters const&)
+        +advertising() : advertising&
+        #disconnect(...) <<override>> : restarts advertising
+    }
+    class "central_connection" as gap_central_connection {
+        -scanning_ : scanning&
+        --
+        +central_connection(operations&, scanning&, connection_parameters const&)
+        +scanning() : scanning&
+        #disconnect(...) <<override>> : restarts scanning
+    }
+}
+
+' =============================================================================
+package "ble::gap::security" {
+    enum "pairing_failure : uint8_t" as sec_pairing_failure {
+        success = 0x00
+        passkey_entry_failed = 0x01
+        oob_not_available = 0x02
+        authentication_requirements = 0x03
+        confirm_value_failed = 0x04
+        pairing_not_supported = 0x05
+        encryption_key_size = 0x06
+        command_not_supported = 0x07
+        unspecified_reason = 0x08
+        repeated_attempts = 0x09
+        invalid_parameters = 0x0a
+        dhkey_check_failed = 0x0b
+        numeric_comparison = 0x0c
+        br_edr_pairing_in_progress = 0x0d
+        br_edr_key_deriv_denied = 0x0e
+        vendor_specific_begin = 0x80
+        timeout = 0x81
+        pdu_invalid = 0x02
+        failure_unknown = 0xff
+    }
+    struct "authentication_required" as sec_authentication_required {
+        +mitm : bool
+        +lesc : bool
+        +keypress : bool
+        +ct2 : bool
+    }
+    struct "key_distribution" as sec_key_distribution {
+        +enc_key : bool
+        +id_key : bool
+        +sign_key : bool
+        +link_key : bool
+    }
+    enum "io_capabilities : uint8_t" as sec_io_capabilities {
+        display_only = 0
+        display_yesno = 1
+        keyboard_only = 2
+        no_input_no_output = 3
+        keyboard_display = 4
+    }
+    enum "oob_data_flags" as sec_oob_data_flags {
+        auth_not_present = 0
+        auth_present = 1
+    }
+    enum "passkey_event : uint8_t" as sec_passkey_event {
+        entry_started = 0
+        digit_entered = 1
+        digit_erased = 2
+        cleared = 3
+        entry_completed = 4
+    }
+    struct "pairing_request" as sec_pairing_request {
+        +io_caps : io_capabilities
+        +oob : oob_data_flags
+        +auth_required : authentication_required
+        +encryption_key_size_min : uint8_t
+        +encryption_key_size_max : uint8_t
+        +initiator_key_distribution : key_distribution
+        +responder_key_distribution : key_distribution
+    }
+    class "pairing_response" as sec_pairing_response <<typedef>> {
+        = pairing_request
+    }
+    enum "oob_flags : uint8_t" as sec_oob_flags {
+        oob_data_present = 0x01
+        le_supported = 0x02
+        simultaneous_le_bdr = 0x04
+        address_type_random = 0x08
+    }
+    struct "master_id" as sec_master_id {
+        +ediv : uint16_t
+        +rand : std::array<uint8_t, 8>
+    }
+    class "key types" as sec_key_types <<typedef>> {
+        stk = std::array<uint8_t, 16>
+        ltk = std::array<uint8_t, 16>
+        irk = std::array<uint8_t, 16>
+        csrk = std::array<uint8_t, 8>
+        dhkey = std::array<uint8_t, 32>
+        pubk = std::array<uint8_t, 64>
+        pass_key = std::array<uint8_t, 6>
+    }
+}
+
+' =============================================================================
+package "ble::gatt" {
+    enum "attribute_type : uint16_t" as gatt_attribute_type {
+        undefined = 0x0000
+        primary_service = 0x2800
+        secondary_service = 0x2801
+        include = 0x2802
+        characteristic = 0x2803
+        characteristic_extended_properties = 0x2900
+        characteristic_user_description (cud) = 0x2901
+        client_characteristic_configuration (cccd) = 0x2902
+        server_characteristic_configuration (sccd) = 0x2903
+        characteristic_presentation_format (cpfd) = 0x2904
+        characteristic_aggregate_format = 0x2905
+    }
+    enum "descriptor_type : uint16_t" as gatt_descriptor_type {
+        characteristic_extended_properties = 0x2900
+        characteristic_user_description = 0x2901
+        client_characteristic_configuration = 0x2902
+        ...
+        cooking_trigger_setting = 0x2917
+        .. 27 values; generated from Bluetooth SIG YAML ..
+    }
+    enum "service_type : uint16_t" as gatt_service_type {
+        generic_access = 0x1800
+        generic_attribute = 0x1801
+        ...
+        device_information = 0x180A
+        battery_service = 0x180F
+        ...
+        tire_pressure_monitoring_system = 0x1860
+        .. 76 values; generated from Bluetooth SIG YAML ..
+    }
+    enum "characteristic_type : uint16_t" as gatt_characteristic_type {
+        device_name = 0x2A00
+        appearance = 0x2A01
+        ...
+        ppcp = 0x2A04
+        service_changed = 0x2A05
+        ...
+        battery_level = 0x2A19
+        ...
+        .. 532 values; generated from Bluetooth SIG YAML ..
+    }
+    enum "units_type : uint16_t" as gatt_units_type {
+        ...
+        volt = 0x2728
+        ohm = 0x272A
+        ...
+        .. 128 values; generated from Bluetooth SIG YAML ..
+    }
+    enum "format" as gatt_format {
+        rfu = 0x00
+        boolean = 0x01
+        ...
+        utf8s = 0x19
+        utf16s = 0x1A
+        opaque_struct = 0x1B
+        medasn1 = 0x1C
+        .. 29 values ..
+    }
+    enum "appearance : uint16_t" as gatt_appearance {
+        unknown = 0
+        generic_phone = 64
+        generic_computer = 128
+        generic_watch = 192
+        ...
+        generic_environmental_sensor = 5696
+        .. 60 values total ..
+    }
+
+    struct "properties" as gatt_properties <<copyable>> {
+        {static} +conversion_length : size_t const = 17
+        +bits : uint8_t
+        +bits_ext : uint8_t
+        --
+        +properties()
+        +properties(uint16_t props)
+        +set(uint16_t)
+        +get() : uint16_t
+        +is_writable() : bool
+        +is_readable() : bool
+        +is_read_write() : bool
+        +to_chars(char*, char*) : std::to_chars_result
+    }
+    enum "properties::<anonymous> : uint16_t" as gatt_properties_bits {
+        none = 0x0000
+        broadcast = 0x0001
+        read = 0x0002
+        write_without_response = 0x0004
+        write = 0x0008
+        read_write = 0x000A
+        notify = 0x0010
+        indicate = 0x0020
+        write_with_signature = 0x0040
+        extended = 0x0080
+        write_reliable = 0x0100
+        write_aux = 0x0200
+    }
+
+    struct "declaration" as gatt_declaration <<copyable>> {
+        {static} +conversion_length : size_t const
+        +properties : properties
+        +handle : uint16_t
+        +attribute_type : attribute_type
+        --
+        +declaration(attribute_type, uint16_t props)
+        +to_chars(char*, char*) : std::to_chars_result
+    }
+
+    struct "attribute" as gatt_attribute {
+        +decl : declaration
+        +hook : list_hook_type
+        --
+        +attribute(attribute_type, uint16_t prop_bits)
+        +write(att::op_code, att::length_t offset, att::length_t length, void const*) : att::length_t
+        +data_pointer() : void const*
+        +data_length() : att::length_t
+        +data_length_max() : att::length_t
+        +data_length_is_variable() : bool
+    }
+    class "attribute::list_type" as gatt_attribute_list_type <<typedef>> {
+        boost::intrusive::list<attribute, member_hook<&attribute::hook>>
+    }
+
+    struct "characteristic" as gatt_characteristic {
+        +uuid : att::uuid
+        +value_handle : uint16_t
+        +descriptor_list : list_type
+        -service_ : service*
+        --
+        +characteristic()
+        +characteristic(att::uuid const&, uint16_t prop_bits)
+        +characteristic(uint32_t uuid_32, uint16_t prop_bits)
+        +characteristic(characteristic_type, uint16_t prop_bits)
+        +service() : service*
+        +descriptor_add(descriptor_base&)
+        +find_attribute(uint16_t handle) : attribute*
+        +hande_range() : att::handle_range
+    }
+
+    struct "descriptor_base" as gatt_descriptor_base {
+        +characteristic_ptr : characteristic*
+        --
+        +descriptor_base()
+        +descriptor_base(characteristic&, attribute_type, uint16_t property_bits)
+    }
+    struct "cud" as gatt_cud {
+        +user_string_ptr : char const* const
+        +user_string_length : att::length_t const
+        --
+        +cud(characteristic&, char const*, att::length_t)
+        +data_pointer() <<override>>
+        +data_length() <<override>>
+    }
+    struct "cpfd" as gatt_cpfd {
+        +format : format const
+        +exponent : int8_t const
+        +units : units_type const
+        +name_space : uint8_t const
+        +description : uint16_t const
+        --
+        +cpfd(characteristic&, format, int8_t exponent, units_type, uint8_t name_space, uint16_t description)
+        +cpfd(characteristic&, format, units_type)
+    }
+    struct "cccd" as gatt_cccd {
+        {static} +notification_enable : uint16_t const = 0x01
+        {static} +indication_enable : uint16_t const = 0x02
+        +configuration_bits : uint16_t
+        --
+        +cccd(characteristic&)
+        +notifications_enabled() : bool
+        +indications_enabled() : bool
+        +data_pointer() <<override>>
+        +data_length() <<override>>
+    }
+    struct "sccd" as gatt_sccd {
+        {static} +broadcasts_enable : uint16_t const = 0x01
+        +configuration_bits : uint16_t
+        --
+        +sccd(characteristic&)
+        +broadcasts_enabled() : bool
+        +data_pointer() <<override>>
+        +data_length() <<override>>
+    }
+    class "descriptor aliases" as gatt_descriptor_aliases <<typedef>> {
+        characteristic_user_descriptor = cud
+        characteristic_presentation_format_descriptor = cpfd
+        client_characteristic_configuration_descriptor = cccd
+        server_characteristic_configuration_descriptor = sccd
+    }
+
+    class "service" as gatt_service {
+        +decl : declaration
+        +uuid : att::uuid
+        +characteristic_list : attribute::list_type
+        +hook : list_hook_type
+        -connectable_ : profile::connectable*
+        --
+        +service()
+        +service(att::uuid, attribute_type)
+        +service(uint32_t, attribute_type)
+        +service(service_type, attribute_type)
+        +connectable() : profile::connectable*
+        +characteristic_add(characteristic&)
+        +find_attribute(uint16_t handle) : attribute*
+        +find_characteristic(att::uuid const&) : characteristic*
+    }
+
+    class "service_include" as gatt_service_include {
+        +decl : declaration
+        +service_ptr : service*
+        +characteristic_begin_ptr : characteristic*
+        +characteristic_last_ptr : characteristic*
+        --
+        +service_include()
+        +service_include(service&, characteristic& begin, characteristic& last)
+    }
+
+    class "service_list_type" as gatt_service_list_type <<typedef>> {
+        boost::intrusive::list<service, member_hook<&service::hook>>
+    }
+
+    class "service_container" as gatt_service_container {
+        -charateristic_sentinel : attribute::list_type
+        --
+        +find_service(att::uuid const&) : service*
+        +find_service(service_type) : service*
+        +find_service_by_handle(uint16_t) : service*
+        +service_handle_range(service const&) : att::handle_range
+        +find_characteristic(uint16_t handle) : characteristic*
+        +find_characteristic(att::uuid const&) : characteristic*
+        +find_characteristic(characteristic_type) : characteristic*
+        +discovery_begin() : discovery_iterator
+        +discovery_end() : discovery_iterator
+        +next_open_characteristic(discovery_iterator) : discovery_iterator
+    }
+    class "service_container::discovery_iterator" as gatt_discovery_iterator <<copyable>> {
+        +service_container : service_container*
+        +service_iterator : service_container::iterator
+        +characteristic_iterator : attribute::list_type::iterator
+        --
+        +operator++() / operator--()
+        +operator==() / operator!=()
+        +operator*() : iterator_node
+        +print(logger::level)
+        +increment()
+        +decrement()
+        +handle_range() : att::handle_range
+    }
+    struct "discovery_iterator::iterator_node" as gatt_iterator_node {
+        +service : service&
+        +characteristic : characteristic&
+    }
+}
+
+' =============================================================================
+package "ble::profile" {
+    class "connectable_accessor" as prof_connectable_accessor {
+        -connectable_ : connectable*
+        --
+        +get_connectable() : connectable*
+        +set_connectable(connectable*)
+    }
+
+    struct "connectable" as prof_connectable {
+        +stack : ble::stack&
+        +gap : gap::connection&
+        +gatts : gatts
+        +gattc : gattc
+        +service_builder_completion : gattc::service_builder::completion_notify*
+        +service_container : gatt::service_container
+        -priv_hook_ : list_hook_type
+        --
+        +connectable(stack&, gap::connection&, gatts::event_observer&, gatts::operations&, gattc::event_observer&, gattc::operations&, gattc::service_builder&)
+        +connectable(stack&, gap::connection&, gatts::event_observer&, gatts::operations&)
+        +connectable(stack&, gap::connection&, gattc::event_observer&, gattc::operations&, gattc::service_builder&)
+        +service_add(gatt::service&)
+        +is_linked() : bool
+        +unlink()
+    }
+    struct "connectable::gatts" as prof_connectable_gatts {
+        +event_observer : gatts::event_observer* const
+        +operations : gatts::operations* const
+    }
+    struct "connectable::gattc" as prof_connectable_gattc {
+        +event_observer : gattc::event_observer* const
+        +operations : gattc::operations* const
+        +service_builder : gattc::service_builder* const
+    }
+    class "connectable::container" as prof_connectable_container {
+        +attach(connectable&) : bool
+        +detach(connectable&) : bool
+    }
+
+    class "peripheral" as prof_peripheral {
+        -advertising_ : gap::advertising&
+        --
+        +peripheral(stack&, gap::peripheral_connection&, ...)
+        +advertising() : gap::advertising&
+    }
+    class "central" as prof_central {
+        -scanning_ : gap::scanning&
+        --
+        +central(stack&, gap::central_connection&, ...)
+        +scanning() : gap::scanning&
+    }
+}
+
+' =============================================================================
+package "ble::gatts" {
+    class "event_observer" as gatts_event_observer {
+        +write(conn_handle, attr_handle, att::op_code, bool auth_required, offset, length, void const*)
+        +write_cancel(...)
+        +read_authorization_request(conn_handle, attr_handle, att::length_t offset)
+        +write_authorization_request(...)
+        +service_change_confirmation(conn_handle)
+        +handle_value_confirmation(conn_handle, attr_handle)
+        +exchange_mtu_request(conn_handle, att::length_t client_rx_mtu_size)
+        +timeout(conn_handle, uint8_t timeout_source)
+        +handle_value_notifications_tx_completed(conn_handle, uint8_t count)
+    }
+    abstract class "operations" as gatts_operations {
+        +{abstract} notify(conn_handle, attr_handle, offset, length, void const*) : att::length_t
+        +{abstract} indicate(conn_handle, attr_handle, offset, length, void const*) : att::length_t
+        +{abstract} read_authorize_reply(...) : std::errc
+        +{abstract} write_authorize_reply(...) : std::errc
+        +{abstract} exchange_mtu_reply(conn_handle, att::length_t) : std::errc
+        +{abstract} service_add(gatt::service&) : std::errc
+    }
+}
+
+' =============================================================================
+package "ble::gattc" {
+    class "event_observer" as gattc_event_observer {
+        +read_characteristic_by_uuid_response(...)
+        +read_response(...)
+        +read_multi_response(...)
+        +write_response(...)
+        +handle_notification(...)
+        +handle_indication(...)
+        +exchange_mtu_response(conn_handle, att::error_code, error_handle, uint16_t server_rx_mtu)
+        +timeout(conn_handle, att::error_code, error_handle)
+        +write_command_tx_completed(conn_handle, att::error_code, error_handle, uint8_t count)
+    }
+    abstract class "operations" as gattc_operations {
+        +{abstract} read(conn_handle, attr_handle, att::length_t offset) : std::errc
+        +{abstract} write_request(...) : std::errc
+        +{abstract} write_command(...) : std::errc
+        +{abstract} write_command_signed(...) : std::errc
+        +{abstract} write_prepare(...) : std::errc
+        +{abstract} write_execute(...) : std::errc
+        +{abstract} write_cancel(...) : std::errc
+        +{abstract} handle_value_confirm(conn_handle, attr_handle) : std::errc
+        +{abstract} exchange_mtu_request(conn_handle, att::length_t mtu_size) : std::errc
+    }
+    interface "discovery_operations" as gattc_discovery_operations {
+        +{abstract} discover_primary_services(conn_handle, start, stop) : std::errc
+        +{abstract} discover_service_relationships(conn_handle, start, stop) : std::errc
+        +{abstract} discover_characteristics(conn_handle, start, stop) : std::errc
+        +{abstract} discover_descriptors(conn_handle, start, stop) : std::errc
+        +{abstract} discover_attributes(conn_handle, start, stop) : std::errc
+        +{abstract} gatt_handles_requested() : att::handle_range
+    }
+    interface "discovery_observer" as gattc_discovery_observer {
+        +{abstract} service_discovered(...)
+        +{abstract} relationship_discovered(...)
+        +{abstract} characteristic_discovered(..., gatt::properties, ...)
+        +{abstract} descriptor_discovered(...)
+        +{abstract} attribute_discovered(...)
+    }
+    class "service_builder" as gattc_service_builder {
+        +free_list : gatt_free_list
+        -service_discovery : discovery_operations&
+        -service_container : gatt::service_container*
+        -discovery_handle_range : std::pair<uint16_t, uint16_t>
+        -discovery_iterator : gatt::service_container::discovery_iterator
+        -completion_notification : completion_notify*
+        --
+        +service_builder(discovery_operations&)
+        +discover_services(conn_handle, gatt::service_container&, first, last, completion_notify*) : std::errc
+        +discover_attributes(conn_handle, gatt::service_container&, first, last, completion_notify*) : std::errc
+        +release_services()
+        .. discovery_observer overrides ..
+        -trim_discovery_handle_range()
+    }
+    interface "service_builder::completion_notify" as gattc_builder_completion_notify {
+        +{abstract} notify(att::error_code)
+    }
+    struct "service_builder::gatt_free_list" as gattc_gatt_free_list {
+        +services : gatt::service_list_type
+        +characteristics : gatt::attribute::list_type
+        +descriptors : gatt::attribute::list_type
+    }
+}
+
+' =============================================================================
+package "ble::service" {
+    class "gap_service" as svc_gap_service
+    class "device_name" as svc_device_name {
+        -device_name_ : char const*
+        -device_name_length_ : att::length_t
+        --
+        +device_name()
+        +device_name(char const*, att::length_t)
+        +set_device_name(char const*, att::length_t)
+    }
+    class "appearance" as svc_appearance {
+        -appearance_ : gatt::appearance const
+        --
+        +appearance(gatt::appearance)
+    }
+    struct "ppcp" as svc_ppcp {
+        +connection_parameters : gap::connection_parameters const
+        --
+        +ppcp(gap::connection_parameters)
+    }
+
+    class "gatt_service" as svc_gatt_service {
+        +service_changed : service_changed
+    }
+    class "service_changed" as svc_service_changed {
+        -service_changed_handles_ : handles
+        -cccd_ : gatt::cccd
+        --
+        +services_changed(uint16_t first, uint16_t last)
+    }
+    struct "service_changed::handles" as svc_service_changed_handles {
+        +first : uint16_t
+        +last : uint16_t
+    }
+
+    class "battery_service" as svc_battery_service
+    class "battery_level" as svc_battery_level {
+        +cccd : gatt::cccd
+        -battery_percentage_ : uint8_t
+        --
+        +write_battery_percentage(uint8_t)
+        +read_battery_percentage() : uint8_t
+    }
+    class "battery_power_state" as svc_battery_power_state {
+        +cccd : gatt::cccd
+        -battery_power_state_ : uint8_t
+        --
+        +write_battery_power_state(presence, discharging, charging, level)
+        +read_battery_power_presence() : presence
+        +read_battery_power_discharging() : discharging
+        +read_battery_power_charging() : charging
+        +read_battery_power_level() : level
+    }
+    enum "battery_power_state::presence" as svc_bps_presence {
+        unknown = 0
+        not_supported = 1
+        not_present = 2
+        present = 3
+    }
+    enum "battery_power_state::discharging" as svc_bps_discharging {
+        unknown = 0
+        not_supported = 1
+        not_discharging = 2
+        discharging = 3
+    }
+    enum "battery_power_state::charging" as svc_bps_charging {
+        unknown = 0
+        not_chargeable = 1
+        not_charging = 2
+        charging = 3
+    }
+    enum "battery_power_state::level" as svc_bps_level {
+        unknown = 0
+        not_supported = 1
+        good = 2
+        critically_low = 3
+    }
+
+    class "current_time_service" as svc_current_time_service {
+        +current_time : current_time
+    }
+    struct "date_time" as svc_date_time {
+        +cccd : gatt::cccd
+        +greg_date : utility::gregorian
+    }
+    struct "day_date_time" as svc_day_date_time {
+        +cccd : gatt::cccd
+        +greg_date : utility::gregorian
+        +week_day : utility::gregorian::day_of_week
+    }
+    struct "exact_time_256" as svc_exact_time_256 {
+        +cccd : gatt::cccd
+        +greg_date : utility::gregorian
+        +week_day : utility::gregorian::day_of_week
+        +seconds_fraction_256 : uint8_t
+    }
+    struct "current_time" as svc_current_time {
+        +cccd : gatt::cccd
+        +greg_date : utility::gregorian
+        +week_day : utility::gregorian::day_of_week
+        +seconds_fraction_256 : uint8_t
+        +adjust_reason : adjust_reason
+    }
+    enum "current_time::adjust_reason : uint8_t" as svc_adjust_reason {
+        none = 0x00
+        manual = 0x01
+        external = 0x02
+        time_zone = 0x04
+        dst = 0x08
+    }
+    struct "time_zone" as svc_time_zone {
+        +tz_offset : int8_t
+    }
+    struct "dst_offset" as svc_dst_offset {
+        +offset : offset
+    }
+    enum "dst_offset::offset : uint8_t" as svc_dst_offset_offset {
+        standard_time = 0
+        daylight_time_half = 2
+        daylight_time = 4
+        daylight_time_double = 8
+    }
+    struct "time_source" as svc_time_source {
+        +source : source
+    }
+    enum "time_source::source : uint8_t" as svc_time_source_source {
+        unknown = 0
+        ntp = 1
+        gps = 2
+        radio = 3
+        manual = 4
+        atomic = 5
+        cell = 6
+    }
+    struct "time_accuracy" as svc_time_accuracy {
+        {static} +out_of_range : uint8_t const = 254
+        {static} +unknown : uint8_t const = 255
+        +accuracy : uint8_t
+    }
+
+    class "device_information_service" as svc_device_information_service
+    class "serial_number_string<string_length>" as svc_serial_number_string {
+        +serial_number : std::array<uint8_t, string_length>
+        --
+        +serial_number_string(void const* data, size_t length)
+        +serial_number_string(char const*)
+    }
+}
+
+package "ble::service::custom" {
+    enum "services : uint16_t" as cust_services {
+        adc_sensor = 0x0001
+    }
+    enum "characteristics : uint16_t" as cust_characteristics {
+        adc_samples = 0x0001
+        adc_enable = 0x0002
+        adc_scaling = 0x0003
+    }
+    class "adc_sensor_service" as cust_adc_sensor_service {
+        +adc_sensor_service()
+        +adc_sensor_service(gatt::attribute_type)
+    }
+    interface "adc_sensor_acquisition<sample_type>" as cust_adc_sensor_acquisition {
+        +{abstract} init()
+        +{abstract} conversion_start()
+        +{abstract} conversion_stop()
+    }
+    struct "adc_samples_characteristic<sample_type, channel_count>" as cust_adc_samples_characteristic {
+        +cccd : adc_samples_cccd<sample_type, channel_count>
+        -adc_sensor_acq_ : adc_sensor_acquisition<sample_type>*
+        -data_ : std::array<sample_type, channel_count>
+        --
+        +set_adc_sensor_acq(adc_sensor_acquisition<sample_type>&)
+        +adc_sensor_acq() : adc_sensor_acquisition<sample_type>*
+        +sample_conversion_complete(sample_type const*, uint16_t length)
+    }
+    class "adc_samples_cccd<sample_type, channel_count>" as cust_adc_samples_cccd {
+        -characteristic_ : adc_samples_characteristic<sample_type, channel_count>&
+        --
+        +write(...) <<override>> : starts/stops conversion
+    }
+    struct "adc_enable_characteristic<channel_count>" as cust_adc_enable_characteristic {
+        +sample_enable : std::array<bool, channel_count>
+    }
+}
+
+' =============================================================================
+package "nordic" {
+    class "ble_stack" as nrd_ble_stack {
+        {static} +ram_base_address : uintptr_t const
+        +connection_configuration_tag : uint8_t const
+        --
+        +ble_stack(uint8_t conn_cfg_tag)
+        .. stack overrides ..
+        +set_link_count(uint8_t peripheral, uint8_t central, uint16_t event_length) : std::errc
+        +set_link_count(uint8_t peripheral, uint8_t central) : std::errc
+        +set_gatt_custom_uuid_count(uint8_t) : std::errc
+        +set_gatt_table_size(size_t) : std::errc
+        +set_service_changed_characteristic(bool) : std::errc
+    }
+    class "ble_gap_operations" as nrd_ble_gap_operations {
+        {static} +tx_power_level(int8_t target_power_dBm) : int8_t
+        .. gap::operations overrides ..
+    }
+    class "ble_gap_advertising" as nrd_ble_gap_advertising {
+        -advertising_handle_ : uint8_t
+        --
+        +ble_gap_advertising(uint16_t interval)
+        +start() <<override>>
+        +stop() <<override>>
+    }
+    struct "gap_advertising_params_t" as nrd_gap_advertising_params_t <<copyable>> {
+        {static} +interval_unspecified : uint16_t const = 0xFFFF
+        {static} +interval_unlimited : uint16_t const = 0x0000
+        --
+        +gap_advertising_params_t(uint16_t interval)
+    }
+    class "ble_gap_scanning" as nrd_ble_gap_scanning {
+        -scan_parameters_ : ble_gap_scan_parameters
+        -response_data_ : uint8_t[repsonse_max_length]
+        -nordic_response_data_ : ble_data_t
+        --
+        +ble_gap_scanning()
+        +ble_gap_scanning(uint16_t interval, uint16_t window)
+        .. gap::scanning overrides ..
+        -init_response_data()
+    }
+    class "ble_gap_scan_parameters" as nrd_ble_gap_scan_parameters <<copyable>> {
+        {static} +timeout_minimum : uint16_t const = 0x0001
+        {static} +timeout_unlimited : uint16_t const = 0x0000
+        --
+        +ble_gap_scan_parameters()
+        +ble_gap_scan_parameters(gap::scan_parameters const&)
+        -init(gap::scan_parameters const&)
+    }
+    struct "ble_gap_address" as nrd_ble_gap_address <<copyable>> {
+        {static} +address_type(gap::address::type) : uint8_t
+        +ble_gap_address(gap::address const&)
+    }
+    class "ble_gattc_discovery_operations" as nrd_ble_gattc_discovery_operations {
+        -last_requested_ : att::handle_range
+        --
+        .. gattc::discovery_operations overrides ..
+    }
+    class "ble_gattc_operations" as nrd_ble_gattc_operations {
+        .. gattc::operations overrides ..
+        +preload_custom_uuid(att::uuid const&) : std::errc
+    }
+    class "ble_gatts_operations" as nrd_ble_gatts_operations {
+        .. gatts::operations overrides ..
+    }
+
+    interface "req_observer" as nrd_req_observer {
+        -hook_ : list_member_hook
+        -observable_ : req_observable volatile*
+        --
+        +{abstract} notify(nrf_sdh_req_evt_t) : bool
+        +is_attached() : bool
+    }
+    class "req_observable" as nrd_req_observable <<singleton>> {
+        -observer_list_ : observer_list
+        --
+        {static} +instance() : req_observable&
+        +attach(req_observer&)
+        +detach(req_observer&)
+        +notify(nrf_sdh_req_evt_t) : bool
+    }
+    interface "soc_observer" as nrd_soc_observer {
+        -hook_ : list_member_hook
+        -observable_ : soc_observable volatile*
+        --
+        +{abstract} notify(NRF_SOC_EVTS)
+        +is_attached() : bool
+    }
+    class "soc_observable" as nrd_soc_observable <<singleton>> {
+        -observer_list_ : observer_list
+        --
+        {static} +instance() : soc_observable&
+        +attach(soc_observer&)
+        +detach(soc_observer&)
+        +notify(NRF_SOC_EVTS)
+    }
+    interface "state_observer" as nrd_state_observer {
+        -hook_ : list_member_hook
+        -observable_ : state_observable volatile*
+        --
+        +{abstract} notify(nrf_sdh_state_evt_t)
+        +is_attached() : bool
+    }
+    class "state_observable" as nrd_state_observable <<singleton>> {
+        -observer_list_ : observer_list
+        --
+        {static} +instance() : state_observable&
+        +attach(state_observer&)
+        +detach(state_observer&)
+        +notify(nrf_sdh_state_evt_t)
+    }
+
+    struct "uuid128_read_pending_t" as nrd_uuid128_read_pending_t <<file-local>> {
+        +connection_handle : uint16_t
+        +gattc_handle : uint16_t
+    }
+    note bottom of nrd_uuid128_read_pending_t
+        Defined in nordic_ble_gattc_event_observable.cc
+    end note
+
+    class "SAADC aliases" as nrd_saadc_aliases <<typedef>> {
+        {static} saadc_input_channel_count : uint8_t = 8
+        adc_sensor_acquisition = custom::adc_sensor_acquisition<int16_t>
+        saadc_samples_characteristic = custom::adc_samples_characteristic<int16_t, 8>
+        saadc_enable_characteristic = custom::adc_enable_characteristic<8>
+        saadc_sensor_service = custom::adc_sensor_service
+    }
+}
+
+' =============================================================================
+' Relationships
+' =============================================================================
+
+' ---- ble::att ----
+ext_boost_uuid <|-- att_uuid
+att_find_information_response +-- att_find_information_response_format
+att_write_execute_request +-- att_write_execute_request_flags
+att_error_response --> att_op_code
+att_error_response --> att_error_code
+
+' ---- ble::stack ----
+ble_stack +-- ble_stack_constraints
+ble_stack +-- ble_stack_version
+
+' ---- ble::common ----
+common_event_observer ..> common_memory_type
+
+' ---- ble::gap ----
+gap_address +-- gap_address_type
+gap_advertising_data +-- gap_advertising_data_iterator
+gap_advertising_data +-- gap_advertising_data_container
+ext_less_than_comparable <|-- gap_advertising_data_iterator
+gap_advertising_data_iterator ..> gap_ltv_data : yields
+gap_ltv_data ..> gap_type
+gap_advertising *-- gap_advertising_data
+gap_scanning *-- gap_scan_parameters
+gap_scanning ..> gap_address
+gap_operations +-- gap_operations_status
+gap_operations ..> gap_connection_parameters
+gap_operations ..> sec_pairing_request
+gap_event_observer ..> hci_error_code
+gap_event_observer ..> gap_timeout_reason
+gap_event_observer ..> gap_phy_layer_parameters
+gap_event_observable o-- "*" gap_event_observer : observer_list
+gap_event_observer <|-- gap_event_logger
+
+gap_event_observer <|-- gap_connection
+prof_connectable_accessor <|-- gap_connection
+gap_connection +-- gap_negotiation_state
+gap_negotiation_state +-- gap_negotiation_completion_notify
+gap_negotiation_completion_notify +-- gap_negotiation_completion_reason
+gap_connection *-- gap_connection_parameters
+gap_connection --> gap_operations : operations_
+gap_negotiation_state --> "0..1" gap_negotiation_completion_notify
+
+gap_connection <|-- gap_peripheral_connection
+gap_connection <|-- gap_central_connection
+gap_peripheral_connection --> gap_advertising : advertising_
+gap_central_connection --> gap_scanning : scanning_
+
+' ---- ble::gap::security ----
+sec_pairing_request *-- sec_authentication_required
+sec_pairing_request *-- "2" sec_key_distribution
+sec_pairing_request --> sec_io_capabilities
+sec_pairing_request --> sec_oob_data_flags
+sec_pairing_response ..> sec_pairing_request : alias
+
+' ---- ble::gatt ----
+gatt_properties +-- gatt_properties_bits
+gatt_declaration *-- gatt_properties
+gatt_declaration --> gatt_attribute_type
+gatt_attribute *-- gatt_declaration
+gatt_attribute +-- gatt_attribute_list_type
+gatt_attribute <|-- gatt_characteristic
+gatt_attribute <|-- gatt_descriptor_base
+gatt_descriptor_base <|-- gatt_cud
+gatt_descriptor_base <|-- gatt_cpfd
+gatt_descriptor_base <|-- gatt_cccd
+gatt_descriptor_base <|-- gatt_sccd
+gatt_descriptor_aliases ..> gatt_cccd : alias
+gatt_cpfd --> gatt_format
+gatt_cpfd --> gatt_units_type
+gatt_descriptor_base --> gatt_characteristic : characteristic_ptr
+gatt_characteristic *-- att_uuid
+gatt_characteristic o-- "*" gatt_descriptor_base : descriptor_list
+gatt_characteristic --> "0..1" gatt_service : service_
+gatt_characteristic ..> gatt_characteristic_type
+
+gatt_service *-- gatt_declaration
+gatt_service o-- "*" gatt_characteristic : characteristic_list
+gatt_service --> "0..1" prof_connectable : connectable_
+gatt_service ..> gatt_service_type
+gatt_service_include *-- gatt_declaration
+gatt_service_include --> gatt_service
+gatt_service_include --> "2" gatt_characteristic
+
+ext_intrusive_list <|-- gatt_service_list_type : <<bind>> service
+gatt_service_list_type <|-- gatt_service_container
+gatt_service_container o-- "*" gatt_service
+gatt_service_container +-- gatt_discovery_iterator
+gatt_discovery_iterator +-- gatt_iterator_node
+gatt_discovery_iterator --> gatt_service_container
+gatt_iterator_node --> gatt_service
+gatt_iterator_node --> gatt_characteristic
+
+' ---- ble::profile ----
+prof_connectable +-- prof_connectable_gatts
+prof_connectable +-- prof_connectable_gattc
+prof_connectable +-- prof_connectable_container
+prof_connectable *-- gatt_service_container
+prof_connectable --> ble_stack : stack
+prof_connectable --> gap_connection : gap
+prof_connectable --> "0..1" gattc_builder_completion_notify
+ext_intrusive_list <|-- prof_connectable_container : <<bind>> connectable
+prof_connectable_container o-- "*" prof_connectable
+prof_connectable_accessor --> "0..1" prof_connectable : connectable_
+prof_connectable_gatts --> gatts_event_observer
+prof_connectable_gatts --> gatts_operations
+prof_connectable_gattc --> gattc_event_observer
+prof_connectable_gattc --> gattc_operations
+prof_connectable_gattc --> gattc_service_builder
+prof_connectable <|-- prof_peripheral
+prof_connectable <|-- prof_central
+prof_peripheral --> gap_advertising
+prof_peripheral ..> gap_peripheral_connection
+prof_central --> gap_scanning
+prof_central ..> gap_central_connection
+
+' ---- ble::gatts ----
+prof_connectable_accessor <|-- gatts_event_observer
+prof_connectable_accessor <|-- gatts_operations
+gatts_operations ..> gatt_service
+
+' ---- ble::gattc ----
+prof_connectable_accessor <|-- gattc_event_observer
+prof_connectable_accessor <|-- gattc_operations
+gattc_discovery_observer <|-- gattc_service_builder
+gattc_discovery_observer ..> gatt_properties
+gattc_service_builder +-- gattc_builder_completion_notify
+gattc_service_builder +-- gattc_gatt_free_list
+gattc_service_builder *-- gatt_discovery_iterator
+gattc_service_builder --> gattc_discovery_operations : service_discovery
+gattc_service_builder --> "0..1" gatt_service_container
+gattc_service_builder --> "0..1" gattc_builder_completion_notify
+gattc_operations ..> att_error_code
+
+' ---- ble::service ----
+gatt_service <|-- svc_gap_service
+gatt_characteristic <|-- svc_device_name
+gatt_characteristic <|-- svc_appearance
+gatt_characteristic <|-- svc_ppcp
+svc_appearance --> gatt_appearance
+svc_ppcp *-- gap_connection_parameters
+
+gatt_service <|-- svc_gatt_service
+gatt_characteristic <|-- svc_service_changed
+svc_gatt_service *-- svc_service_changed
+svc_service_changed +-- svc_service_changed_handles
+svc_service_changed *-- gatt_cccd
+
+gatt_service <|-- svc_battery_service
+gatt_characteristic <|-- svc_battery_level
+gatt_characteristic <|-- svc_battery_power_state
+svc_battery_level *-- gatt_cccd
+svc_battery_power_state *-- gatt_cccd
+svc_battery_power_state +-- svc_bps_presence
+svc_battery_power_state +-- svc_bps_discharging
+svc_battery_power_state +-- svc_bps_charging
+svc_battery_power_state +-- svc_bps_level
+
+gatt_service <|-- svc_current_time_service
+gatt_characteristic <|-- svc_date_time
+gatt_characteristic <|-- svc_day_date_time
+gatt_characteristic <|-- svc_exact_time_256
+gatt_characteristic <|-- svc_current_time
+gatt_characteristic <|-- svc_time_zone
+gatt_characteristic <|-- svc_dst_offset
+gatt_characteristic <|-- svc_time_source
+gatt_characteristic <|-- svc_time_accuracy
+svc_current_time_service *-- svc_current_time
+svc_current_time +-- svc_adjust_reason
+svc_dst_offset +-- svc_dst_offset_offset
+svc_time_source +-- svc_time_source_source
+svc_date_time *-- ext_gregorian
+svc_current_time *-- gatt_cccd
+
+gatt_service <|-- svc_device_information_service
+gatt_characteristic <|-- svc_serial_number_string
+
+' ---- ble::service::custom ----
+gatt_service <|-- cust_adc_sensor_service
+gatt_characteristic <|-- cust_adc_samples_characteristic
+gatt_characteristic <|-- cust_adc_enable_characteristic
+gatt_cccd <|-- cust_adc_samples_cccd
+cust_adc_samples_characteristic *-- cust_adc_samples_cccd : cccd
+cust_adc_samples_cccd --> cust_adc_samples_characteristic : characteristic_
+cust_adc_samples_characteristic --> "0..1" cust_adc_sensor_acquisition
+cust_adc_sensor_service ..> cust_services
+cust_adc_samples_characteristic ..> cust_characteristics
+
+' ---- nordic ----
+ble_stack <|-- nrd_ble_stack
+gap_operations <|.. nrd_ble_gap_operations
+gap_advertising <|-- nrd_ble_gap_advertising
+nrd_ble_gap_advertising ..> nrd_gap_advertising_params_t
+ext_ble_gap_adv_params_t <|-- nrd_gap_advertising_params_t
+gap_scanning <|-- nrd_ble_gap_scanning
+nrd_ble_gap_scanning *-- nrd_ble_gap_scan_parameters
+ext_ble_gap_scan_params_t <|-- nrd_ble_gap_scan_parameters
+nrd_ble_gap_scan_parameters ..> gap_scan_parameters
+ext_ble_gap_addr_t <|-- nrd_ble_gap_address
+nrd_ble_gap_address ..> gap_address
+gattc_discovery_operations <|.. nrd_ble_gattc_discovery_operations
+gattc_operations <|-- nrd_ble_gattc_operations
+gatts_operations <|-- nrd_ble_gatts_operations
+
+nrd_req_observable o-- "*" nrd_req_observer
+nrd_soc_observable o-- "*" nrd_soc_observer
+nrd_state_observable o-- "*" nrd_state_observer
+
+nrd_saadc_aliases ..> cust_adc_sensor_acquisition : <<bind>>
+nrd_saadc_aliases ..> cust_adc_samples_characteristic : <<bind>>
+nrd_saadc_aliases ..> cust_adc_enable_characteristic : <<bind>>
+nrd_saadc_aliases ..> cust_adc_sensor_service
+
+@enduml

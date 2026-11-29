@@ -1,0 +1,19 @@
+@startuml ble_nordic
+' nordic (Nordic SoftDevice implementations)
+' View of ble_class_diagram.puml limited to: nordic
+' Render:  plantuml -tsvg docs/uml/ble_nordic.puml
+!include ble_class_diagram.puml
+title nordic (Nordic SoftDevice implementations)
+remove ble::att
+remove ble::hci
+remove ble::common
+remove ble
+remove ble::gap
+remove ble::gap::security
+remove ble::gatt
+remove ble::profile
+remove ble::gatts
+remove ble::gattc
+remove ble::service
+remove ble::service::custom
+@enduml
