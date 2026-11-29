@@ -27,7 +27,7 @@ static char rtt_os_buffer[4096u];
 
 void timer_expiration_notify_1(void *context)
 {
-    uint32_t *count = reinterpret_cast<uint32_t *>(context);
+    uint32_t *count = static_cast<uint32_t *>(context);
     *count += 1u;
 
     app_timer_start(timer_2, APP_TIMER_TICKS( 200u), &timer_expiration_count_2);
@@ -39,7 +39,7 @@ void timer_expiration_notify_1(void *context)
 
 void timer_expiration_notify_2(void *context)
 {
-    uint32_t *count = reinterpret_cast<uint32_t *>(context);
+    uint32_t *count = static_cast<uint32_t *>(context);
     *count += 1u;
 
     app_timer_stop(timer_3);
@@ -50,7 +50,7 @@ void timer_expiration_notify_2(void *context)
 
 void timer_expiration_notify_3(void *context)
 {
-    uint32_t *count = reinterpret_cast<uint32_t *>(context);
+    uint32_t *count = static_cast<uint32_t *>(context);
     *count += 1u;
 
     logger &logger = logger::instance();

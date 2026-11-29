@@ -223,7 +223,7 @@ std::errc ble_gattc_operations::write_request(
         .handle     = attribute_handle,
         .offset     = offset,
         .len        = length,
-        .p_value    = reinterpret_cast<uint8_t const*>(data)
+        .p_value    = static_cast<uint8_t const*>(data)
     };
 
     uint32_t error_code = sd_ble_gattc_write(connection_handle, &write_params);
@@ -254,7 +254,7 @@ std::errc ble_gattc_operations::write_command(
         .handle     = attribute_handle,
         .offset     = offset,
         .len        = length,
-        .p_value    = reinterpret_cast<uint8_t const*>(data)
+        .p_value    = static_cast<uint8_t const*>(data)
     };
 
     uint32_t error_code = sd_ble_gattc_write(connection_handle, &write_params);
@@ -285,7 +285,7 @@ std::errc ble_gattc_operations::write_command_signed(
         .handle     = attribute_handle,
         .offset     = offset,
         .len        = length,
-        .p_value    = reinterpret_cast<uint8_t const*>(data)
+        .p_value    = static_cast<uint8_t const*>(data)
     };
 
     uint32_t error_code = sd_ble_gattc_write(connection_handle, &write_params);
@@ -316,7 +316,7 @@ std::errc ble_gattc_operations::write_prepare(
         .handle     = attribute_handle,
         .offset     = offset,
         .len        = length,
-        .p_value    = reinterpret_cast<uint8_t const*>(data)
+        .p_value    = static_cast<uint8_t const*>(data)
     };
 
     uint32_t error_code = sd_ble_gattc_write(connection_handle, &write_params);
@@ -347,7 +347,7 @@ std::errc ble_gattc_operations::write_execute(
         .handle     = attribute_handle,
         .offset     = offset,
         .len        = length,
-        .p_value    = reinterpret_cast<uint8_t const*>(data)
+        .p_value    = static_cast<uint8_t const*>(data)
     };
 
     uint32_t error_code = sd_ble_gattc_write(connection_handle, &write_params);
@@ -378,7 +378,7 @@ std::errc ble_gattc_operations::write_cancel(
         .handle     = attribute_handle,
         .offset     = offset,
         .len        = length,
-        .p_value    = reinterpret_cast<uint8_t const*>(data)
+        .p_value    = static_cast<uint8_t const*>(data)
     };
 
     uint32_t error_code = sd_ble_gattc_write(connection_handle, &write_params);

@@ -59,7 +59,7 @@ namespace nordic
 
 static bool nordic_req_event_handler(nrf_sdh_req_evt_t req_event_id, void *context)
 {
-    auto *observable = reinterpret_cast<nordic::req_observable*>(context);
+    auto *observable = static_cast<nordic::req_observable*>(context);
     return observable->notify(req_event_id);
 }
 

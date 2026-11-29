@@ -20,7 +20,7 @@ nordic::ble_observables& nordic::ble_observables::instance()
 
 static void nordic_ble_event_handler(ble_evt_t const *ble_event, void *context)
 {
-    auto *ble_observables = reinterpret_cast<nordic::ble_observables*>(context);
+    auto *ble_observables = static_cast<nordic::ble_observables*>(context);
     ASSERT(ble_observables == &ble_observables_instance);
 
     if ((ble_event->header.evt_id >= BLE_EVT_BASE) &&   // Common BLE events.

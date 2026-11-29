@@ -16,7 +16,7 @@ void ltv_encode_push_back(gap::advertising_data&  encoded,
                           void const*             data,
                           size_t                  length)
 {
-    uint8_t const *data_ptr_8 = reinterpret_cast<uint8_t const*>(data);
+    uint8_t const *data_ptr_8 = static_cast<uint8_t const*>(data);
     for ( ; length > 0; --length)
     {
         encoded.push_back(*data_ptr_8++);

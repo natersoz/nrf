@@ -49,7 +49,7 @@ namespace nordic
 
 static void nordic_state_event_handler(nrf_sdh_state_evt_t state_event_id, void *context)
 {
-    auto *observable = reinterpret_cast<nordic::state_observable*>(context);
+    auto *observable = static_cast<nordic::state_observable*>(context);
     observable->notify(state_event_id);
 }
 

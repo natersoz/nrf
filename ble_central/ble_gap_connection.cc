@@ -244,7 +244,7 @@ static bool check_name(ble::gap::ltv_data const &ltv)
     constexpr char const  device_name[]      = "periph";
     constexpr std::size_t device_name_length = std::size(device_name) - 1u;
 
-    return strncmp(device_name, reinterpret_cast<char const *>(ltv.data()),
+    return strncmp(device_name, static_cast<char const *>(ltv.data()),
                    device_name_length) == 0;
 }
 

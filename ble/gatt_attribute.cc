@@ -33,7 +33,7 @@ ble::att::length_t attribute::write(ble::att::op_code   write_type,
                                     void const*         data)
 {
     (void) write_type;
-    uint8_t *dst_beg = reinterpret_cast<uint8_t*>(this->data_pointer());
+    uint8_t *dst_beg = static_cast<uint8_t*>(this->data_pointer());
 
     if (dst_beg)
     {
@@ -50,7 +50,7 @@ ble::att::length_t attribute::write(ble::att::op_code   write_type,
         std::ptrdiff_t const copy_length = dst_last - dst_beg;
         if (copy_length > 0)
         {
-            uint8_t const* data_in = reinterpret_cast<uint8_t const*>(data);
+            uint8_t const* data_in = static_cast<uint8_t const*>(data);
             std::copy(data_in, data_in + copy_length, dst_beg);
             return static_cast<att::length_t>(copy_length);
         }
