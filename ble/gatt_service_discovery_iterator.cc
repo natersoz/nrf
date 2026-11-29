@@ -7,6 +7,8 @@
 #include "logger.h"
 #include "project_assert.h"
 
+#include <iterator>
+
 namespace ble
 {
 namespace gatt
@@ -117,13 +119,21 @@ ble::att::handle_range service_container::discovery_iterator::handle_range() con
     }
     else
     {
-        discovery_iterator const& iter_this = *this;
-        discovery_iterator        iter_next = iter_this;
-        ++iter_next;
+        // The range ends just before the next characteristic within the same
+        // service. The last characteristic of a service ends where its service
+        // ends; it must not extend into the next service's declaration nor
+        // dereference the end-of-container sentinel.
+        ble::gatt::service const& service = *this->service_iterator;
+        ble::gatt::attribute::list_type::iterator chr_next =
+            std::next(this->characteristic_iterator);
+
+        uint16_t const handle_last =
+            (chr_next == service.characteristic_list.end())
+            ? this->service_container->service_handle_range(service).second
+            : static_cast<uint16_t>(chr_next->decl.handle - 1u);
 
         ble::att::handle_range const handle_range(
-            (*iter_this).characteristic.decl.handle,
-            (*iter_next).characteristic.decl.handle - 1u);
+            this->characteristic_iterator->decl.handle, handle_last);
 
         return handle_range;
     }

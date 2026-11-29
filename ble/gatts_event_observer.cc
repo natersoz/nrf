@@ -52,22 +52,24 @@ void event_observer::write(uint16_t            connection_handle,
         return;
     }
 
-    ble::gatt::characteristic *characteristic =
-        connectable->service_container.find_characteristic(attribute_handle);
-    if (not characteristic)
+    // The handle may refer to a characteristic value or to a descriptor
+    // (e.g. a CCCD write); both are written through the attribute interface.
+    ble::gatt::attribute *attribute =
+        connectable->service_container.find_attribute(attribute_handle);
+    if (not attribute)
     {
         logger.warn("GATTS write(0x%04x, 0x%04x): invalid handle",
                     connection_handle, attribute_handle);
         return;
     }
 
-    if (not characteristic->decl.properties.is_writable())
+    if (not attribute->decl.properties.is_writable())
     {
         logger.warn("GATTS write(0x%04x, 0x%04x): not writeable",
                     connection_handle, attribute_handle);
     }
 
-    ble::att::length_t const written = characteristic->write(
+    ble::att::length_t const written = attribute->write(
         write_operation_type, offset, length, data);
 
     if (written != length)

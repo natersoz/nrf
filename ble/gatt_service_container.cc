@@ -89,15 +89,41 @@ ble::att::handle_range service_container::service_handle_range(
     return handle_range;
 }
 
-ble::gatt::characteristic const*
-    service_container::find_characteristic(uint16_t handle) const
+ble::gatt::attribute const*
+    service_container::find_attribute(uint16_t handle) const
 {
     for (ble::gatt::service const& service : *this)
     {
         ble::gatt::attribute const* attribute = service.find_attribute(handle);
         if (attribute)
         {
-            return static_cast<characteristic const*>(attribute);
+            return attribute;
+        }
+    }
+
+    return nullptr;
+}
+
+ble::gatt::attribute* service_container::find_attribute(uint16_t handle)
+{
+    return const_cast<ble::gatt::attribute*>(
+        std::as_const(*this).find_attribute(handle)
+        );
+}
+
+ble::gatt::characteristic const*
+    service_container::find_characteristic(uint16_t handle) const
+{
+    for (ble::gatt::service const& service : *this)
+    {
+        for (ble::gatt::attribute const& attr : service.characteristic_list)
+        {
+            characteristic const& chr =
+                static_cast<characteristic const&>(attr);
+            if ((chr.decl.handle == handle) || (chr.value_handle == handle))
+            {
+                return &chr;
+            }
         }
     }
 
@@ -153,8 +179,8 @@ ble::gatt::characteristic* service_container::find_characteristic(
 
 /**
  * Point the iterator to the first characteristic of the first service in the
- * list. If there are no services in the container then the characteristic
- * iterator points to the charateristic_sentinel.end().
+ * list which contains characteristics. If no service contains characteristics
+ * then the result equals discovery_end().
  *
  * @return ble::gatt::service_container::discovery_iterator
  */
@@ -162,8 +188,17 @@ ble::gatt::service_container::discovery_iterator
     service_container::discovery_begin()
 {
     ble::gatt::service_container::iterator serv_iterator = this->begin();
+
+    // Skip leading services which contain no characteristics, matching the
+    // behavior of discovery_iterator::increment().
+    while ((serv_iterator != this->end()) &&
+           serv_iterator->characteristic_list.empty())
+    {
+        ++serv_iterator;
+    }
+
     attribute::list_type::iterator
-        char_iterator(this->charateristic_sentinel.end());
+        char_iterator(this->characteristic_sentinel.end());
     if (serv_iterator != this->end())
     {
         ble::gatt::service &service = *serv_iterator;
@@ -180,7 +215,7 @@ ble::gatt::service_container::discovery_iterator
 {
     ble::gatt::service_container::iterator serv_iterator = this->end();
     attribute::list_type::iterator
-        char_iterator(this->charateristic_sentinel.end());
+        char_iterator(this->characteristic_sentinel.end());
     return discovery_iterator(this, serv_iterator, char_iterator);
 }
 
@@ -212,5 +247,3 @@ ble::gatt::service_container::discovery_iterator
 
 } // namespace gatt
 } // namespace ble
-
-

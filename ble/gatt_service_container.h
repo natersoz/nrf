@@ -55,6 +55,17 @@ public:
 
     ble::att::handle_range service_handle_range(ble::gatt::service const& service) const;
 
+    /**
+     * Find the attribute (characteristic value or descriptor) associated with
+     * an attribute handle.
+     */
+    ble::gatt::attribute const* find_attribute(uint16_t handle) const;
+    ble::gatt::attribute*       find_attribute(uint16_t handle);
+
+    /**
+     * Find the characteristic whose declaration handle or value handle
+     * matches. Descriptor handles do not match; use find_attribute().
+     */
     ble::gatt::characteristic const* find_characteristic(uint16_t handle) const;
     ble::gatt::characteristic*       find_characteristic(uint16_t handle);
 
@@ -195,9 +206,9 @@ private:
     /**
      * When the service_container discovery_iterator points to the end() of
      * the list the characteristic iterator needs something valid to point
-     * to. It will point to charateristic_sentinel::end();
+     * to. It will point to characteristic_sentinel::end();
      */
-    ble::gatt::attribute::list_type charateristic_sentinel;
+    ble::gatt::attribute::list_type characteristic_sentinel;
 };
 
 } // namespace gatt

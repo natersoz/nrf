@@ -6,6 +6,7 @@
 #include "gtest/gtest.h"
 
 #include "ble/gatt_service_container.h"
+#include "ble/gatt_descriptors.h"
 #include "ble/service/gap_service.h"
 #include "ble/service/battery_service.h"
 #include "ble/service/current_time_service.h"
@@ -71,3 +72,129 @@ TEST(ServiceContainerTest, GAP_Battery_Time)
     }
 }
 
+
+/**
+ * Handle layout:
+ *   0x0001          service A (no characteristics)
+ *   0x0002          service B
+ *   0x0003, 0x0004    characteristic B1 (decl, value)
+ *   0x0005, 0x0006    characteristic B2 (decl, value)
+ *   0x0007            CCCD of B2
+ *   0x0008          service C
+ *   0x0009, 0x000a    characteristic C1 (decl, value)
+ */
+class ServiceContainerHandlesTest: public ::testing::Test
+{
+protected:
+    void SetUp() override
+    {
+        logger::instance().set_output_stream(os);
+
+        service_a.decl.handle = 0x0001u;
+        service_b.decl.handle = 0x0002u;
+        service_c.decl.handle = 0x0008u;
+
+        chr_b1.decl.handle = 0x0003u;  chr_b1.value_handle = 0x0004u;
+        chr_b2.decl.handle = 0x0005u;  chr_b2.value_handle = 0x0006u;
+        cccd_b2.decl.handle = 0x0007u;
+        chr_c1.decl.handle = 0x0009u;  chr_c1.value_handle = 0x000au;
+
+        service_b.characteristic_add(chr_b1);
+        service_b.characteristic_add(chr_b2);
+        chr_b2.descriptor_add(cccd_b2);
+        service_c.characteristic_add(chr_c1);
+
+        container.push_back(service_a);
+        container.push_back(service_b);
+        container.push_back(service_c);
+    }
+
+    void TearDown() override
+    {
+        container.clear();
+    }
+
+    static constexpr auto primary = ble::gatt::attribute_type::primary_service;
+    static constexpr uint16_t props = ble::gatt::properties::read_write;
+
+    ble::gatt::service        service_a{0x1800u, primary};
+    ble::gatt::service        service_b{0x1801u, primary};
+    ble::gatt::service        service_c{0x180fu, primary};
+    ble::gatt::characteristic chr_b1{0x2a00u, props};
+    ble::gatt::characteristic chr_b2{0x2a01u, props};
+    ble::gatt::cccd           cccd_b2{chr_b2};
+    ble::gatt::characteristic chr_c1{0x2a19u, props};
+
+    ble::gatt::service_container container;
+};
+
+TEST_F(ServiceContainerHandlesTest, DiscoveryBeginSkipsEmptyServices)
+{
+    auto iter = container.discovery_begin();
+    ASSERT_NE(iter, container.discovery_end());
+    EXPECT_EQ(&(*iter).service,        &service_b);
+    EXPECT_EQ(&(*iter).characteristic, &chr_b1);
+}
+
+TEST_F(ServiceContainerHandlesTest, DiscoveryBeginAllEmptyIsEnd)
+{
+    ble::gatt::service_container empty_container;
+    ble::gatt::service           empty_service{0x1800u, primary};
+    empty_container.push_back(empty_service);
+    EXPECT_EQ(empty_container.discovery_begin(), empty_container.discovery_end());
+    empty_container.clear();
+}
+
+TEST_F(ServiceContainerHandlesTest, CharacteristicHandleRanges)
+{
+    auto iter = container.discovery_begin();
+
+    // B1 ends before B2's declaration.
+    EXPECT_EQ(iter.handle_range(), ble::att::handle_range(0x0003u, 0x0004u));
+    ++iter;
+
+    // B2 ends at the end of service B, not past service C's declaration.
+    EXPECT_EQ(iter.handle_range(), ble::att::handle_range(0x0005u, 0x0007u));
+    ++iter;
+
+    // C1 is the last characteristic of the last service.
+    EXPECT_EQ(&(*iter).characteristic, &chr_c1);
+    EXPECT_EQ(iter.handle_range(),
+              ble::att::handle_range(0x0009u, ble::att::handle_maximum));
+    ++iter;
+
+    EXPECT_EQ(iter, container.discovery_end());
+}
+
+TEST_F(ServiceContainerHandlesTest, NextOpenCharacteristic)
+{
+    auto iter = container.next_open_characteristic(container.discovery_begin());
+    ASSERT_NE(iter, container.discovery_end());
+    EXPECT_EQ(&(*iter).characteristic, &chr_b2);
+
+    ++iter;
+    iter = container.next_open_characteristic(iter);
+    ASSERT_NE(iter, container.discovery_end());
+    EXPECT_EQ(&(*iter).characteristic, &chr_c1);
+
+    ++iter;
+    EXPECT_EQ(container.next_open_characteristic(iter), container.discovery_end());
+}
+
+TEST_F(ServiceContainerHandlesTest, FindByHandle)
+{
+    // Characteristic declaration and value handles.
+    EXPECT_EQ(container.find_characteristic(uint16_t{0x0005u}), &chr_b2);
+    EXPECT_EQ(container.find_characteristic(uint16_t{0x0006u}), &chr_b2);
+
+    // A descriptor handle is not a characteristic.
+    EXPECT_EQ(container.find_characteristic(uint16_t{0x0007u}), nullptr);
+    EXPECT_EQ(container.find_attribute(uint16_t{0x0007u}),
+              static_cast<ble::gatt::attribute*>(&cccd_b2));
+
+    // A characteristic value handle resolves to the characteristic.
+    EXPECT_EQ(container.find_attribute(uint16_t{0x000au}),
+              static_cast<ble::gatt::attribute*>(&chr_c1));
+
+    EXPECT_EQ(container.find_attribute(uint16_t{0x0010u}), nullptr);
+}
