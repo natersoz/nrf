@@ -23,6 +23,7 @@ static char rtt_os_buffer[4096u];
 
 int main(void)
 {
+    stack_fill(0xACCE55ED);
     lfclk_enable(LFCLK_SOURCE_XO);
 
     rtc_observable<> rtc_1(1u, 32u);
