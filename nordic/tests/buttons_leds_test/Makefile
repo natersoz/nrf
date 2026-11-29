@@ -21,10 +21,9 @@ ifndef JOBS
     endif
 endif
 
-ifeq ($(VERBOSE), 0)
-    BUILD_VERBOSE=""
-else
-    BUILD_VERBOSE="--verbose"
+# make VERBOSE=1 (any value other than 0 or empty) runs cmake --build --verbose.
+ifneq ($(filter-out 0,$(VERBOSE)),)
+    BUILD_VERBOSE=--verbose
 endif
 
 ifneq ($(JOBS),)
