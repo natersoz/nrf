@@ -4,8 +4,8 @@
 # Copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
 ###
 
-# Tell make to use multiple jobs
-MAKE_JOBS := -j
+PROJECT_ROOT		?= $(shell git rev-parse --show-toplevel)
+include $(PROJECT_ROOT)/make_rules/jobs.mak
 
 sub_make_dirs := ./ble_peripheral ./ble_central ./nordic/tests ./unit_tests
 

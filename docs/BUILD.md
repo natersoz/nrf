@@ -45,6 +45,26 @@ Each project directory contains a `Makefile` is included that wraps calls to cma
 
 Each ARM executable project can be built from within its subdirectory as a stand-alone project.
 
+### Parallel build jobs:
+Every `Makefile` passes a job count to `cmake --build --parallel`.
+The top level `Makefile` and `nordic/tests/Makefile` pass it down to each sub-make as `JOBS=N`.
+The logic lives in `make_rules/jobs.mak`.
+
+| Command                                       | Top level / `nordic/tests` passes down | Firmware / `unit_tests` runs |
+|-----------------------------------------------|----------------------------------------|------------------------------|
+| `make`                                        | `JOBS=<CPU count>`                     | `--parallel <CPU count>`     |
+| `make -j`, `make --jobs`, `make -kj`          | `JOBS=unlimited`                       | `--parallel` (no job limit)  |
+| `make -j6`, `make --jobs=10`, `make --jobs 7` | `JOBS=N`                               | `--parallel N`               |
+| `make JOBS=3`                                 | `JOBS=3`                               | `--parallel 3`               |
+
+The CPU count comes from `getconf _NPROCESSORS_ONLN`.
+macOS ships GNU make 3.81, which does not report the `--jobs` value to the Makefile,
+so `jobs.mak` reads it from the make command line.
+
+### Verbose build output:
+`make VERBOSE=1` (any value other than `0` or empty) runs `cmake --build --verbose`.
+make has no `--verbose` option of its own, so `make --verbose` is rejected.
+
 ### Build unit tests:
 From within the `unit_tests` directory:
 	```bash

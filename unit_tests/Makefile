@@ -12,20 +12,7 @@ PROJECT_ROOT		?= $(shell git rev-parse --show-toplevel)
 BUILD_PATH			?= _build
 VERBOSE				?= 0
 
-# Parallel build jobs for cmake --build: make --jobs=N, make -jN, or make JOBS=N.
-# GNU make >= 4.2 reports N in MAKEFLAGS; older make (macOS 3.81) does not,
-# so fall back to parsing the invoking make command line.
-ifndef JOBS
-    JOBS := $(patsubst -j%,%,$(filter -j%,$(MAKEFLAGS)))
-    ifeq ($(JOBS),)
-        JOBS := $(shell ps -o args= -p $$PPID | sed -nE 's/.*(--jobs[= ]|-[[:alpha:]]*j ?)([0-9]+).*/\2/p')
-    endif
-endif
-
-ifneq ($(JOBS),)
-    BUILD_PARALLEL=--parallel $(JOBS)
-    MAKE_JOBS=JOBS=$(JOBS)
-endif
+include $(PROJECT_ROOT)/make_rules/jobs.mak
 
 # make VERBOSE=1 (any value other than 0 or empty) runs cmake --build --verbose.
 ifneq ($(filter-out 0,$(VERBOSE)),)

@@ -4,7 +4,8 @@
 # Copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
 ###
 
-MAKE_JOBS := -j
+PROJECT_ROOT		?= $(shell git rev-parse --show-toplevel)
+include $(PROJECT_ROOT)/make_rules/jobs.mak
 
 sub_make_files	= $(shell find . -maxdepth 2 -name Makefile -not -wholename ./Makefile)
 sub_make_dirs	= $(patsubst %/Makefile,%,$(sub_make_files))
