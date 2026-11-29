@@ -33,7 +33,7 @@ namespace gap
 class scanning
 {
 public:
-    static constexpr att::length_t const repsonse_max_length = 31u;
+    static constexpr att::length_t const response_max_length = 31u;
 
     virtual ~scanning()                   = default;
 
@@ -59,7 +59,7 @@ public:
     virtual std::errc stop() = 0;
 
     /**
-     * Central connections are establshed within the ble::gap::scanning module
+     * Central connections are established within the ble::gap::scanning module
      * since the process of connecting involves scanning for a peripheral which
      * matches the central criteria.
      *

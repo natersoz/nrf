@@ -1,4 +1,4 @@
-""" Calculate advertising packet loss based on the Poission distribution """
+""" Calculate advertising packet loss based on the Poisson distribution """
 import math
 
 # Link Layer packet lengths.

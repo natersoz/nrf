@@ -72,7 +72,7 @@ struct format_conversion
     format_conversion();
 
     /**
-     * Create the format conversion struct based on the format converssion
+     * Create the format conversion struct based on the format conversion
      * string starting with and including the format_char.
      *
      * @param format_spec The format specifier string.
@@ -180,7 +180,7 @@ struct format_conversion
      */
     bool alternative_conversion;
 
-    /// The number of characters comprising the format conversion sequenece.
+    /// The number of characters comprising the format conversion sequence.
     /// This is the number of characters following the format_char delimiter
     /// and does not include the format_char delimiter
     std::size_t format_length;

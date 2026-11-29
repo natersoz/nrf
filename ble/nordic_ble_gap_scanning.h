@@ -61,7 +61,7 @@ public:
 
 private:
     nordic::ble_gap_scan_parameters scan_parameters_;
-    uint8_t                         response_data_[repsonse_max_length];
+    uint8_t                         response_data_[response_max_length];
     ble_data_t                      nordic_response_data_;
 
     void init_response_data();

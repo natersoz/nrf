@@ -62,7 +62,7 @@ static constexpr size_t dec_conversion_size =
  *
  * @param uint_value The unsigned integer value to convert to an array of hex chars.
  *
- * @return size_t The number of digits required to represent the unsgined value.
+ * @return size_t The number of digits required to represent the unsigned value.
  * @example 0x012345 requires 5 digits. The leading zero is ignored.
  */
 template<typename uint_type>

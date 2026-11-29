@@ -106,10 +106,10 @@ NAME_OVERRIDES = {
         0x2AA5: "bond_management_features",
     },
     "units_type": {
-        0x271B: "kilogram_per_cubic_metre_conentration",
+        0x271B: "kilogram_per_cubic_metre_concentration",
         0x272F: "degree_Celsius",
         0x2745: "watt_per_square_metre_heat_flux",
-        0x274E: "coulomb_per_square_metre_electic_flux",
+        0x274E: "coulomb_per_square_metre_electric_flux",
         0x2764: "plane_angle_minute",
         0x2765: "plane_angle_second",
         0x27AC: "degree_Fahrenheit",

@@ -176,7 +176,7 @@ ble::profile::peripheral& ble_peripheral_init()
     gap_service.characteristic_add(appearance_characteristic);
     gap_service.characteristic_add(ppcp);
 
-    // ----- Deivce Information Service
+    // ----- Device Information Service
     device_information_service.characteristic_add(nordic_serial_number_characteristic);
 
     // ----- Battery Service

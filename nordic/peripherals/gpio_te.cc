@@ -102,7 +102,7 @@ static void gpio_te_clear_event_register(uint32_t volatile* gpio_te_register)
 void gpio_te_init(uint8_t irq_priority)
 {
     // If the module GPIO TE channel count value does not match the
-    // Noridc peripheral count values then catch it here.
+    // Nordic peripheral count values then catch it here.
     // If it fails compilation is likely an NRF51 device.
     ASSERT(gpio_te_channel_count == config_count);
     ASSERT(gpio_te_channel_count == event_in_count);
@@ -249,7 +249,7 @@ gpio_te_channel_t gpio_te_allocate_channel_event(
     // A GPIO event must either trigger an interrupt or trigger a task or both.
     ASSERT(bool(event_register_pointer) || bool(pin_event_handler));
 
-    // An interrupt context only makese sense if there is a handler.
+    // An interrupt context only makes sense if there is a handler.
     if (pin_context) { ASSERT(pin_event_handler); }
 
     for (gpio_te_channel_t channel = 0u; channel < gpio_te_instance_0.channel_count; ++channel)

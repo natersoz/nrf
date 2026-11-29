@@ -12,7 +12,7 @@ Reference the Nordic [nRF52832 Product Specification v1.4](http://infocenter.nor
 The order listed is the with respect to SAADC implementation relevance.
 
 The SAADC test code can be found in the saadc_test directory.
-The test code uses the SAADC driver triggered by the TIMER1 using a TIMER1 comparator register (CC) EVENT through the PPI. The SAADC is triggered by hardware without software intervention when the TIMER1 CC expiration expires. Using hardware triggers through the PPI elimitnates SAADC sample jitter due to ISR latency.
+The test code uses the SAADC driver triggered by the TIMER1 using a TIMER1 comparator register (CC) EVENT through the PPI. The SAADC is triggered by hardware without software intervention when the TIMER1 CC expiration expires. Using hardware triggers through the PPI eliminates SAADC sample jitter due to ISR latency.
 
 SAADC sample trigger
 --------------------
@@ -28,7 +28,7 @@ In order to trigger the SAADC using the TIMER1 peripheral a dedicated CC registe
 
 To guard against that events triggered by Nordic RTC and TIMER peripherals can be encapsulated in the class timer_observable_generic<> class. See timer_observable_generic.h. The method attach_exclusive() can be used to acquire an unused timer comparator register, if one exists, for use by the PPI to start SAADC data conversions. This observable class can be used for either an RTC instance or TIMER instance.
 
-Triggering the SAADC to take samples using the PPI involves calling the fucntion saadc_conversion_start() with the event_register_pointer parameter set to the event generation register for a specific peripheral.
+Triggering the SAADC to take samples using the PPI involves calling the function saadc_conversion_start() with the event_register_pointer parameter set to the event generation register for a specific peripheral.
 
 + For a TIMER, that register is TIMERx.EVENTS_COMPARE
 + For an RTC,  that register is RTCx.EVENTS_COMPARE
@@ -52,7 +52,7 @@ For a cleaner shutdown of the SAADC, consider calling saadc_conversion_stop() an
 
 The SAADC inputs must be configured prior to performing SAADC conversions. If the input is configured while a conversion is in progress an ASSERT() will fail.
 
-When the SAADC analog inputs are configured the conversion related information can be queried using the saadc_conversion_info() function. This will return the number of channels being converted and the time required in micorseconds to perform the conversion. The conversion times are determined independently of the SAADC sample conversion set up. During development it is useful to make certain that the buffer size allocated for the conversion and time between conversion events are consistent with the SAADC input configuration.
+When the SAADC analog inputs are configured the conversion related information can be queried using the saadc_conversion_info() function. This will return the number of channels being converted and the time required in microseconds to perform the conversion. The conversion times are determined independently of the SAADC sample conversion set up. During development it is useful to make certain that the buffer size allocated for the conversion and time between conversion events are consistent with the SAADC input configuration.
 
 ### SAADC limit event generation
 

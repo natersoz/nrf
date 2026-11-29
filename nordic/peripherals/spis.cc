@@ -30,7 +30,7 @@ static constexpr size_t const max_dma_length = std::numeric_limits<uint16_t>::ma
 static constexpr size_t const max_dma_length = std::numeric_limits<uint8_t>::max();
 #endif
 
-// Shortening the IRQ naming for readability. Ignore unused varaiable warnings.
+// Shortening the IRQ naming for readability. Ignore unused variable warnings.
 static constexpr IRQn_Type SPIS0_IRQn = SPIM0_SPIS0_TWIM0_TWIS0_SPI0_TWI0_IRQn;   // NOLINT (clang-diagnostic-unused-const-variable)
 static constexpr IRQn_Type SPIS1_IRQn = SPIM1_SPIS1_TWIM1_TWIS1_SPI1_TWI1_IRQn;   // NOLINT (clang-diagnostic-unused-const-variable)
 static constexpr IRQn_Type SPIS2_IRQn = SPIM2_SPIS2_SPI2_IRQn;                    // NOLINT (clang-diagnostic-unused-const-variable)
@@ -127,7 +127,7 @@ struct spis_double_buffer_t
     }
 
     /**
-     * Inrement the enqueued buffer index.
+     * Increment the enqueued buffer index.
      * @note If buffer_index_enqueued is the same as the buffer_index_to_queue
      *       then all queued buffers have been transferred.
      *

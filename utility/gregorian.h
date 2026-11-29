@@ -17,7 +17,7 @@ namespace utility
  * @struct gregorian
  * A calendar date/time C++ structure using an epoch of Jan 1, 1601.
  * This struct is designed to be used within the BLE current time service.
- * All fields are comformant except for the year field which here starts
+ * All fields are conformant except for the year field which here starts
  * at 1601 and the BLE uses 1582.
  *
  * Inheriting from boost less_than_comparable<> brings operators <=, >, >=,

@@ -73,7 +73,7 @@ public:
      * @param connection_handle
      * @param attribute_handle
      * @param error_code
-     * @param atttribute_update If true, then the offset, data, length
+     * @param attribute_update If true, then the offset, data, length
      *                          parameters are used to update the attribute value.
      * @todo Why is this needed? We can just update the characteristic ourselves.
      */
@@ -81,7 +81,7 @@ public:
         uint16_t            connection_handle,
         uint16_t            attribute_handle,
         att::error_code     error_code,
-        bool                atttribute_update,
+        bool                attribute_update,
         att::length_t       offset,
         att::length_t       length,
         void const*         data) = 0;
@@ -90,7 +90,7 @@ public:
         uint16_t            connection_handle,
         uint16_t            attribute_handle,
         att::error_code     error_code,
-        bool                atttribute_update,
+        bool                attribute_update,
         att::length_t       offset,
         att::length_t       length,
         void const*         data) = 0;

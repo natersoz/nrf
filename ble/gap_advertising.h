@@ -54,7 +54,7 @@ public:
     advertising& operator=(advertising&&)       = delete;
 
     /**
-     * Create the advertising class with a specific intreval based on
+     * Create the advertising class with a specific interval based on
      * 0.625 msec tick counts.
      *
      * @param advertising_interval The advertising interval in 0.625 msec ticks.

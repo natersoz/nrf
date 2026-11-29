@@ -124,7 +124,7 @@ struct timer_control_block_t* const timer_instances[] =
     timer_instance_ptr_4,
 };
 
-/// The High frequnecy clock which drives the timer prescaler.
+/// The High frequency clock which drives the timer prescaler.
 static uint32_t const hfclk_frequency_Hz = 16000000;
 
 /// The maximum prescaler exponent allowed.

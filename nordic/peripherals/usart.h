@@ -76,11 +76,11 @@ struct usart_event_t
 typedef void (* usart_event_handler_t) (usart_event_t const* event, void *context);
 
 /**
- * Initialze the USART device driver for use. The device driver will be in the
+ * Initialize the USART device driver for use. The device driver will be in the
  * idle state. The enable Rx data to be processed usart_read_start() must be
  * called.
  *
- * @param usart_port    The specific USART perhipheral number to use.
+ * @param usart_port    The specific USART peripheral number to use.
  * @note                The compiler flag -D USARTn_ENABLED must be set,
  *                      where 'n' is the specific peripheral intended for use.
  * @param usart_config  The USART configuration block.
@@ -97,9 +97,9 @@ typedef void (* usart_event_handler_t) (usart_event_t const* event, void *contex
  *
  * @note The rx_buffer is split into 2 parts so the the DMA double buffering
  * can be exploited. One half is pre-queued into the DMA handler while the
- * other hald is actively processing or ready to process Rx data. If an odd
+ * other half is actively processing or ready to process Rx data. If an odd
  * value length is passed in, one byte will be wasted.
- * @note If usart_rx_complete notificaitons are required for every byte received
+ * @note If usart_rx_complete notifications are required for every byte received
  * then pass in an rx_length of two. This will cause a Rx DMA notification for
  * every byte received. For Rx buffers larger than 1 byte per DMA fill it may
  * be useful, depending on the application, to call usart_read_fill() based on a
@@ -200,7 +200,7 @@ size_t usart_read_pending(usart_port_t usart_port);
  * @param usart_port The specific USART device to query.
  *
  * @return size_t The number of bytes remaining in the receive buffer before
- *                it becames full.
+ *                it becomes full.
  */
 size_t usart_read_avail(usart_port_t usart_port);
 
@@ -213,7 +213,7 @@ size_t usart_read_avail(usart_port_t usart_port);
 void usart_read_fill(usart_port_t usart_port);
 
 /**
- * Enabe the USART device driver to begin acquiring Rx data.
+ * Enable the USART device driver to begin acquiring Rx data.
  *
  * @param usart_port The specific USART device to enable read acquisition.
  */

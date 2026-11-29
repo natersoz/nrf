@@ -47,7 +47,7 @@ public:
         uint16_t                connection_handle,
         uint16_t                attribute_handle,
         ble::att::error_code    error_code,
-        bool                    atttribute_update,
+        bool                    attribute_update,
         ble::att::length_t      offset,
         ble::att::length_t      length,
         void const*             data) override;
@@ -56,7 +56,7 @@ public:
         uint16_t                connection_handle,
         uint16_t                attribute_handle,
         ble::att::error_code    error_code,
-        bool                    atttribute_update,
+        bool                    attribute_update,
         ble::att::length_t      offset,
         ble::att::length_t      length,
         void const*             data) override;

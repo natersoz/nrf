@@ -107,7 +107,7 @@ static constexpr uint32_t const usart_rx_interrupt_mask =
  * @note The register set for the USART Masters:
  * + NRF_UARTE_Type: Uses DMA
  * + NRF_UART_Type : Uses byte-by-byte interrupts
- * are significatly different.
+ * are significantly different.
  * This block is specific to NRF_UARTE_Type, using DMA.
  */
 struct usart_control_block_t
@@ -650,7 +650,7 @@ static void irq_handler_usart(struct usart_control_block_t* const usart_control)
     void* usart_context = const_cast<void*>(usart_control->context);
 
     // A auto critical section is not used here.
-    // When the USART evetn handler is called the critical section is exited.
+    // When the USART event handler is called the critical section is exited.
     // When the handler returns re-acquire the critical section.
     nordic::critical_section cs;
     cs.enter();

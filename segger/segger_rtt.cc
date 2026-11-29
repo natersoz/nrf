@@ -55,7 +55,7 @@ using signed_size_t = typename std::make_signed<size_t>::type;
 
 /// Using size_t and uint32_t within this implementation.
 /// SEGGER uses native types.
-/// This insures the buffer implememtation will work with the RTT host.
+/// This insures the buffer implementation will work with the RTT host.
 /// size_t types don't have to check here to work properly,
 /// but I want to know if they do not.
 #if defined __arm__
@@ -116,7 +116,7 @@ static_assert(sizeof(struct rtt_buffer_up_t)   == sizeof(uint32_t) * 6u);
  * RTT control block which describes the number of buffers available
  * as well as the configuration for each buffer.
  *
- * @note The buffer layouts are cast in stone and must be in the formwat
+ * @note The buffer layouts are cast in stone and must be in the format
  * determined by Segger. The member signature, followed by the data
  * layout of this struct
  *
@@ -249,7 +249,7 @@ void segger_rtt_enable(void)
     // Finish initialization of the control block.
     // Copy Id string in three steps to make sure "SEGGER RTT" is not found
     // in initializer memory (usually flash) by J-Link.
-    // Once this signaure is set the host will start looking for data to consume.
+    // Once this signature is set the host will start looking for data to consume.
     constexpr char  const id_str_1[] = "SEGGER";
     constexpr char  const id_str_2[] = "RTT";
     constexpr char  const id_sep     = ' ';

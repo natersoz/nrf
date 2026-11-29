@@ -97,7 +97,7 @@ uint32_t APP_TIMER_TICKS(uint32_t time_in_msec);
  * @param p_timer_id The app timer instance to use as the memory for
  *                   timer creation.
  * @param mode       @see app_timer_mode_t
- * @param timeout_handler The timer expiration completon handler.
+ * @param timeout_handler The timer expiration completion handler.
  *
  * @return uint32_t Always NRF_SUCCESS (can be ignored).
  */

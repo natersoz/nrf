@@ -25,7 +25,7 @@ static rtc   rtc_1(1u);
 static timer timer_1(1u);
 static char  rtt_os_buffer[4096u];
 
-// ADC channel convesions destination buffer;
+// ADC channel conversions destination buffer;
 static int16_t saadc_buffer[2u][2u];
 static uint8_t saadc_buffer_index = 0u;
 static uint16_t saadc_buffer_length = std::size(saadc_buffer[0u]);
@@ -108,7 +108,7 @@ static void saadc_event_handler(saadc_event_type_t              event_type,
                         input_channel, limits.upper, limits.upper);
         }
         break;
-    case saddc_event_calibration_complete:
+    case saadc_event_calibration_complete:
         logger.info("SAADC event: calibration complete");
         break;
     default:

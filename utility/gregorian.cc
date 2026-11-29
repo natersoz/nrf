@@ -13,7 +13,7 @@ namespace utility
 {
 
 // Since months start counting with January = 1, due to human interpretation
-// considerations, many indicies will be one higher than perhaps expected.
+// considerations, many indices will be one higher than perhaps expected.
 constexpr uint8_t const days_per_month[gregorian::months_per_year + 1u] =
 {
      0u,    // Not a month
@@ -196,7 +196,7 @@ uint16_t gregorian::calc_day_of_year(gregorian const &greg)
  * Therefore uint64_t will hold billions of years worth of time.
  * The upper limit on gregorian years does not need checked.
  *
- * @return bool true if the gergorian date/time struct values are valid;
+ * @return bool true if the gregorian date/time struct values are valid;
  *              false if the struct gregorian fields are out of bounds.
  */
 bool gregorian::is_valid(gregorian const &greg)

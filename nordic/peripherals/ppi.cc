@@ -35,7 +35,7 @@ ppi_channel_t ppi_channel_allocate(uint32_t volatile *task_register_pointer,
         }
     }
 
-    // None are avaiable. This is not expected to happen.
+    // None are available. This is not expected to happen.
     ASSERT(0);
     return ppi_channel_invalid;
 }

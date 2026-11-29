@@ -5,7 +5,7 @@ Exceptions and RTTI
 -------------------
 Exceptions and RTTI are disabled due to an increase of ~20% in code size.
 I would love to use exceptions, however, the size increase does not justify
-the code imporvements.
+the code improvements.
 
 To enable exceptions and RTTI, the flags can be found in the
 `make_rules/arm_gcc_rules.mak` file.

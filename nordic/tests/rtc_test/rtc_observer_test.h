@@ -28,7 +28,7 @@ public:
     }
 
     /**
-     * When an rtc is attached this funciton should be called to
+     * When an rtc is attached this function should be called to
      * set the base notification ticks. Especially important for
      * one shot timers since they don't accumulate this value.
      *

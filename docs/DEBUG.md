@@ -3,7 +3,7 @@ Debugging and Flashing nRF5x
 
 Downloading the JLink Utilities
 -------------------------------
-The [JLink Software and Documntation Pack](https://www.segger.com/downloads/jlink/#J-LinkSoftwareAndDocumentationPack)
+The [JLink Software and Documentation Pack](https://www.segger.com/downloads/jlink/#J-LinkSoftwareAndDocumentationPack)
 is the place to get Segger debug utilities at the time of this writing.
 OSX, Linux, Windows, even ARM Linux versions are there. Quite impressive.
 I use the OSX version. The Linux version is nearly identical.
@@ -59,9 +59,9 @@ causes the NRF boards to hang. If this happens, drop the RTT client and disconne
 the board USB. Reconnect the USB and start over.
 
 ### .segger_sn file
-When initiating multipe gdb servers through the use of `JLinkGDBServer` the
+When initiating multiple gdb servers through the use of `JLinkGDBServer` the
 target device may be specified on the command line using Segger SWD interface
-hardware serial number. To make this process more conenient I incorporate
+hardware serial number. To make this process more convenient I incorporate
 files `.segger_sn` in the `ble_central` and `ble_peripheral` working
 directories. Since these files will be different for each user they are not
 checked in. Instead you will find them in the `.gitignore` file for this
@@ -135,8 +135,8 @@ which should allow you to easily get the RTTC output in a shell:
 
 Monitor Mode Debugging
 ----------------------
-When you halt the Noridc softdevice, typically through a break point in the
-debugger, guess what happens: Noridc throws you an assert via an interrupt into
+When you halt the Nordic softdevice, typically through a break point in the
+debugger, guess what happens: Nordic throws you an assert via an interrupt into
 their softdevice handler and the only way to recover is through a reset of your
 device.
 

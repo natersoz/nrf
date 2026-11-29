@@ -1,5 +1,5 @@
 /**
- * @file ble/gap_event_loggger.h
+ * @file ble/gap_event_logger.h
  * @copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
  */
 

@@ -36,7 +36,7 @@ static void test_greg(utility::gregorian const& greg)
 
 /**
  * Test Gregorian comparisons over a very fine step.
- * From 1601 to 2501 in 1 secnod increments takes 30 minutes on a macbook pro.
+ * From 1601 to 2501 in 1 second increments takes 30 minutes on a macbook pro.
  *
  * @note Use the seconds_increment as a prime so that dispersion of
  * test data across day boundaries is maximized.

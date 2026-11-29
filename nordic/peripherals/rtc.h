@@ -33,7 +33,7 @@ typedef void (* rtc_event_handler_t) (rtc_cc_index_t    cc_index,
  *
  * @param irq_priority The timer interrupt priority.
  *                     Event notifications are handled at this irq level.
- * @param handler      The user provided timer notificaiton event handler.
+ * @param handler      The user provided timer notification event handler.
  * @param context      The user supplied context; unmodified by the driver.
  */
 void rtc_init(rtc_instance_t            rtc_instance,
@@ -76,7 +76,7 @@ class rtc
 public:
     using cc_index_t = rtc_cc_index_t;
 
-    /// The bit-wdith of the counter.
+    /// The bit-width of the counter.
     static size_t const counter_width = 24u;
 
     /**

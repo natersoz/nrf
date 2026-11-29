@@ -43,7 +43,7 @@ public:
         serial_number({0u})
     {
         // Use of this ctor requires an even number of serial bytes since we
-        // are converting binray data to a string of its nybbles.
+        // are converting binary data to a string of its nybbles.
         static_assert(string_length % 2u == 0u);
 
         std::size_t const copy_length = std::min(string_length / 2u, length);

@@ -50,4 +50,4 @@ Progress:
 
 CMAKE TODO:
 -----------
-In periperals : CMAKE -D periph in usage
+In peripherals : CMAKE -D periph in usage

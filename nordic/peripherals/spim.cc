@@ -355,7 +355,7 @@ enum spi_result_t spim_transfer(spi_port_t              spi_port,
     /// @todo This conditional is the notion of setting up without actually
     /// starting the transfer. Determine whether this is useful or not.
     /// Supporting this case seems related to somehow being triggered by an
-    /// event. In this case we have to be concerned with erratta
+    /// event. In this case we have to be concerned with errata
     /// SPIM_NRF52_ANOMALY_109_WORKAROUND.
     if (not bool(flags & SPIM_FLAG_HOLD_XFER))
     {

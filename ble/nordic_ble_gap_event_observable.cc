@@ -143,7 +143,7 @@ void ble_gap_event_notify(
                 },
             };
 
-            logger::instance().debug("GAP secutiry pairing request: h: 0x%04x",
+            logger::instance().debug("GAP security pairing request: h: 0x%04x",
                                      event_data.conn_handle);
             logger::instance().debug("io_caps: 0x%04x, oob: %u",
                                      pairing_request.io_caps,
@@ -192,7 +192,7 @@ void ble_gap_event_notify(
             ble::gap::address const peer_address(info_request.peer_addr.addr,
                                                  info_request.peer_addr.addr_type);
 
-            logger::instance().debug("GAP secutiry info request: h: 0x%04x",
+            logger::instance().debug("GAP security info request: h: 0x%04x",
                                      event_data.conn_handle);
             logger::instance().debug("key dist: enc: %u, id: %u, sign: %u, link: %u",
                                      key_dist.enc_key,  key_dist.id_key,
@@ -408,7 +408,7 @@ void ble_gap_event_notify(
                 .ct2        = false     /// @todo check this value.
             };
 
-            logger::instance().debug("GAP secutiry request: h: 0x%04x", event_data.conn_handle);
+            logger::instance().debug("GAP security request: h: 0x%04x", event_data.conn_handle);
             logger::instance().debug("auth_req: mitm: %u, lesc: %u, keypress: %u, ct2: %u",
                                      auth_req.mitm, auth_req.lesc, auth_req.keypress, auth_req.ct2);
 

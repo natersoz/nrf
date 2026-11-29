@@ -115,7 +115,7 @@ static char rtt_os_buffer[4096u];
 timer_observable<> timer_test_observable(1u);
 
 /**
- * Use the TIMER2 peripheral as the refernce clock to benchmark tick error
+ * Use the TIMER2 peripheral as the reference clock to benchmark tick error
  * and notification latency for TIMER1 being used as the DUT.
  */
 static timer timer_reference(2u);

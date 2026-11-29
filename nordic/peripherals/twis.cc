@@ -14,7 +14,7 @@
 
 #include <iterator>
 
-// Shortening the IRQ naming for readability. Ignore unused varaiable warnings.
+// Shortening the IRQ naming for readability. Ignore unused variable warnings.
 static constexpr IRQn_Type const TWIS0_IRQn = SPIM0_SPIS0_TWIM0_TWIS0_SPI0_TWI0_IRQn;   // NOLINT (clang-diagnostic-unused-const-variable)
 static constexpr IRQn_Type const TWIS1_IRQn = SPIM1_SPIS1_TWIM1_TWIS1_SPI1_TWI1_IRQn;   // NOLINT (clang-diagnostic-unused-const-variable)
 
@@ -36,7 +36,7 @@ static constexpr gpio_pin_t const twi_pin_uninitialized = -1;
  * @note The register set for the TWI Masters:
  * + NRF_TWIS_Type: Uses DMA
  * + NRF_TWI_Type : Uses byte-by-byte interrupts
- * are significatly different.
+ * are significantly different.
  * This block is specific to NRF_TWIS_Type, using DMA.
  */
 struct twis_control_block_t

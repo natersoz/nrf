@@ -71,7 +71,7 @@ void twi_pin_config(twi_gpio_config_t const* twi_gpio);
  * the reason for the event.
  *
  * @note Some events are specific to either the slave or the master.
- * The overloap is significant; therefore one enum is used.
+ * The overlap is significant; therefore one enum is used.
  */
 enum twi_event_type_t
 {

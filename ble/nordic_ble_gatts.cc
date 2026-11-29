@@ -24,7 +24,7 @@ namespace nordic
 
 /** Convert the generic service attribute type to the Nordic symbol
  *
- * @param attr_type The generice attribute type, one of:
+ * @param attr_type The generic attribute type, one of:
  *        ble::gatt::attribute_type::primary_service
  *        ble::gatt::attribute_type::secondary_service
  *
@@ -158,7 +158,7 @@ static ble_gatt_char_ext_props_t nordic_properties_ext(uint16_t property_bits)
     return nordic_props_ext;
 }
 
-static ble_gatts_char_pf_t noridc_presentation_descriptor(
+static ble_gatts_char_pf_t nordic_presentation_descriptor(
     ble::gatt::characteristic_presentation_format_descriptor const *presd)
 {
     if (presd)
@@ -230,7 +230,7 @@ static uint32_t gatts_characteristic_add(uint16_t service_handle,
     }
 
     uint16_t const property_bits    = characteristic.decl.properties.get();
-    ble_gatts_char_pf_t const pf    = noridc_presentation_descriptor(presd);
+    ble_gatts_char_pf_t const pf    = nordic_presentation_descriptor(presd);
 
     constexpr uint16_t const u16_zero   = 0u;
     constexpr uint8_t  const vloc_stack = BLE_GATTS_VLOC_STACK;
@@ -481,7 +481,7 @@ uint32_t gatts_service_add(ble::gatt::service& service)
 }
 
 #if 0
-uint32_t gatts_serivce_include_add(uint16_t service_handle, )
+uint32_t gatts_service_include_add(uint16_t service_handle, )
 {
 
 }

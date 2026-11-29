@@ -2,7 +2,7 @@
  * @file timer_observer.h
  * @copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
  *
- * Wrap a timer peripheral to proivde a simpler interface.
+ * Wrap a timer peripheral to provide a simpler interface.
  */
 
 #pragma once
@@ -89,10 +89,10 @@ public:
      */
     void expiration_set(expiration_type type, uint32_t ticks_expire)
     {
-        // Since UINT32_MAX is used as the max initializaion value within
+        // Since UINT32_MAX is used as the max initialization value within
         // timer_observable::ticks_update() and checked for this value
         // in timer_observable::event_notify() to determine whether the
-        // CC counter should get updated, UINT32_MAX is an invaid ticks
+        // CC counter should get updated, UINT32_MAX is an invalid ticks
         // expiration value.
         ASSERT(ticks_expire < UINT32_MAX);
 
@@ -117,7 +117,7 @@ public:
         this->expiration_set(this->expiration_type_, ticks_expire);
     }
 
-    /** Reset a one-shot timer's remainging to its expiration time */
+    /** Reset a one-shot timer's remaining to its expiration time */
     void expiration_set()
     {
         this->expiration_set(this->expiration_type_, this->ticks_expiration_);
@@ -148,7 +148,7 @@ public:
     observable_type const* attached_observable() const { return this->observable_; }
 
 private:
-    /// The timer_observable to which this oberser is attached.
+    /// The timer_observable to which this observer is attached.
     /// If null then the observer is unattached.
     observable_type * volatile observable_;
 
@@ -160,8 +160,8 @@ private:
     /// @todo needs volatile
     list_hook hook_;
 
-    /// The timer comarator to assign this observer to.
-    /// This value will be assiged by timer_observable when
+    /// The timer comparator to assign this observer to.
+    /// This value will be assigned by timer_observable when
     /// the observer is attached.
     timer::cc_index_t volatile cc_index_;
 
@@ -200,7 +200,7 @@ private:
             else
             {
                 // Do nothing in the case of the one_shot expiration.
-                // The ticks_remaing value will be ignored within the observable
+                // The ticks_remaining value will be ignored within the observable
                 // for this case.
             }
         }

@@ -140,7 +140,7 @@ public:
     /**
      * Associate an implementation of the adc_sensor_acquisition class with this
      * characteristic. This is not applied within the ctor due to mutual
-     * co-dependecies: adc_samples_characteristic and the adc_sensor_acquisition
+     * co-dependencies: adc_samples_characteristic and the adc_sensor_acquisition
      * implementation. So the association is made once both are constructed.
      *
      * @param adc_senor_acq The adc_sensor_acquisition implementation class.

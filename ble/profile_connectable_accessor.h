@@ -1,5 +1,5 @@
 /**
- * @file ble/prpfile_connectable_accessor.h
+ * @file ble/profile_connectable_accessor.h
  * @copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
  *
  * Generic GATTS BLE event observer interface.

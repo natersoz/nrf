@@ -98,7 +98,7 @@ enum class type : uint8_t
     /// The Tx power level in dBm as a signed 8-bit integer: -127 to +127 dBm.
     tx_power_level = 0x0A,
 
-    sevice_class = 0x0D,
+    service_class = 0x0D,
 
     /** @{
      * Secure Simple Pairing Out Of Band (OOB)
@@ -220,7 +220,7 @@ enum class type : uint8_t
     /// TBD: org.bluetooth.characteristic.uri
     uri = 0x24,
 
-    /// Indoor Posiioning Service v1.0 or later
+    /// Indoor Positioning Service v1.0 or later
     indoor_positioning  = 0x25,
 
     /// Transport Discovery Service v1.0 or later

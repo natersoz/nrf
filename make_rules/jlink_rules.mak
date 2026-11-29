@@ -100,7 +100,7 @@ JLINK_COMMON_OPTS	+= -speed $(SWD_SPEED)
 # Segger GDB Server
 # -vd			Verify download data.
 # -ir			Initialize CPU registers on start.
-# -localhostonly 1: Allow locahost connections only.
+# -localhostonly 1: Allow localhost connections only.
 #                0: Allow remote   connections.
 # -strict		Exit on invalid parameters in start
 ###

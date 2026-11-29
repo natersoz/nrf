@@ -174,7 +174,7 @@ void saadc_sensor_acquisition::saadc_event_handler(
                         event_info->limits_exceeded.input_channel, limits.upper, limits.upper);
         }
         break;
-    case saddc_event_calibration_complete:
+    case saadc_event_calibration_complete:
         logger.info("SAADC event: calibration complete");
         break;
     default:

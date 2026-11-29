@@ -44,10 +44,10 @@ static void uuid_set_service(ble::att::uuid& uuid, services service)
 static void uuid_set_characteristic(ble::att::uuid& uuid,
                                     characteristics characteristic)
 {
-    uint16_t const characterisit_u16 = static_cast<uint16_t>(characteristic);
+    uint16_t const characteristic_u16 = static_cast<uint16_t>(characteristic);
     uint8_t *uuid_ptr = uuid.begin() + 2u;
-    *uuid_ptr++ = static_cast<uint8_t>(characterisit_u16 >> 16u);
-    *uuid_ptr++ = static_cast<uint8_t>(characterisit_u16 >>  0u);
+    *uuid_ptr++ = static_cast<uint8_t>(characteristic_u16 >> 16u);
+    *uuid_ptr++ = static_cast<uint8_t>(characteristic_u16 >>  0u);
 }
 
 ble::att::uuid& uuid_service(ble::att::uuid& uuid, services service)

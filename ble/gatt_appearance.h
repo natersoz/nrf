@@ -13,7 +13,7 @@ namespace gatt
 {
 
 /**
- * @enum apearance_type : uint16_t
+ * @enum appearance_type : uint16_t
  * The external device appearance.
  * The values are composed of a category (10-bits) and sub-categories (6-bits).
  *

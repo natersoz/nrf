@@ -21,9 +21,9 @@ struct twis_event_t
     uint32_t        type;
     struct
     {
-        /// The number of bytes tranferred from TWI master to slave.
+        /// The number of bytes transferred from TWI master to slave.
         size_t      tx_bytes;
-        /// The number of bytes tranferred from TWI slave to master.
+        /// The number of bytes transferred from TWI slave to master.
         size_t      rx_bytes;
     } xfer;
 
@@ -51,9 +51,9 @@ struct twis_config_t
 };
 
 /**
- * Initialze the TWIS device driver for use.
+ * Initialize the TWIS device driver for use.
  *
- * @param twi_port    The specific TWIS perhipheral number to use.
+ * @param twi_port    The specific TWIS peripheral number to use.
  * @note              The compiler flag -D TWISn_ENABLED must be set,
  *                    where 'n' is the specific peripheral intended for use.
  * @param twis_config The TWI configuration block.
@@ -108,7 +108,7 @@ enum twi_result_t twis_enable_write(twi_port_t      twi_port,
                                     dma_size_t      rx_buffer_length);
 
 /**
- * Abort a tranfer in progress.
+ * Abort a transfer in progress.
  *
  * @param twi_port The TWIS peripheral which is being aborted.
  */

@@ -24,7 +24,7 @@ enum saadc_event_type_t
     saadc_event_conversion_complete,
     saadc_event_limit_lower,
     saadc_event_limit_upper,
-    saddc_event_calibration_complete,
+    saadc_event_calibration_complete,
 };
 
 /**
@@ -69,7 +69,7 @@ enum saadc_input_select_t
     saadc_input_AIN6                    = 7u,
     saadc_input_AIN7                    = 8u,
 
-    /// saadc_input_select_VDD can be appiled as the
+    /// saadc_input_select_VDD can be applied as the
     /// saadc_input_pin_config_t::input_pin setting for selecting VDD input
     /// without an external pin.
     saadc_input_select_VDD              = 9u
@@ -111,7 +111,7 @@ enum saadc_gain_t
  * Input voltage, at the input pins, must be: VSS <= Vin <= VDD.
  *
  * Conversion Result:
- * result = (Vp - Vn) * (Gain / VRef) * 2 ^ (resoultion - m)
+ * result = (Vp - Vn) * (Gain / VRef) * 2 ^ (resolution - m)
  * Where m is 0:single ended input, 1: differential input
  *
  * @example
@@ -163,7 +163,7 @@ enum saadc_conversion_resolution_t
 /**
  * @union saadc_event_info_t
  *
- * @todo saddc_event_calibration_complete, no data structure yet defined.
+ * @todo saadc_event_calibration_complete, no data structure yet defined.
  */
 union saadc_event_info_t
 {
@@ -274,7 +274,7 @@ bool saadc_input_is_enabled(saadc_input_channel_t input_channel);
  *                      This handler gets called when the SAADC conversion
  *                      is complete and the samples transfered into the user
  *                      supplied memory locations.
- * @param context       A user suppplied object that is unmodified by the SAADC
+ * @param context       A user supplied object that is unmodified by the SAADC
  *                      driver and is supplied as part of the event handler callback.
  * @param irq_priority  The interrupt priority of the conversion.
  *                      Typically the value 7 is used in nRF5x designs.
@@ -300,7 +300,7 @@ void saadc_deinit(void);
  *                            int16_t will guarantee correct data alignment and
  *                            be in agreement with the sign-extended data produced
  *                            by the SAADC conversion.
- * @param desitnation_length  The number of int16_t values that are allocated for
+ * @param destination_length  The number of int16_t values that are allocated for
  *                            conversion. This value must be greater than or equal
  *                            to the number of channels being converted.
  * @param event_register_pointer
@@ -317,7 +317,7 @@ void saadc_deinit(void);
  *                            this condition is not provided in the driver.
  */
 void saadc_conversion_start(int16_t*                destination_pointer,
-                            uint16_t                desitnation_length,
+                            uint16_t                destination_length,
                             uint32_t volatile*      event_register_pointer);
 
 /**

@@ -21,9 +21,9 @@ struct twim_event_t
     uint32_t        type;
     struct
     {
-        /// The number of bytes tranferred from TWI master to slave.
+        /// The number of bytes transferred from TWI master to slave.
         size_t      tx_bytes;
-        /// The number of bytes tranferred from TWI slave to master.
+        /// The number of bytes transferred from TWI slave to master.
         size_t      rx_bytes;
     } xfer;
 };
@@ -63,9 +63,9 @@ struct twim_config_t
 };
 
 /**
- * Initialze the TWIM device driver for use.
+ * Initialize the TWIM device driver for use.
  *
- * @param twi_port    The specific TWIM perhipheral number to use.
+ * @param twi_port    The specific TWIM peripheral number to use.
  * @note              The compiler flag -D TWIMn_ENABLED must be set,
  *                    where 'n' is the specific peripheral intended for use.
  * @param twi_config  The TWI configuration block.
@@ -129,7 +129,7 @@ enum twi_result_t twim_read(twi_port_t              twi_port,
 
 
 /**
- * Abort a tranfer in progress.
+ * Abort a transfer in progress.
  *
  * @param twi_port The TWIM peripheral which is being aborted.
  */

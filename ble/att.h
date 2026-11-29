@@ -68,7 +68,7 @@ enum class permissions
     readable                = 0x01,
     writeable               = 0x02,
     read_write              = 0x03,
-    excryption_required     = 0x04,
+    encryption_required     = 0x04,
     authentication_required = 0x08,
     authorization_required  = 0x10,
 };

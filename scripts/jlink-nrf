@@ -13,7 +13,7 @@ if [ "$OS_NAME" = "Darwin" ] ; then
 	TEMP=$TMPDIR
 
 	if [ ! -d $TEMP ] ; then
-		echo "error: temprorary environment variable TEMP: $TEMP "
+		echo "error: temporary environment variable TEMP: $TEMP "
 		echo "    TEMP: $TEMP"
 		echo "is not a directory or does not exist"
 		exit -1

@@ -15,7 +15,7 @@
 /// The number of SAADC analog input conversion channels.
 static saadc_input_channel_t const SAADC_INPUT_COUNT = 8u;
 
-/// The SAADC time of conversion in microsoeconds.
+/// The SAADC time of conversion in microseconds.
 static uint32_t const t_acq_conv = 2u;
 
 /// Interrupt registers are 32-bits wide.
@@ -560,7 +560,7 @@ static void irq_handler_saadc(struct saadc_control_block_t* saadc_control)
     {
         saadc_clear_event_register(&saadc_registers->EVENTS_CALIBRATEDONE);
         logger.debug("IRQ: EVENTS_CALIBRATEDONE");
-        saadc_control->handler(saddc_event_calibration_complete,
+        saadc_control->handler(saadc_event_calibration_complete,
                                nullptr,
                                saadc_control->context);
     }

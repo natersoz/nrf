@@ -28,7 +28,7 @@ public:
     }
 
     /**
-     * When a timer is attached this funciton should be called to
+     * When a timer is attached this function should be called to
      * set the base notification ticks. Especially important for
      * one shot timers since they don't accumulate this value.
      *

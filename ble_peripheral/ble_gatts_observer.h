@@ -24,7 +24,7 @@ public:
 
     /**
      * Post constructor initialization.
-     * Attach the this observer to the Noridc BLE GATT server observable.
+     * Attach the this observer to the Nordic BLE GATT server observable.
      *
      * This is required since C++ does not provide ordering for statically
      * allocated modules across classes. The Nordic BLE GATT server may not

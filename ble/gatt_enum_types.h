@@ -729,7 +729,7 @@ enum class units_type : uint16_t
     ampere_per_square_metre                     = 0x2718,   ///< org.bluetooth.unit.current_density.ampere_per_square_metre
     ampere_per_metre                            = 0x2719,   ///< org.bluetooth.unit.magnetic_field_strength.ampere_per_metre
     mole_per_cubic_metre                        = 0x271A,   ///< org.bluetooth.unit.amount_concentration.mole_per_cubic_metre
-    kilogram_per_cubic_metre_conentration       = 0x271B,   ///< org.bluetooth.unit.mass_concentration.kilogram_per_cubic_metre
+    kilogram_per_cubic_metre_concentration      = 0x271B,   ///< org.bluetooth.unit.mass_concentration.kilogram_per_cubic_metre
     candela_per_square_metre                    = 0x271C,   ///< org.bluetooth.unit.luminance.candela_per_square_metre
     refractive_index                            = 0x271D,   ///< org.bluetooth.unit.refractive_index
     relative_permeability                       = 0x271E,   ///< org.bluetooth.unit.relative_permeability
@@ -769,7 +769,7 @@ enum class units_type : uint16_t
     volt_per_metre                              = 0x274B,   ///< org.bluetooth.unit.electric_field_strength.volt_per_metre
     coulomb_per_cubic_metre                     = 0x274C,   ///< org.bluetooth.unit.electric_charge_density.coulomb_per_cubic_metre
     coulomb_per_square_metre                    = 0x274D,   ///< org.bluetooth.unit.surface_charge_density.coulomb_per_square_metre
-    coulomb_per_square_metre_electic_flux       = 0x274E,   ///< org.bluetooth.unit.electric_flux_density.coulomb_per_square_metre
+    coulomb_per_square_metre_electric_flux      = 0x274E,   ///< org.bluetooth.unit.electric_flux_density.coulomb_per_square_metre
     farad_per_metre                             = 0x274F,   ///< org.bluetooth.unit.permittivity.farad_per_metre
     henry_per_metre                             = 0x2750,   ///< org.bluetooth.unit.permeability.henry_per_metre
     joule_per_mole                              = 0x2751,   ///< org.bluetooth.unit.molar_energy.joule_per_mole

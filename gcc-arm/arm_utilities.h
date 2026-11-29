@@ -52,7 +52,7 @@ static inline bool is_valid_flash(void const *ptr, size_t length)
 /**
  * Priorities 0, 1, 4 are reserved for use by the softdevice.
  *
- * @param irq_priority The IRQ prioroty to check.
+ * @param irq_priority The IRQ priority to check.
  * @return bool true if the IRQ priority is not used by the softdevice;
  *              false if the IRQ priority is reserved for use by the softdevice.
  */

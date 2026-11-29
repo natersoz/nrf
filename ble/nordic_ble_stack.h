@@ -79,7 +79,7 @@ public:
      *                              simultaneously by the softdevice.
      * @param central_link_count    The number of centrals that can be supported
      *                              simultaneously by the softdevice.
-     * @note                        For Nodic, the default number of connections is
+     * @note                        For Nordic, the default number of connections is
      *                              BLE_GAP_CONN_COUNT_DEFAULT.
      * @param event_length          The time set aside for this connection on every
      *                              connection interval in 1.25 ms units.

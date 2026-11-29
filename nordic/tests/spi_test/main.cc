@@ -218,7 +218,7 @@ static void spis_event_handler(struct spi_event_t const *event, void* context)
             ASSERT(spis_mosi_buffer.enqueued() == spim_mosi_buffer);
             ASSERT(spis_mosi_buffer.enqueued().size() == event->mosi_length);
 
-            // Copy what was recieved by the SPIS on the mosi line into
+            // Copy what was received by the SPIS on the mosi line into
             // the next SPIS miso transaction.
             std::copy(spis_mosi_buffer.enqueued().begin(),
                       spis_mosi_buffer.enqueued().begin() + event->mosi_length,

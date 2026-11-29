@@ -22,7 +22,7 @@
  *
  * @tparam timer_type
  * cc_index_limit may be larger than the actual number of comparators
- * associted with a timer. Use timer_type::cc_alloc_count for the actual count.
+ * associated with a timer. Use timer_type::cc_alloc_count for the actual count.
  *
  * @tparam observer_type The observer type that can attach to this observable.
  * @example timer_observer, rtc_observer.
@@ -64,7 +64,7 @@ public:
      *                       This will be an integer corresponding to
      *                       TIMER0, TIMER1, ... for timer_type using class timer.
      *                       RTC0,   RTC1,   ... for timer_type using class rtc.
-     * @param prescaler_exp  For Noridc TIMER usage, the prescaler exponent
+     * @param prescaler_exp  For Nordic TIMER usage, the prescaler exponent
      *                       A 4 bit value where 1 << (prescaler - 1) is the
      *                       prescaler divisor value.
      *                       For Nordic RTC usage the actual prescaler divisor,
@@ -80,7 +80,7 @@ public:
     }
 
     /**
-     * Handle the timer comparator notificaiton.
+     * Handle the timer comparator notification.
      *
      * @param cc_index The comparator which triggered the event.
      * @param cc_count The comparator count at the time of the trigger.
@@ -201,7 +201,7 @@ public:
 
         // Attempt to attach the observer to a observable CC that is not in use.
         // This observer is guaranteed to be unattached (ASSERTed on entry),
-        // so checking for association and CC distributuion is not performed.
+        // so checking for association and CC distribution is not performed.
         // Profiling flag profile_using_only_cc0 also ignored.
         for (cc_index_t index = 0u; index < this->cc_alloc_count; ++index)
         {
@@ -251,7 +251,7 @@ public:
         observer.observable_ = nullptr;
     }
 
-    void detach_exclusve(observer_type& observer)
+    void detach_exclusive(observer_type& observer)
     {
         ASSERT(this->cc_assoc_[observer.cc_index_].exclusive_owner == &observer);
 

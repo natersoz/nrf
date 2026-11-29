@@ -32,9 +32,9 @@ enum spim_flags_t
 };
 
 /**
- * Initialze the SPIM device driver for use.
+ * Initialize the SPIM device driver for use.
  *
- * @param spi_port    The specific SPIM perhipheral number to use.
+ * @param spi_port    The specific SPIM peripheral number to use.
  * @note              The compiler flag -D SPIMn_ENABLED must be set,
  *                    where 'n' is the specific peripheral intended for use.
  * @param spim_config The SPI configuration block.
@@ -83,7 +83,7 @@ enum spi_result_t spim_transfer(spi_port_t              spi_port,
                                 uint32_t                flags);
 
 /**
- * Abort a tranfer in progress.
+ * Abort a transfer in progress.
  *
  * @param spi_port The SPIM peripheral which is being aborted.
  */

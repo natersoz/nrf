@@ -2,7 +2,7 @@
  * @file rtc_observer.h
  * @copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
  *
- * Wrap an RTC peripheral into an observer and observale pattern.
+ * Wrap an RTC peripheral into an observer and observable pattern.
  */
 
 #pragma once

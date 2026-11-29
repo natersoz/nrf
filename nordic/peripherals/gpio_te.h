@@ -32,7 +32,7 @@ typedef void (* gpio_te_port_event_handler_t) (uint32_t latch_detect_pins,
  * Select the polarity for both GPIO TE tasks and events.
  * For tasks, this determines what output the pins will have when an event
  * occurs. rising: high level, falling: low level, toggle: change the level.
- * For events, this determins what triggers the event.
+ * For events, this determines what triggers the event.
  * In this case toggle means that any change on the pin triggers the event.
  */
 enum gpio_te_polarity_t
@@ -81,7 +81,7 @@ bool gpio_te_is_initialized(void);
  * Enable the Port event.
  * @see nRF52832 Product Specification v1.4, 21.2 GPIOTE Port event
  *
- * Once GPIO pins have been configured as the source for DETECT, this funcion
+ * Once GPIO pins have been configured as the source for DETECT, this function
  * can be called to enable the Port event.
  *
  * @param port_event_handler When the Port event occurs this function will be called.

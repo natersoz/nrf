@@ -25,7 +25,7 @@ Nordic Development Boards
         Variant           RAM     FLASH
         nRF52840-QIAA    256 kB  1024 kB <-- PCA10056 board.
 
-### [nRF52 device comparision](http://infocenter.nordicsemi.com/index.jsp?topic=%2Fcom.nordic.infocenter.nrf52%2Fdita%2Fnrf52%2Fnrf52_series.html)
+### [nRF52 device comparison](http://infocenter.nordicsemi.com/index.jsp?topic=%2Fcom.nordic.infocenter.nrf52%2Fdita%2Fnrf52%2Fnrf52_series.html)
 
 At present, just dealing with `nRF52832`.
 
@@ -136,13 +136,13 @@ Notes:
 
 + The L2CAP events are not handled. These may be very interesting and looked at in the future.
 + The Nordic BLE common event are handled within `nordic_ble_common_event_observer.cc` and
-  terminate here with error log messsages. User memory allocations are not expected in these
+  terminate here with error log messages. User memory allocations are not expected in these
   C++ class constructs.
 
 #### `.sdh_req_observers`
 
 + Nordic requests for the softdevice state change can be observed on this interface.
-+ The Noridc event `enum nrf_sdh_req_evt_t` is found in
++ The Nordic event `enum nrf_sdh_req_evt_t` is found in
   `components/softdevice/common/nrf_sdh.h`.
 + There are only 2 event types on this interface:
 
@@ -166,7 +166,7 @@ Notes:
 + If all of the registered `.sdh_req_observers` (above) allow the softdevice state
   change to proceed then the `.sdh_state_observers` will receive notifications about
   the state change.
-+ The Noridc event `enum nrf_sdh_state_evt_t` is found in
++ The Nordic event `enum nrf_sdh_state_evt_t` is found in
   `components/softdevice/common/nrf_sdh.h`.
 + There are 4 event types on this interface:
 
@@ -204,7 +204,7 @@ the Nordic log. I'm not using it and it should be removed.
 + Used in: `./components/libraries/fstorage/nrf_fstorage.h, .c`
 + Stored in RAM
 + Used to store `nrf_fstorage_t`
-+ This appears to be a desdriptor related to the FLASH controller (?)
++ This appears to be a descriptor related to the FLASH controller (?)
   and/or how flash is being used within the SDK.
 + This does not appear to interact with the soft device directly.
   i.e. limited to SDK functionality.
@@ -294,7 +294,7 @@ Section 15.8.1 Peripheral Interface, Interrupt clearing
 
 Explains why a volatile dummy read is required after clearing an interrupt.
 
-Noridc SDK
+Nordic SDK
 ------------------
 The Nordic SDK 15.2 is
 
@@ -403,7 +403,7 @@ There is a work-around which allows generic service discovery on the Nordic
 Softdevice:
 
 If after calling `sd_ble_gattc_primary_services_discover()` response you
-resceive the response with the uuid type `BLE_UUID_TYPE_UNKNOWN` then you can
+receive the response with the uuid type `BLE_UUID_TYPE_UNKNOWN` then you can
 get the full 128-bit UUID by issuing `sd_ble_gattc_read()` (raw GATTC READ
 command) on the very same handle.
 
@@ -429,7 +429,7 @@ Nordic UART Service Characteristics
 
 UUID: 0x0002
 Full UUID: 6E400002-B5A3-F393-E0A9-E50E24DCCA9E
-Properties: WRITE, WRITE WITOUT RESPONSE
+Properties: WRITE, WRITE WITHOUT RESPONSE
 
 ### RX characteristic
 

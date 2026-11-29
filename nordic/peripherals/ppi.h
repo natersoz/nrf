@@ -33,7 +33,7 @@ enum { ppi_channel_invalid = (ppi_channel_t)(-1) };
  *
  * @return ppi_channel_t The index into the PPI channel list for the first unused
  * channel found, starting with index zero.
- * @retval ppi_channel_invalid if no PPI channels are avaiable.
+ * @retval ppi_channel_invalid if no PPI channels are available.
  */
 ppi_channel_t ppi_channel_allocate(uint32_t volatile *task_register_pointer,
                                    uint32_t volatile *event_register_pointer,

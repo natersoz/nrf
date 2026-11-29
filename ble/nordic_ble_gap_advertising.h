@@ -2,7 +2,7 @@
  * @file ble/nordic_ble_gap_advertising.h
  * @copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
  *
- * Base implementation for Nordic softdevce based advertising.
+ * Base implementation for Nordic softdevice based advertising.
  */
 
 #pragma once
@@ -14,7 +14,7 @@ namespace nordic
 
 /**
  * @class nordic::gap_advertising
- * Base implementation for Nordic softdevce based advertising.
+ * Base implementation for Nordic softdevice based advertising.
  */
 class ble_gap_advertising: public ble::gap::advertising
 {
@@ -29,7 +29,7 @@ public:
     ble_gap_advertising& operator=(ble_gap_advertising&&)       = delete;
 
     /**
-     * Create the advertising class with a specific intreval based on
+     * Create the advertising class with a specific interval based on
      * 0.625 msec tick counts.
      *
      * @param advertising_interval The advertising interval in 0.625 msec ticks.

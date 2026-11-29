@@ -17,7 +17,7 @@ by the firmware writing a one '1' to the SPIS register TASKS_RELEASE.
 The SPI transaction begins when the SPI master asserts the Slave Select (SS)
 line low.
 
-If the SPIS peripheral does not have ownership of the sempaphore before the
+If the SPIS peripheral does not have ownership of the semaphore before the
 SPI transaction starts the incoming MOSI data will ge discarded and the SPIS
 register DEF value will be captured to the RXD buffer.
 

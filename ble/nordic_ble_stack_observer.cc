@@ -65,7 +65,7 @@ static void event_notify(ble_evt_t const* ble_event_ptr)
 
 /**
  * Receive all Nordic softdevice BLE stack events and dispatch these same
- * events to the linker seccton .sdh_ble_observers for these observers to
+ * events to the linker section .sdh_ble_observers for these observers to
  * receive them.
  *
  * @note While this is an extra layer of processing (we could call

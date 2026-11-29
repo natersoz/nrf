@@ -2,7 +2,7 @@ Nordic nRF5x Criticism
 ======================
 
 ## 0. The Nordic BLE SoC series is well thought out.
-  Let's start with the best part of Nordic Semicondcutor: Their hardware.
+  Let's start with the best part of Nordic Semiconductor: Their hardware.
   + They have DMA everywhere. All silicon vendors need to get a clue here:
     Nordic has properly set the bar. Don't even bother adding a SPI peripheral
 	with proper DMA. The same can be said for the USART and I2C (TWI in Nordic
@@ -11,29 +11,29 @@ Nordic nRF5x Criticism
   + Double-buffered peripherals. More Genius!
     How about we not lose that real-time data that is so precious.
 	Double buffering relaxes your real-time requirements by a factor of 2.
-  + PPI (Programmable Peripheral Interface). This is pure genuis.
+  + PPI (Programmable Peripheral Interface). This is pure genius.
     You can read my praise for it here: https://natersoz.github.io/
 
 As time goes on and I get more familiar with their hardware,
 I will add more here.
 
-## 1. GATT Clients need prior knownledge of UUIDs.
+## 1. GATT Clients need prior knowledge of UUIDs.
    GATT Clients can only discover services (and characteristics) by informing
    the softdevice ahead of time by calling the softdevice function
    sd_ble_uuid_vs_add().
 
    This is by far the worst kink in Nordic's software. What good is service
    discovery when you have to know the services ahead of time?
-   In fact, it serves its purppose for many applications. But for a generic
+   In fact, it serves its purpose for many applications. But for a generic
    application which could be used as a competing too to something Cypress
    Semiconductor's [CySmart](http://www.cypress.com/documentation/software-and-drivers/cysmart-bluetooth-le-test-and-debug-tool)
-   it is completely usesless.
+   it is completely useless.
 
 ## 2. Overloading peripherals in the ARM vector table.
 
 The ARM Cortex vector table contains overloaded entries.
 
-There are 240 possible interrupt numbers which can be assigned inthe Cortex-M4
+There are 240 possible interrupt numbers which can be assigned in the Cortex-M4
 devices. Overloading vector entries with multiple peripherals like this:
 
     SPIM0_SPIS0_TWIM0_TWIS0_SPI0_TWI0_IRQHandler

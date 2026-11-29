@@ -36,7 +36,7 @@ enum timer_mode_t
  *
  * @param irq_priority The timer interrupt priority.
  *                     Event notifications are handled at this irq level.
- * @param handler      The user provided timer notificaiton event handler.
+ * @param handler      The user provided timer notification event handler.
  * @param context      The user supplied context; unmodified by the driver.
  */
 void timer_init(timer_instance_t        timer_instance,
@@ -79,7 +79,7 @@ class timer
 public:
     using cc_index_t = timer_cc_index_t;
 
-    /// The bit-wdith of the counter.
+    /// The bit-width of the counter.
     static size_t const counter_width = 32u;
 
     /**
@@ -124,8 +124,8 @@ public:
     uint32_t msec_to_ticks(uint32_t msec) const;
 
     /**
-     * The timer notificaiton virtual method for receiving callbacks when
-     * timer comaprator events happen. The default case is to do nothing.
+     * The timer notification virtual method for receiving callbacks when
+     * timer comparator events happen. The default case is to do nothing.
      * Doing nothing allows for a simple polling timer within inheritance.
      *
      * @param cc_index The comparator index which triggered the event callback.

@@ -18,7 +18,7 @@ extern "C" {
  * Initialize the SPIS driver for operation.
  *
  * @param spi_port   An integer indicating which SPI peripheral device to
- *                   bring into service. Note that the copiler flag
+ *                   bring into service. Note that the compiler flag
  *                   -D SPISn_ENABLED must also be set, where 'n' is this
  *                   same SPI peripheral number.
  * @param spi_config The SPI initialization block @see struct spi_config_t
@@ -39,7 +39,7 @@ enum spi_result_t spis_init(spi_port_t                  spi_port,
 /**
  * Release the SPIS peripheral from service.
  *
- * @param spi_port The SPIS perhipher number to release.
+ * @param spi_port The SPIS peripheral number to release.
  */
 void spis_deinit(spi_port_t spi_port);
 

@@ -1380,8 +1380,8 @@ char const* to_string(ble::gatt::units_type units_type)
         return "ampere_per_metre";
     case units_type::mole_per_cubic_metre:
         return "mole_per_cubic_metre";
-    case units_type::kilogram_per_cubic_metre_conentration:
-        return "kilogram_per_cubic_metre_conentration";
+    case units_type::kilogram_per_cubic_metre_concentration:
+        return "kilogram_per_cubic_metre_concentration";
     case units_type::candela_per_square_metre:
         return "candela_per_square_metre";
     case units_type::refractive_index:
@@ -1460,8 +1460,8 @@ char const* to_string(ble::gatt::units_type units_type)
         return "coulomb_per_cubic_metre";
     case units_type::coulomb_per_square_metre:
         return "coulomb_per_square_metre";
-    case units_type::coulomb_per_square_metre_electic_flux:
-        return "coulomb_per_square_metre_electic_flux";
+    case units_type::coulomb_per_square_metre_electric_flux:
+        return "coulomb_per_square_metre_electric_flux";
     case units_type::farad_per_metre:
         return "farad_per_metre";
     case units_type::henry_per_metre:

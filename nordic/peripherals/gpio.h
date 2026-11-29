@@ -108,7 +108,7 @@ void gpio_configure_output(gpio_pin_t               pin_no,
 void gpio_connect_input_buffer(gpio_pin_t pin_no);
 
 /**
- * Disonnect the input buffer from the input pin.
+ * Disconnect the input buffer from the input pin.
  * The input signal cannot be read.
  * Power consumption is reduced.
  *

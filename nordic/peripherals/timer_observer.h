@@ -2,7 +2,7 @@
  * @file timer_observer.h
  * @copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
  *
- * Wrap an TIMER peripheral into an observer and observale pattern.
+ * Wrap an TIMER peripheral into an observer and observable pattern.
  */
 
 #pragma once

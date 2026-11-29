@@ -9,7 +9,7 @@
 #include <cstddef>
 
 // Under gcc using virtual destructors, even when no malloc is involved,
-// requires a delete operator to satisy the linker.
+// requires a delete operator to satisfy the linker.
 
 extern "C" {
 
