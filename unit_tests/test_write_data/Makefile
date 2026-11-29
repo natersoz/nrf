@@ -71,13 +71,11 @@ $(BUILD_PATH):
 ###
 $(BUILD_PATH)/%.o : %.cc
 	@echo "Compiling $@"
-	$(VERBOSE) $(CXX) -c $(CXXFLAGS) $(INCLUDE_PATH) $< -o $@
-	$(VERBOSE) $(CXX) -c $(CXXFLAGS) $(INCLUDE_PATH) -MM -MT $@ -MF $(@:.o=.dep) $<
+	$(VERBOSE) $(CXX) -c $(CXXFLAGS) $(INCLUDE_PATH) -MMD -MP -MF $(@:.o=.dep) $< -o $@
 
 $(BUILD_PATH)/%.o : %.c
 	@echo "Compiling $@"
-	$(VERBOSE) $(CC) -c $(CFLAGS) $(INCLUDE_PATH) $< -o $@
-	$(VERBOSE) $(CC) -c $(CFLAGS) $(INCLUDE_PATH) -MM -MT $@ -MF $(@:.o=.dep) $<
+	$(VERBOSE) $(CC) -c $(CFLAGS) $(INCLUDE_PATH) -MMD -MP -MF $(@:.o=.dep) $< -o $@
 
 
 -include $(DEPS)
