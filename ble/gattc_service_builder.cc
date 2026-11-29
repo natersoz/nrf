@@ -8,11 +8,12 @@
 #include "ble/uuid.h"
 #include "ble/gatt_service_container.h"
 #include "ble/gattc_service_builder.h"
-#include "ble/profile_connectable.h"
 
 #include "std_error.h"
 #include "logger.h"
 #include "project_assert.h"
+
+#include <algorithm>
 
 /**
  * @todo
@@ -29,6 +30,21 @@ namespace ble
 {
 namespace gattc
 {
+
+/**
+ * Map a discovered descriptor UUID to its attribute type. Only 16-bit
+ * Bluetooth SIG UUIDs (such as the CCCD 0x2902) map to an attribute type;
+ * other UUIDs map to attribute_type::undefined.
+ */
+static ble::gatt::attribute_type descriptor_type(ble::att::uuid const& uuid)
+{
+    bool const is_uuid_16 =
+        uuid.is_ble() && (uuid.data[0] == 0u) && (uuid.data[1] == 0u);
+
+    return is_uuid_16
+        ? static_cast<ble::gatt::attribute_type>(uuid.get_u16())
+        : ble::gatt::attribute_type::undefined;
+}
 
 std::errc service_builder::discover_services(
     uint16_t                            conenction_handle,
@@ -123,12 +139,7 @@ void service_builder::service_discovered(
                     gatt_handle_first, gatt_handle_last, uuid_char_buffer,
                     gatt_error, gatt_handle_error);
 
-        if (this->completion_notification)
-        {
-            completion_notify *completion = this->completion_notification;
-            this->completion_notification = nullptr;
-            completion->notify(gatt_error);
-        }
+        this->discovery_complete(gatt_error);
         return;
     }
 
@@ -153,6 +164,7 @@ void service_builder::service_discovered(
                              "[0x%04x:0x%04x]: failed: %u",
                     this->discovery_handle_range.first,
                     this->discovery_handle_range.second, error);
+                this->discovery_complete(ble::att::error_code::unknown);
             }
         }
         else
@@ -169,7 +181,9 @@ void service_builder::service_discovered(
                 logger.error(
                     "service_builder::discover_primary_services: "
                     "[0x%04x:0x%04x]: failed: %u",
-                    gatt_handle_next, gatt_handle_last, error);
+                    gatt_handle_next, this->discovery_handle_range.second,
+                    error);
+                this->discovery_complete(ble::att::error_code::unknown);
             }
         }
     }
@@ -205,7 +219,6 @@ void service_builder::characteristic_discovered(
     ble::gatt::properties       properties,
     bool                        response_end)
 {
-    (void)properties;
     logger& logger = logger::instance();
 
     char uuid_char_buffer[ble::att::uuid::conversion_length];
@@ -246,6 +259,7 @@ void service_builder::characteristic_discovered(
                 characteristic.decl.handle  = gatt_handle_declaration;
                 characteristic.decl.attribute_type =
                     ble::gatt::attribute_type::characteristic;
+                characteristic.decl.properties = properties;
                 service->characteristic_add(characteristic);
             }
         }
@@ -270,12 +284,7 @@ void service_builder::characteristic_discovered(
                     gatt_handle_declaration, gatt_handle_value,
                     uuid_char_buffer, gatt_error, gatt_handle_error);
 
-        if (this->completion_notification)
-        {
-            completion_notify *completion = this->completion_notification;
-            this->completion_notification = nullptr;
-            completion->notify(gatt_error);
-        }
+        this->discovery_complete(gatt_error);
         return;
     }
 
@@ -287,50 +296,8 @@ void service_builder::characteristic_discovered(
         {
             // Characteristic discovery complete. Begin descriptors discovery.
             logger.debug("characteristic discovery complete");
-
-            this->discovery_iterator =
-                this->service_container->next_open_characteristic(
-                    this->service_container->discovery_begin()
-                    );
-
-            if (this->discovery_iterator ==
-                this->service_container->discovery_end())
-            {
-                // Descriptor discovery complete.
-                // Aggregate GATT service discovery is complete.
-                logger.debug("descriptor discovery complete");
-                this->trim_discovery_handle_range();
-                logger.debug(
-                    "service discovery handle range: h: [0x%04x, 0x%04x]",
-                    this->discovery_handle_range.first,
-                    this->discovery_handle_range.second);
-
-                if (this->completion_notification)
-                {
-                    completion_notify *completion = this->completion_notification;
-                    this->completion_notification = nullptr;
-                    completion->notify(gatt_error);
-                }
-                return;
-            }
-            else
-            {
-                ble::att::handle_range const handle_range =
-                    this->discovery_iterator.handle_range();
-                std::errc const error =
-                    this->service_discovery.discover_descriptors(
-                        connection_handle,
-                        handle_range.first,
-                        handle_range.second);
-
-                if (not is_success(error))
-                {
-                    logger.error(
-                        "service_builder::discover_descriptors: "
-                        "h: [0x%04x, 0x%04x]: failed: %u",
-                        handle_range.first, handle_range.second, error);
-                }
-            }
+            this->descriptors_discover_next(
+                connection_handle, this->service_container->discovery_begin());
         }
         else
         {
@@ -348,6 +315,7 @@ void service_builder::characteristic_discovered(
                              gatt_handle_next,
                              this->discovery_handle_range.second,
                              error);
+                this->discovery_complete(ble::att::error_code::unknown);
             }
         }
     }
@@ -366,6 +334,16 @@ void service_builder::descriptor_discovered(
     char uuid_char_buffer[ble::att::uuid::conversion_length];
     uuid.to_chars(std::begin(uuid_char_buffer), std::end(uuid_char_buffer));
 
+    if ((this->service_container == nullptr) ||
+        (this->discovery_iterator.service_container != this->service_container) ||
+        (this->discovery_iterator == this->service_container->discovery_end()))
+    {
+        // No descriptor discovery is in progress; ignore a stray response.
+        logger.warn("descriptor discovered: 0x%04x: %s: not discovering",
+                    gatt_handle_desciptor, uuid_char_buffer);
+        return;
+    }
+
     if (gatt_error == ble::att::error_code::success)
     {
         logger.debug("descriptor discovered: 0x%04x: %s",
@@ -382,20 +360,23 @@ void service_builder::descriptor_discovered(
                 this->free_list.descriptors.front();
             this->free_list.descriptors.pop_front();
 
-            ble::gatt::descriptor_base& descriptor =
-                static_cast<ble::gatt::descriptor_base&>(list_node);
-            descriptor.decl.handle = gatt_handle_desciptor;
-
             ble::gatt::service_container::discovery_iterator::iterator_node
                 const node = *this->discovery_iterator;
+
+            ble::gatt::descriptor_base& descriptor =
+                static_cast<ble::gatt::descriptor_base&>(list_node);
+            descriptor.decl.handle          = gatt_handle_desciptor;
+            descriptor.decl.attribute_type  = descriptor_type(uuid);
+            descriptor.decl.properties      = ble::gatt::properties();
+            descriptor.characteristic_ptr   = &node.characteristic;
             node.characteristic.descriptor_add(descriptor);
         }
     }
     else if (gatt_error == ble::att::error_code::attribute_not_found)
     {
-        // This error indicates that there are no more characeteristics
+        // This error indicates that there are no more descriptors
         // to be found in the range requested. Set response_end to true
-        // to complete service discovery below.
+        // to move on to the next characteristic below.
         response_end = true;
     }
     else
@@ -405,54 +386,45 @@ void service_builder::descriptor_discovered(
                     gatt_handle_desciptor, uuid_char_buffer,
                     gatt_error, gatt_handle_error);
 
-        if (this->completion_notification)
-        {
-            completion_notify *completion = this->completion_notification;
-            this->completion_notification = nullptr;
-            completion->notify(gatt_error);
-        }
+        this->discovery_complete(gatt_error);
         return;
     }
 
     if (response_end)
     {
-        ++this->discovery_iterator;
-        this->discovery_iterator =
-            this->service_container->next_open_characteristic(
-                this->discovery_iterator);
+        // A Find Information response holds only as many descriptors as fit
+        // in the ATT MTU. Continue within this characteristic until its range
+        // is exhausted, then move on to the next characteristic.
+        bool const range_remains =
+            (gatt_error == ble::att::error_code::success) &&
+            (gatt_handle_desciptor < this->descriptor_handle_range.second);
 
-        if (this->discovery_iterator ==
-            this->service_container->discovery_end())
+        if (range_remains)
         {
-            // Descriptor discovery complete.
-            // Aggregate GATT service discovery is complete.
-            logger.debug("descriptor discovery complete");
-            this->trim_discovery_handle_range();
-            logger.debug("service discovery handle range: h: [0x%04x, 0x%04x]",
-                         this->discovery_handle_range.first,
-                         this->discovery_handle_range.second);
-            if (this->completion_notification)
-            {
-                completion_notify *completion = this->completion_notification;
-                this->completion_notification = nullptr;
-                completion->notify(gatt_error);
-            }
-        }
-        else
-        {
-            // Continue the discovery of descriptors.
-            ble::att::handle_range handle_range =
-                this->discovery_iterator.handle_range();
+            uint16_t const gatt_handle_next = gatt_handle_desciptor + 1u;
+            this->descriptor_handle_range.first = gatt_handle_next;
+
             std::errc const error =
                 this->service_discovery.discover_descriptors(
-                    connection_handle, handle_range.first, handle_range.second);
+                    connection_handle,
+                    this->descriptor_handle_range.first,
+                    this->descriptor_handle_range.second);
 
             if (not is_success(error))
             {
                 logger.error("service_builder::discover_descriptors: "
                              "h: [0x%04x, 0x%04x]: failed: %u",
-                             handle_range.first, handle_range.second, error);
+                             this->descriptor_handle_range.first,
+                             this->descriptor_handle_range.second, error);
+                this->discovery_complete(ble::att::error_code::unknown);
             }
+        }
+        else
+        {
+            ble::gatt::service_container::discovery_iterator iter =
+                this->discovery_iterator;
+            ++iter;
+            this->descriptors_discover_next(connection_handle, iter);
         }
     }
 }
@@ -516,12 +488,7 @@ void service_builder::attribute_discovered(
                     gatt_handle_attribute, uuid_char_buffer,
                     gatt_error, gatt_handle_error);
 
-        if (this->completion_notification)
-        {
-            completion_notify *completion = this->completion_notification;
-            this->completion_notification = nullptr;
-            completion->notify(gatt_error);
-        }
+        this->discovery_complete(gatt_error);
         return;
     }
 
@@ -558,7 +525,7 @@ void service_builder::attribute_discovered(
                 logger.error("service_builder::discover_attributes: "
                              "h: [0x%04x, 0x%04x]: failed: %u",
                              gatt_handle_next,
-                             this->discovery_handle_range.second,
+                             last_attribute_handle,
                              error);
             }
         }
@@ -583,16 +550,25 @@ void service_builder::release_services()
 
                 while (not characteristic.descriptor_list.empty())
                 {
-                    ble::gatt::attribute& descriptor =
-                        characteristic.descriptor_list.front();
+                    ble::gatt::descriptor_base& descriptor =
+                        static_cast<ble::gatt::descriptor_base&>(
+                            characteristic.descriptor_list.front());
                     characteristic.descriptor_list.pop_front();
+                    descriptor.decl.handle         = ble::att::handle_invalid;
+                    descriptor.decl.attribute_type =
+                        ble::gatt::attribute_type::undefined;
+                    descriptor.decl.properties     = ble::gatt::properties();
+                    descriptor.characteristic_ptr  = nullptr;
                     this->free_list.descriptors.push_back(descriptor);
                 }
 
-                characteristic.value_handle = ble::att::handle_invalid;
+                characteristic.value_handle    = ble::att::handle_invalid;
+                characteristic.decl.handle     = ble::att::handle_invalid;
+                characteristic.decl.properties = ble::gatt::properties();
                 this->free_list.characteristics.push_back(characteristic);
             }
 
+            service.decl.handle = ble::att::handle_invalid;
             this->free_list.services.push_back(service);
         }
     }
@@ -602,17 +578,104 @@ void service_builder::release_services()
     this->discovery_handle_range.second = ble::att::handle_invalid;
     this->discovery_iterator            =
         ble::gatt::service_container::discovery_iterator();
+    this->descriptor_handle_range.first  = ble::att::handle_invalid;
+    this->descriptor_handle_range.second = ble::att::handle_invalid;
     this->completion_notification       = nullptr;
+}
+
+void service_builder::descriptors_discover_next(
+    uint16_t                                            connection_handle,
+    ble::gatt::service_container::discovery_iterator    iter)
+{
+    logger& logger = logger::instance();
+
+    ble::gatt::service_container::discovery_iterator const iter_end =
+        this->service_container->discovery_end();
+
+    for (; iter != iter_end; ++iter)
+    {
+        ble::att::handle_range const chr_range = iter.handle_range();
+        ble::gatt::characteristic const& characteristic = iter->characteristic;
+
+        // Descriptors follow the characteristic value handle. Requesting from
+        // the declaration handle would return the declaration and value
+        // attributes as if they were descriptors.
+        bool const has_room =
+            (characteristic.value_handle >= chr_range.first) &&
+            (characteristic.value_handle <  chr_range.second);
+
+        if (has_room)
+        {
+            this->discovery_iterator = iter;
+            this->descriptor_handle_range.first  = characteristic.value_handle + 1u;
+            this->descriptor_handle_range.second = chr_range.second;
+
+            std::errc const error =
+                this->service_discovery.discover_descriptors(
+                    connection_handle,
+                    this->descriptor_handle_range.first,
+                    this->descriptor_handle_range.second);
+
+            if (not is_success(error))
+            {
+                logger.error("service_builder::discover_descriptors: "
+                             "h: [0x%04x, 0x%04x]: failed: %u",
+                             this->descriptor_handle_range.first,
+                             this->descriptor_handle_range.second, error);
+                this->discovery_complete(ble::att::error_code::unknown);
+            }
+            return;
+        }
+    }
+
+    // No characteristic remains with room for descriptors.
+    logger.debug("descriptor discovery complete");
+    this->discovery_iterator = iter_end;
+    this->discovery_complete(ble::att::error_code::success);
+}
+
+void service_builder::discovery_complete(ble::att::error_code error)
+{
+    if (error == ble::att::error_code::success)
+    {
+        this->trim_discovery_handle_range();
+        logger::instance().debug(
+            "service discovery handle range: h: [0x%04x, 0x%04x]",
+            this->discovery_handle_range.first,
+            this->discovery_handle_range.second);
+    }
+
+    if (this->completion_notification)
+    {
+        completion_notify *completion = this->completion_notification;
+        this->completion_notification = nullptr;
+        completion->notify(error);
+    }
 }
 
 void service_builder::trim_discovery_handle_range()
 {
-    ble::gatt::service_container::discovery_iterator disco_iter =
-       this->service_container->discovery_end();
-    --disco_iter;
+    // The last handle in use is the highest service declaration handle or
+    // characteristic last handle (value handle or last descriptor handle).
+    // The container is not required to be sorted; if it holds no attributes
+    // the discovery range is left unchanged.
+    uint16_t handle_last = ble::att::handle_invalid;
+    for (ble::gatt::service const& service : *this->service_container)
+    {
+        handle_last = std::max(handle_last, service.decl.handle);
+        for (ble::gatt::attribute const& attr : service.characteristic_list)
+        {
+            ble::gatt::characteristic const& characteristic =
+                static_cast<ble::gatt::characteristic const&>(attr);
+            handle_last = std::max(handle_last,
+                                   characteristic.hande_range().second);
+        }
+    }
 
-    this->discovery_handle_range.second =
-        (*disco_iter).characteristic.hande_range().second;
+    if (handle_last != ble::att::handle_invalid)
+    {
+        this->discovery_handle_range.second = handle_last;
+    }
 }
 
 } // namespace gattc

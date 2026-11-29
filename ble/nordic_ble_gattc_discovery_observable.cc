@@ -170,6 +170,22 @@ void ble_discovery_response(ble::gattc::discovery_observer& observer,
     case BLE_GATTC_EVT_DESC_DISC_RSP:
         // Descriptor Discovery Response event.
         // See ble_gattc_evt_desc_disc_rsp_t.
+        if (event_data.params.desc_disc_rsp.count == 0u)
+        {
+            // An error response (e.g. attribute_not_found) carries no
+            // descriptors; the observer must still be told so that
+            // descriptor discovery can proceed.
+            ble::att::uuid const uuid;
+
+            observer.descriptor_discovered(
+                event_data.conn_handle,
+                nordic::to_att_error_code(event_data.gatt_status),
+                event_data.error_handle,
+                ble::att::handle_maximum,
+                uuid,
+                true);
+        }
+
         for (uint16_t iter = 0u;
              iter < event_data.params.desc_disc_rsp.count; ++iter)
         {
@@ -181,7 +197,7 @@ void ble_discovery_response(ble::gattc::discovery_observer& observer,
             char uuid_char_buffer[ble::att::uuid::conversion_length];
             uuid.to_chars(std::begin(uuid_char_buffer), std::end(uuid_char_buffer));
 
-            logger.debug("BLE_GATTC_EVT_CHAR_DISC_RSP[0x%04]: %s",
+            logger.debug("BLE_GATTC_EVT_DESC_DISC_RSP[0x%04x]: %s",
                          desc_disc_rsp->handle, uuid_char_buffer);
 
             observer.descriptor_discovered(

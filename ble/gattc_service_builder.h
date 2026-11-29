@@ -58,8 +58,10 @@ public:
          * This notification callback will be in BLE ISR context.
          *
          * @param ble::att::error_code
-         *        ble::att::error_code::success if successful
-         *        Otherwise the reason for service discovery failure.
+         *        ble::att::error_code::success if successful.
+         *        ble::att::error_code::unknown if a discovery request could
+         *        not be issued to the BLE stack.
+         *        Otherwise the ATT error which ended service discovery.
          */
         virtual void notify(ble::att::error_code error) = 0;
     };
@@ -78,6 +80,7 @@ public:
       service_container(nullptr),
       discovery_handle_range(ble::att::handle_invalid, ble::att::handle_invalid),
       discovery_iterator(),
+      descriptor_handle_range(ble::att::handle_invalid, ble::att::handle_invalid),
       completion_notification(nullptr)
     {
     }
@@ -192,7 +195,28 @@ private:
     ble::gatt::service_container*                       service_container;
     std::pair<uint16_t, uint16_t>                       discovery_handle_range;
     ble::gatt::service_container::discovery_iterator    discovery_iterator;
+
+    /**
+     * The handle range of the current descriptor discovery request:
+     * [characteristic value handle + 1, characteristic last handle].
+     */
+    ble::att::handle_range                              descriptor_handle_range;
     completion_notify*                                  completion_notification;
+
+    /**
+     * Starting at iter, find the next characteristic which has room for
+     * descriptors following its value handle and request descriptor discovery
+     * for that range. If there is none, service discovery is complete.
+     */
+    void descriptors_discover_next(
+        uint16_t                                            connection_handle,
+        ble::gatt::service_container::discovery_iterator    iter);
+
+    /**
+     * End service discovery: on success trim the discovery handle range,
+     * then notify the client (once) with the result.
+     */
+    void discovery_complete(ble::att::error_code error);
 
     /**
      * Once the characteristic descriptor discovery is complete this function

@@ -1,0 +1,356 @@
+/**
+ * @file test_gattc_service_builder.cc
+ * @copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
+ *
+ * Drive ble::gattc::service_builder with a fake set of discovery operations,
+ * feeding it the responses a GATT server would produce.
+ */
+
+#include "gtest/gtest.h"
+
+#include "ble/gattc_service_builder.h"
+#include "ble/gatt_service_container.h"
+#include "ble/gatt_descriptors.h"
+
+#include "null_stream.h"
+#include "logger.h"
+
+#include <boost/uuid/string_generator.hpp>
+
+#include <array>
+#include <system_error>
+#include <vector>
+
+static io::nullout_stream os;
+
+namespace
+{
+
+enum class request_type { services, characteristics, descriptors, attributes };
+
+struct request
+{
+    request_type    type;
+    uint16_t        first;
+    uint16_t        last;
+
+    bool operator==(request const& other) const {
+        return (type == other.type) && (first == other.first) && (last == other.last);
+    }
+};
+
+std::ostream& operator<<(std::ostream& out, request const& req)
+{
+    return out << "{" << static_cast<int>(req.type) << ", 0x" << std::hex
+               << req.first << ", 0x" << req.last << std::dec << "}";
+}
+
+/// Records each discovery request; optionally fails a request type.
+struct fake_discovery_operations: public ble::gattc::discovery_operations
+{
+    std::vector<request>    requests;
+    bool                    fail_characteristics = false;
+    bool                    fail_descriptors     = false;
+
+    std::errc record(request_type type, uint16_t first, uint16_t last, bool fail)
+    {
+        if (fail) { return std::errc::device_or_resource_busy; }
+        requests.push_back(request{type, first, last});
+        return std::errc(0);
+    }
+
+    std::errc discover_primary_services(uint16_t, uint16_t first, uint16_t last) override {
+        return record(request_type::services, first, last, false);
+    }
+    std::errc discover_service_relationships(uint16_t, uint16_t, uint16_t) override {
+        return std::errc(0);
+    }
+    std::errc discover_characteristics(uint16_t, uint16_t first, uint16_t last) override {
+        return record(request_type::characteristics, first, last, fail_characteristics);
+    }
+    std::errc discover_descriptors(uint16_t, uint16_t first, uint16_t last) override {
+        return record(request_type::descriptors, first, last, fail_descriptors);
+    }
+    std::errc discover_attributes(uint16_t, uint16_t first, uint16_t last) override {
+        return record(request_type::attributes, first, last, false);
+    }
+    ble::att::handle_range gatt_handles_requested() const override {
+        return requests.empty() ? ble::att::handle_range(0u, 0u)
+                                : ble::att::handle_range(requests.back().first,
+                                                         requests.back().last);
+    }
+};
+
+struct completion_recorder: public ble::gattc::service_builder::completion_notify
+{
+    unsigned                count = 0u;
+    ble::att::error_code    error = ble::att::error_code::unknown;
+
+    void notify(ble::att::error_code error_code) override
+    {
+        ++count;
+        error = error_code;
+    }
+};
+
+constexpr uint16_t const connection_handle = 0x0001u;
+constexpr auto     const success   = ble::att::error_code::success;
+constexpr auto     const not_found = ble::att::error_code::attribute_not_found;
+
+} // anonymous namespace
+
+/**
+ * GATT server layout:
+ *   0x0001          service 0x1800 [0x0001, 0x0005]
+ *   0x0002, 0x0003    characteristic A (decl, value)
+ *   0x0004, 0x0005    characteristic B (decl, value)
+ *   0x0006          service 0x180d [0x0006, 0xffff]
+ *   0x0007, 0x0008    characteristic C (decl, value, notify)
+ *   0x0009              CCCD 0x2902
+ *   0x000a              CUD  0x2901
+ *   0x000b              vendor specific 128-bit descriptor
+ *   0x000c, 0x000d    characteristic D (decl, value)
+ */
+class ServiceBuilderTest: public ::testing::Test
+{
+protected:
+    void SetUp() override
+    {
+        logger::instance().set_output_stream(os);
+
+        for (auto& node : services)        { builder.free_list.services.push_back(node); }
+        for (auto& node : characteristics) { builder.free_list.characteristics.push_back(node); }
+        for (auto& node : descriptors)     { builder.free_list.descriptors.push_back(node); }
+    }
+
+    void TearDown() override
+    {
+        builder.release_services();
+        builder.free_list.services.clear();
+        builder.free_list.characteristics.clear();
+        builder.free_list.descriptors.clear();
+    }
+
+    void discover_services()
+    {
+        ASSERT_EQ(builder.discover_services(connection_handle, container,
+                                            ble::att::handle_minimum,
+                                            ble::att::handle_maximum,
+                                            &completion),
+                  std::errc(0));
+
+        builder.service_discovered(connection_handle, success, 0u,
+                                   0x0001u, 0x0005u, ble::att::uuid(0x1800u), false);
+        builder.service_discovered(connection_handle, success, 0u,
+                                   0x0006u, 0xffffu, ble::att::uuid(0x180du), true);
+    }
+
+    void discover_characteristics()
+    {
+        ble::gatt::properties const read(ble::gatt::properties::read);
+        ble::gatt::properties const notify(ble::gatt::properties::notify);
+
+        builder.characteristic_discovered(connection_handle, success, 0u,
+            0x0002u, 0x0003u, ble::att::uuid(0x2a00u), read, false);
+        builder.characteristic_discovered(connection_handle, success, 0u,
+            0x0004u, 0x0005u, ble::att::uuid(0x2a01u), read, false);
+        builder.characteristic_discovered(connection_handle, success, 0u,
+            0x0007u, 0x0008u, ble::att::uuid(0x2a37u), notify, false);
+        builder.characteristic_discovered(connection_handle, success, 0u,
+            0x000cu, 0x000du, ble::att::uuid(0x2a38u), read, true);
+
+        // The server has no more characteristics after 0x000d.
+        builder.characteristic_discovered(connection_handle, not_found, 0x000eu,
+            ble::att::handle_maximum, ble::att::handle_maximum,
+            ble::att::uuid(), ble::gatt::properties(), true);
+    }
+
+    ble::gatt::characteristic& characteristic_at(size_t service_index,
+                                                 size_t characteristic_index)
+    {
+        auto service_iter = std::next(container.begin(), service_index);
+        auto chr_iter = std::next(service_iter->characteristic_list.begin(),
+                                  characteristic_index);
+        return static_cast<ble::gatt::characteristic&>(*chr_iter);
+    }
+
+    fake_discovery_operations       operations;
+    ble::gattc::service_builder     builder{operations};
+    ble::gatt::service_container    container;
+    completion_recorder             completion;
+
+    std::array<ble::gatt::service, 4>           services;
+    std::array<ble::gatt::characteristic, 8>    characteristics;
+    std::array<ble::gatt::descriptor_base, 8>   descriptors;
+};
+
+TEST_F(ServiceBuilderTest, FullDiscovery)
+{
+    discover_services();
+    discover_characteristics();
+
+    // Characteristics A and B have no room for descriptors. Characteristic C
+    // descriptor discovery must start after its value handle, not at its
+    // declaration handle.
+    ASSERT_FALSE(operations.requests.empty());
+    EXPECT_EQ(operations.requests.back(),
+              (request{request_type::descriptors, 0x0009u, 0x000bu}));
+    EXPECT_EQ(completion.count, 0u);
+
+    // An MTU limited response holds only two descriptors; the builder must
+    // continue within characteristic C.
+    builder.descriptor_discovered(connection_handle, success, 0u, 0x0009u,
+        ble::att::uuid(ble::gatt::descriptor_type::cccd), false);
+    builder.descriptor_discovered(connection_handle, success, 0u, 0x000au,
+        ble::att::uuid(ble::gatt::descriptor_type::characteristic_user_description), true);
+    EXPECT_EQ(operations.requests.back(),
+              (request{request_type::descriptors, 0x000bu, 0x000bu}));
+
+    boost::uuids::string_generator gen;
+    ble::att::uuid const vendor_uuid(
+        gen("12345678-1234-5678-1234-56789abcdef0"));
+    builder.descriptor_discovered(connection_handle, success, 0u, 0x000bu,
+                                  vendor_uuid, true);
+
+    // Characteristic D is the last in the last service: its range runs to
+    // the end of the service.
+    EXPECT_EQ(operations.requests.back(),
+              (request{request_type::descriptors, 0x000eu, 0xffffu}));
+    EXPECT_EQ(completion.count, 0u);
+
+    builder.descriptor_discovered(connection_handle, not_found, 0x000eu,
+        ble::att::handle_maximum, ble::att::uuid(), true);
+
+    EXPECT_EQ(completion.count, 1u);
+    EXPECT_EQ(completion.error, success);
+
+    // Properties are stored.
+    ble::gatt::characteristic& chr_c = characteristic_at(1u, 0u);
+    EXPECT_EQ(chr_c.value_handle, 0x0008u);
+    EXPECT_EQ(chr_c.decl.properties.get(), ble::gatt::properties::notify);
+    EXPECT_EQ(characteristic_at(0u, 0u).decl.properties.get(),
+              ble::gatt::properties::read);
+
+    // Only the three real descriptors are attached, with their types.
+    ASSERT_EQ(std::distance(chr_c.descriptor_list.begin(),
+                            chr_c.descriptor_list.end()), 3);
+    auto desc_iter = chr_c.descriptor_list.begin();
+    for (auto const& [handle, type] : {
+             std::pair{0x0009u, ble::gatt::attribute_type::cccd},
+             std::pair{0x000au, ble::gatt::attribute_type::cud},
+             std::pair{0x000bu, ble::gatt::attribute_type::undefined}})
+    {
+        auto const& descriptor =
+            static_cast<ble::gatt::descriptor_base const&>(*desc_iter++);
+        EXPECT_EQ(descriptor.decl.handle, handle);
+        EXPECT_EQ(descriptor.decl.attribute_type, type);
+        EXPECT_EQ(descriptor.characteristic_ptr, &chr_c);
+    }
+
+    for (size_t chr_index : {0u, 1u})
+    {
+        EXPECT_TRUE(characteristic_at(0u, chr_index).descriptor_list.empty());
+    }
+    EXPECT_TRUE(characteristic_at(1u, 1u).descriptor_list.empty());
+}
+
+TEST_F(ServiceBuilderTest, NoDescriptorsCompletesWithSuccess)
+{
+    // Only characteristics without room for descriptors: discovery completes
+    // after characteristic discovery ends with attribute_not_found, and must
+    // still report success.
+    discover_services();
+
+    ble::gatt::properties const read(ble::gatt::properties::read);
+    builder.characteristic_discovered(connection_handle, success, 0u,
+        0x0002u, 0x0003u, ble::att::uuid(0x2a00u), read, true);
+    builder.characteristic_discovered(connection_handle, success, 0u,
+        0x0004u, 0x0005u, ble::att::uuid(0x2a01u), read, true);
+
+    // A server whose last characteristic value is at 0xffff ends discovery
+    // without a further request.
+    builder.characteristic_discovered(connection_handle, success, 0u,
+        0xfffeu, 0xffffu, ble::att::uuid(0x2a37u), read, true);
+
+    EXPECT_EQ(completion.count, 1u);
+    EXPECT_EQ(completion.error, success);
+    for (auto const& req : operations.requests)
+    {
+        EXPECT_NE(req.type, request_type::descriptors);
+    }
+}
+
+TEST_F(ServiceBuilderTest, AttributeNotFoundEndingCompletesWithSuccess)
+{
+    discover_services();
+
+    ble::gatt::properties const read(ble::gatt::properties::read);
+    builder.characteristic_discovered(connection_handle, success, 0u,
+        0x0002u, 0x0003u, ble::att::uuid(0x2a00u), read, true);
+    builder.characteristic_discovered(connection_handle, not_found, 0x0004u,
+        ble::att::handle_maximum, ble::att::handle_maximum,
+        ble::att::uuid(), ble::gatt::properties(), true);
+
+    // Characteristic 0x0002 is the only one; its range runs to 0x0005 (the
+    // end of service 0x0001), so descriptors are requested in [0x0004, 0x0005].
+    EXPECT_EQ(operations.requests.back(),
+              (request{request_type::descriptors, 0x0004u, 0x0005u}));
+    builder.descriptor_discovered(connection_handle, not_found, 0x0004u,
+        ble::att::handle_maximum, ble::att::uuid(), true);
+
+    EXPECT_EQ(completion.count, 1u);
+    EXPECT_EQ(completion.error, success);
+}
+
+TEST_F(ServiceBuilderTest, RequestFailureNotifiesClient)
+{
+    operations.fail_characteristics = true;
+    discover_services();
+
+    EXPECT_EQ(completion.count, 1u);
+    EXPECT_EQ(completion.error, ble::att::error_code::unknown);
+}
+
+TEST_F(ServiceBuilderTest, DescriptorRequestFailureNotifiesClient)
+{
+    operations.fail_descriptors = true;
+    discover_services();
+    discover_characteristics();
+
+    EXPECT_EQ(completion.count, 1u);
+    EXPECT_EQ(completion.error, ble::att::error_code::unknown);
+}
+
+TEST_F(ServiceBuilderTest, ReleaseServicesReturnsAndResetsNodes)
+{
+    discover_services();
+    discover_characteristics();
+    builder.descriptor_discovered(connection_handle, success, 0u, 0x0009u,
+        ble::att::uuid(ble::gatt::descriptor_type::cccd), true);
+
+    builder.release_services();
+
+    EXPECT_TRUE(container.empty());
+    EXPECT_EQ(std::distance(builder.free_list.services.begin(),
+                            builder.free_list.services.end()), 4);
+    EXPECT_EQ(std::distance(builder.free_list.characteristics.begin(),
+                            builder.free_list.characteristics.end()), 8);
+    EXPECT_EQ(std::distance(builder.free_list.descriptors.begin(),
+                            builder.free_list.descriptors.end()), 8);
+
+    for (auto const& chr : characteristics)
+    {
+        EXPECT_EQ(chr.decl.properties.get(), 0u);
+        EXPECT_EQ(chr.value_handle, ble::att::handle_invalid);
+    }
+    for (auto const& descriptor : descriptors)
+    {
+        EXPECT_EQ(descriptor.characteristic_ptr, nullptr);
+        EXPECT_EQ(descriptor.decl.attribute_type,
+                  ble::gatt::attribute_type::undefined);
+    }
+
+    // A descriptor response after release is ignored rather than crashing.
+    builder.descriptor_discovered(connection_handle, success, 0u, 0x000au,
+        ble::att::uuid(ble::gatt::descriptor_type::characteristic_user_description), true);
+}
