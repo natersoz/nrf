@@ -50,6 +50,10 @@ void ble_gap_connection::disconnect(uint16_t                connection_handle,
 {
     super::disconnect(connection_handle, error_code);
 
+    // Return the discovered services, characteristics and descriptors to the
+    // service_builder free lists so that they are available on reconnect.
+    this->get_connectable()->gattc.service_builder->release_services();
+
     /// @todo Note that scanning restarts automatically when the Nordic
     /// central is disconnected.
     /// This is observered behavior and specific to Nordic.

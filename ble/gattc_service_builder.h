@@ -168,6 +168,17 @@ public:
         ble::att::uuid const&       uuid,
         bool                        response_end) override;
 
+    /**
+     * Return all services, characteristics and descriptors held by the
+     * service container populated by discover_services() to their free lists
+     * and reset the discovery state. Call this when the GAP connection to
+     * the GATT server is lost, prior to discovering services again.
+     *
+     * @note Only call this for a service container populated by this
+     * service_builder. Nodes are returned to the free lists unconditionally.
+     */
+    void release_services();
+
     struct gatt_free_list {
         ble::gatt::service_list_type    services;
         ble::gatt::attribute::list_type characteristics;

@@ -15,9 +15,7 @@
 #include "project_assert.h"
 
 /**
- * @todo @bug
- * + On gap::disconnect we need to free the service_container and move all
- *   entries to their free lists.
+ * @todo
  * + When the GATT service changed 0x1801 indication (not notification) is
  *   received clear all handles within the range and repopulate.
  *   It appears that the indication value is [handle_start:handle_stop].
@@ -381,8 +379,8 @@ void service_builder::descriptor_discovered(
         else
         {
             ble::gatt::attribute& list_node =
-                this->free_list.characteristics.front();
-            this->free_list.characteristics.pop_front();
+                this->free_list.descriptors.front();
+            this->free_list.descriptors.pop_front();
 
             ble::gatt::descriptor_base& descriptor =
                 static_cast<ble::gatt::descriptor_base&>(list_node);
@@ -565,6 +563,46 @@ void service_builder::attribute_discovered(
             }
         }
     }
+}
+
+void service_builder::release_services()
+{
+    if (this->service_container)
+    {
+        while (not this->service_container->empty())
+        {
+            ble::gatt::service& service = this->service_container->front();
+            this->service_container->pop_front();
+
+            while (not service.characteristic_list.empty())
+            {
+                ble::gatt::characteristic& characteristic =
+                    static_cast<ble::gatt::characteristic&>(
+                        service.characteristic_list.front());
+                service.characteristic_list.pop_front();
+
+                while (not characteristic.descriptor_list.empty())
+                {
+                    ble::gatt::attribute& descriptor =
+                        characteristic.descriptor_list.front();
+                    characteristic.descriptor_list.pop_front();
+                    this->free_list.descriptors.push_back(descriptor);
+                }
+
+                characteristic.value_handle = ble::att::handle_invalid;
+                this->free_list.characteristics.push_back(characteristic);
+            }
+
+            this->free_list.services.push_back(service);
+        }
+    }
+
+    this->service_container             = nullptr;
+    this->discovery_handle_range.first  = ble::att::handle_invalid;
+    this->discovery_handle_range.second = ble::att::handle_invalid;
+    this->discovery_iterator            =
+        ble::gatt::service_container::discovery_iterator();
+    this->completion_notification       = nullptr;
 }
 
 void service_builder::trim_discovery_handle_range()
