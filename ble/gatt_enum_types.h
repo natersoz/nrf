@@ -1,7 +1,10 @@
 /**
  * @file gatt_enum_types.h
- * Enumerated values in this file are copied from:
- * https://www.bluetooth.com/specifications/gatt
+ * GATT assigned numbers from the Bluetooth SIG.
+ *
+ * GENERATED FILE - DO NOT EDIT.
+ * Regenerate with: scripts/gen_gatt_enum_types.py -o ble/gatt_enum_types.h -s ble/gatt_enum_types_strings.cc
+ * Source: https://bitbucket.org/bluetooth-SIG/public/raw/main/assigned_numbers
  */
 
 #pragma once
@@ -14,9 +17,10 @@ namespace gatt
 
 /**
  * @enum ble::gatt::attribute_type
- * @see Bluetooth Core Specification 5.0, Volume 3, Part F
- * Section 3.4 Summary of GATT Profile Attribute types,
- * Table 3.18: Summary of GATT Profile Attribute types
+ * GATT attribute types: declarations and the GATT-defined descriptors.
+ * @see Bluetooth Core Specification, Volume 3, Part G, Section 3.4
+ * Source: https://bitbucket.org/bluetooth-SIG/public/raw/main/assigned_numbers/uuids/declarations.yaml
+ *         https://bitbucket.org/bluetooth-SIG/public/raw/main/assigned_numbers/uuids/descriptors.yaml [0x2900 : 0x2905]
  */
 enum class attribute_type : uint16_t
 {
@@ -37,26 +41,24 @@ enum class attribute_type : uint16_t
 
     undefined                                   = 0x0000,   ///< Not part of the bluetooth specification.
                                                             ///< Used to signify that the attribute type has not yet been determined.
-};
+}; // enum class ble::gatt::attribute_type
 
 /**
- * @enum ble::gatt::descriptor
- * https://www.bluetooth.com/specifications/gatt/descriptors
+ * @enum ble::gatt::descriptor_type
+ * Source: https://bitbucket.org/bluetooth-SIG/public/raw/main/assigned_numbers/uuids/descriptors.yaml
  *
- * @note There is overlap with the attribute_types uuids above.
- * @todo Decide if [0x2900 : 0x2905] belong here, up there, or both.
- * Or perhaps they get combined?
+ * @note [0x2900 : 0x2905] are also in attribute_type.
  */
-enum class descriptor_type: uint16_t
+enum class descriptor_type : uint16_t
 {
     characteristic_extended_properties          = 0x2900,   ///< org.bluetooth.descriptor.gatt.characteristic_extended_properties
     characteristic_user_description             = 0x2901,   ///< org.bluetooth.descriptor.gatt.characteristic_user_description
     client_characteristic_configuration         = 0x2902,   ///< org.bluetooth.descriptor.gatt.client_characteristic_configuration
     cccd                                        = 0x2902,
     server_characteristic_configuration         = 0x2903,   ///< org.bluetooth.descriptor.gatt.server_characteristic_configuration
-    sccd                                        = 0x2903,   ///< org.bluetooth.descriptor.gatt.server_characteristic_configuration
+    sccd                                        = 0x2903,
     characteristic_presentation_format          = 0x2904,   ///< org.bluetooth.descriptor.gatt.characteristic_presentation_format
-    cpfd                                        = 0x2904,   ///< org.bluetooth.descriptor.gatt.characteristic_presentation_format
+    cpfd                                        = 0x2904,
     characteristic_aggregate_format             = 0x2905,   ///< org.bluetooth.descriptor.gatt.characteristic_aggregate_format
     valid_range                                 = 0x2906,   ///< org.bluetooth.descriptor.valid_range
     external_report_reference                   = 0x2907,   ///< org.bluetooth.descriptor.external_report_reference
@@ -67,16 +69,25 @@ enum class descriptor_type: uint16_t
     environmental_sensing_measurement           = 0x290C,   ///< org.bluetooth.descriptor.es_measurement
     environmental_sensing_trigger_setting       = 0x290D,   ///< org.bluetooth.descriptor.es_trigger_setting
     time_trigger_setting                        = 0x290E,   ///< org.bluetooth.descriptor.time_trigger_setting
-};
+    complete_br_edr_transport_block_data        = 0x290F,   ///< org.bluetooth.descriptor.complete_br_edr_transport_block_data
+    observation_schedule                        = 0x2910,   ///< org.bluetooth.descriptor.observation_schedule
+    valid_range_accuracy                        = 0x2911,   ///< org.bluetooth.descriptor.valid_range_accuracy
+    measurement_description                     = 0x2912,   ///< org.bluetooth.descriptor.measurement_description
+    manufacturer_limits                         = 0x2913,   ///< org.bluetooth.descriptor.manufacturer_limits
+    process_tolerances                          = 0x2914,   ///< org.bluetooth.descriptor.process_tolerances
+    imd_trigger_setting                         = 0x2915,   ///< org.bluetooth.descriptor.imd_trigger_setting
+    cooking_sensor_info                         = 0x2916,   ///< org.bluetooth.descriptor.cooking_sensor_info
+    cooking_trigger_setting                     = 0x2917,   ///< org.bluetooth.descriptor.cooking_trigger_setting
+}; // enum class ble::gatt::descriptor_type
 
 /**
- * @enum ble::gatt::services
- * https://www.bluetooth.com/specifications/gatt/services
+ * @enum ble::gatt::service_type
+ * Source: https://bitbucket.org/bluetooth-SIG/public/raw/main/assigned_numbers/uuids/service_uuids.yaml
  */
-enum class service_type: uint16_t
+enum class service_type : uint16_t
 {
-    generic_access                              = 0x1800,   ///< org.bluetooth.service.generic_access
-    generic_attribute                           = 0x1801,   ///< org.bluetooth.service.generic_attribute
+    generic_access                              = 0x1800,   ///< org.bluetooth.service.gap
+    generic_attribute                           = 0x1801,   ///< org.bluetooth.service.gatt
     immediate_alert                             = 0x1802,   ///< org.bluetooth.service.immediate_alert
     link_loss                                   = 0x1803,   ///< org.bluetooth.service.link_loss
     tx_power                                    = 0x1804,   ///< org.bluetooth.service.tx_power
@@ -85,10 +96,10 @@ enum class service_type: uint16_t
     next_dst_change_service                     = 0x1807,   ///< org.bluetooth.service.next_dst_change
     glucose                                     = 0x1808,   ///< org.bluetooth.service.glucose
     health_thermometer                          = 0x1809,   ///< org.bluetooth.service.health_thermometer
-    device_information                          = 0x180a,   ///< org.bluetooth.service.device_information
-    heart_rate                                  = 0x180d,   ///< org.bluetooth.service.heart_rate
-    phone_alert_status_service                  = 0x180e,   ///< org.bluetooth.service.phone_alert_status
-    battery_service                             = 0x180f,   ///< org.bluetooth.service.battery_service
+    device_information                          = 0x180A,   ///< org.bluetooth.service.device_information
+    heart_rate                                  = 0x180D,   ///< org.bluetooth.service.heart_rate
+    phone_alert_status_service                  = 0x180E,   ///< org.bluetooth.service.phone_alert_status
+    battery_service                             = 0x180F,   ///< org.bluetooth.service.battery_service
     blood_pressure                              = 0x1810,   ///< org.bluetooth.service.blood_pressure
     alert_notification_service                  = 0x1811,   ///< org.bluetooth.service.alert_notification
     human_interface_device                      = 0x1812,   ///< org.bluetooth.service.human_interface_device
@@ -98,12 +109,12 @@ enum class service_type: uint16_t
     cycling_speed_and_cadence                   = 0x1816,   ///< org.bluetooth.service.cycling_speed_and_cadence
     cycling_power                               = 0x1818,   ///< org.bluetooth.service.cycling_power
     location_and_navigation                     = 0x1819,   ///< org.bluetooth.service.location_and_navigation
-    environmental_sensing                       = 0x181a,   ///< org.bluetooth.service.environmental_sensing
-    body_composition                            = 0x181b,   ///< org.bluetooth.service.body_composition
-    user_data                                   = 0x181c,   ///< org.bluetooth.service.user_data
-    weight_scale                                = 0x181d,   ///< org.bluetooth.service.weight_scale
-    bond_management_service                     = 0x181e,   ///< org.bluetooth.service.bond_management
-    continuous_glucose_monitoring               = 0x181f,   ///< org.bluetooth.service.continuous_glucose_monitoring
+    environmental_sensing                       = 0x181A,   ///< org.bluetooth.service.environmental_sensing
+    body_composition                            = 0x181B,   ///< org.bluetooth.service.body_composition
+    user_data                                   = 0x181C,   ///< org.bluetooth.service.user_data
+    weight_scale                                = 0x181D,   ///< org.bluetooth.service.weight_scale
+    bond_management_service                     = 0x181E,   ///< org.bluetooth.service.bond_management
+    continuous_glucose_monitoring               = 0x181F,   ///< org.bluetooth.service.continuous_glucose_monitoring
     internet_protocol_support_service           = 0x1820,   ///< org.bluetooth.service.internet_protocol_support
     indoor_positioning                          = 0x1821,   ///< org.bluetooth.service.indoor_positioning
     pulse_oximeter_service                      = 0x1822,   ///< org.bluetooth.service.pulse_oximeter
@@ -114,237 +125,590 @@ enum class service_type: uint16_t
     mesh_provisioning_service                   = 0x1827,   ///< org.bluetooth.service.mesh_provisioning
     mesh_proxy_service                          = 0x1828,   ///< org.bluetooth.service.mesh_proxy
     reconnection_configuration                  = 0x1829,   ///< org.bluetooth.service.reconnection_configuration
-}; // enum ble::gatt::services
+    insulin_delivery                            = 0x183A,   ///< org.bluetooth.service.insulin_delivery
+    binary_sensor                               = 0x183B,   ///< org.bluetooth.service.binary_sensor
+    emergency_configuration                     = 0x183C,   ///< org.bluetooth.service.emergency_configuration
+    authorization_control                       = 0x183D,   ///< org.bluetooth.service.authorization_control
+    physical_activity_monitor                   = 0x183E,   ///< org.bluetooth.service.physical_activity_monitor
+    elapsed_time                                = 0x183F,   ///< org.bluetooth.service.elapsed_time
+    generic_health_sensor                       = 0x1840,   ///< org.bluetooth.service.generic_health_sensor
+    audio_input_control                         = 0x1843,   ///< org.bluetooth.service.audio_input_control
+    volume_control                              = 0x1844,   ///< org.bluetooth.service.volume_control
+    volume_offset                               = 0x1845,   ///< org.bluetooth.service.volume_offset
+    coordinated_set_identification              = 0x1846,   ///< org.bluetooth.service.coordinated_set_identification
+    device_time                                 = 0x1847,   ///< org.bluetooth.service.device_time
+    media_control                               = 0x1848,   ///< org.bluetooth.service.media_control
+    generic_media_control                       = 0x1849,   ///< org.bluetooth.service.generic_media_control
+    constant_tone_extension                     = 0x184A,   ///< org.bluetooth.service.constant_tone_extension
+    telephone_bearer                            = 0x184B,   ///< org.bluetooth.service.telephone_bearer
+    generic_telephone_bearer                    = 0x184C,   ///< org.bluetooth.service.generic_telephone_bearer
+    microphone_control                          = 0x184D,   ///< org.bluetooth.service.microphone_control
+    audio_stream_control                        = 0x184E,   ///< org.bluetooth.service.audio_stream_control
+    broadcast_audio_scan                        = 0x184F,   ///< org.bluetooth.service.broadcast_audio_scan
+    published_audio_capabilities                = 0x1850,   ///< org.bluetooth.service.published_audio_capabilities
+    basic_audio_announcement                    = 0x1851,   ///< org.bluetooth.service.basic_audio_announcement
+    broadcast_audio_announcement                = 0x1852,   ///< org.bluetooth.service.broadcast_audio_announcement
+    common_audio                                = 0x1853,   ///< org.bluetooth.service.common_audio
+    hearing_access                              = 0x1854,   ///< org.bluetooth.service.hearing_access
+    telephony_and_media_audio                   = 0x1855,   ///< org.bluetooth.service.telephony_and_media_audio
+    public_broadcast_announcement               = 0x1856,   ///< org.bluetooth.service.public_broadcast_announcement
+    electronic_shelf_label                      = 0x1857,   ///< org.bluetooth.service.electronic_shelf_label
+    gaming_audio                                = 0x1858,   ///< org.bluetooth.service.gaming_audio
+    mesh_proxy_solicitation                     = 0x1859,   ///< org.bluetooth.service.mesh_proxy_solicitation
+    industrial_measurement_device               = 0x185A,   ///< org.bluetooth.service.industrial_measurement_device
+    ranging                                     = 0x185B,   ///< org.bluetooth.service.ranging
+    hid_iso                                     = 0x185C,   ///< org.bluetooth.service.hid_iso
+    cookware                                    = 0x185D,   ///< org.bluetooth.service.cookware
+    voice_assistant                             = 0x185E,   ///< org.bluetooth.service.voice_assistant
+    generic_voice_assistant                     = 0x185F,   ///< org.bluetooth.service.generic_voice_assistant
+    tire_pressure_monitoring_system             = 0x1860,   ///< org.bluetooth.service.tire_pressure_monitoring_system
+}; // enum class ble::gatt::service_type
 
 /**
- * @enum ble::gatt::characteristics
- * https://www.bluetooth.com/specifications/gatt/characteristics
+ * @enum ble::gatt::characteristic_type
+ * Source: https://bitbucket.org/bluetooth-SIG/public/raw/main/assigned_numbers/uuids/characteristic_uuids.yaml
  */
-enum class characteristic_type: uint16_t
+enum class characteristic_type : uint16_t
 {
-    device_name                                 = 0x2a00,   ///< org.bluetooth.characteristic.gap.device_name
-    appearance                                  = 0x2a01,   ///< org.bluetooth.characteristic.gap.appearance
-    peripheral_privacy_flag                     = 0x2a02,   ///< org.bluetooth.characteristic.gap.peripheral_privacy_flag
-    reconnection_address                        = 0x2a03,   ///< org.bluetooth.characteristic.gap.reconnection_address
-    peripheral_preferred_connection_parameters  = 0x2a04,   ///< org.bluetooth.characteristic.gap.peripheral_preferred_connection_parameters
-    ppcp                                        = 0x2a04,
-    service_changed                             = 0x2a05,   ///< org.bluetooth.characteristic.gatt.service_changed
-    alert_level                                 = 0x2a06,   ///< org.bluetooth.characteristic.alert_level
-    tx_power_level                              = 0x2a07,   ///< org.bluetooth.characteristic.tx_power_level
-    date_time                                   = 0x2a08,   ///< org.bluetooth.characteristic.date_time
-    day_of_week                                 = 0x2a09,   ///< org.bluetooth.characteristic.day_of_week
-    day_date_time                               = 0x2a0a,   ///< org.bluetooth.characteristic.day_date_time
-    exact_time_100                              = 0x2a0b,   ///< org.bluetooth.characteristic.exact_time_100
-    exact_time_256                              = 0x2a0c,   ///< org.bluetooth.characteristic.exact_time_256
-    dst_offset                                  = 0x2a0d,   ///< org.bluetooth.characteristic.dst_offset
-    time_zone                                   = 0x2a0e,   ///< org.bluetooth.characteristic.time_zone
-    local_time_information                      = 0x2a0f,   ///< org.bluetooth.characteristic.local_time_information
-    secondary_time_zone                         = 0x2a10,   ///< org.bluetooth.characteristic.secondary_time_zone
-    time_with_dst                               = 0x2a11,   ///< org.bluetooth.characteristic.time_with_dst
-    time_accuracy                               = 0x2a12,   ///< org.bluetooth.characteristic.time_accuracy
-    time_source                                 = 0x2a13,   ///< org.bluetooth.characteristic.time_source
-    reference_time_information                  = 0x2a14,   ///< org.bluetooth.characteristic.reference_time_information
-    time_broadcast                              = 0x2a15,   ///< org.bluetooth.characteristic.time_broadcast
-    time_update_control_point                   = 0x2a16,   ///< org.bluetooth.characteristic.time_update_control_point
-    time_update_state                           = 0x2a17,   ///< org.bluetooth.characteristic.time_update_state
-    glucose_measurement                         = 0x2a18,   ///< org.bluetooth.characteristic.glucose_measurement
-    battery_level                               = 0x2a19,   ///< org.bluetooth.characteristic.battery_level
-    battery_power_state                         = 0x2a1a,   ///< org.bluetooth.characteristic.battery_power_state
-    battery_level_state                         = 0x2a1b,   ///< org.bluetooth.characteristic.battery_level_state
-    temperature_measurement                     = 0x2a1c,   ///< org.bluetooth.characteristic.temperature_measurement
-    temperature_type                            = 0x2a1d,   ///< org.bluetooth.characteristic.temperature_type
-    intermediate_temperature                    = 0x2a1e,   ///< org.bluetooth.characteristic.intermediate_temperature
-    temperature_celsius                         = 0x2a1f,   ///< org.bluetooth.characteristic.temperature_celsius
-    temperature_fahrenheit                      = 0x2a20,   ///< org.bluetooth.characteristic.temperature_fahrenheit
-    measurement_interval                        = 0x2a21,   ///< org.bluetooth.characteristic.measurement_interval
-    boot_keyboard_input_report                  = 0x2a22,   ///< org.bluetooth.characteristic.boot_keyboard_input_report
-    system_id                                   = 0x2a23,   ///< org.bluetooth.characteristic.system_id
-    model_number_string                         = 0x2a24,   ///< org.bluetooth.characteristic.model_number_string
-    serial_number_string                        = 0x2a25,   ///< org.bluetooth.characteristic.serial_number_string
-    firmware_revision_string                    = 0x2a26,   ///< org.bluetooth.characteristic.firmware_revision_string
-    hardware_revision_string                    = 0x2a27,   ///< org.bluetooth.characteristic.hardware_revision_string
-    software_revision_string                    = 0x2a28,   ///< org.bluetooth.characteristic.software_revision_string
-    manufacturer_name_string                    = 0x2a29,   ///< org.bluetooth.characteristic.manufacturer_name_string
-    ieee_11073_20601_regulatory_cert_list       = 0x2a2a,   ///< org.bluetooth.characteristic.ieee_11073-20601_regulatory_certification_data_list
-    current_time                                = 0x2a2b,   ///< org.bluetooth.characteristic.current_time
-    magnetic_declination                        = 0x2a2c,   ///< org.bluetooth.characteristic.magnetic_declination
-    position_2d                                 = 0x2a2f,   ///< org.bluetooth.characteristic.position_2d
-    position_3d                                 = 0x2a30,   ///< org.bluetooth.characteristic.position_3d
-    scan_refresh                                = 0x2a31,   ///< org.bluetooth.characteristic.scan_refresh
-    boot_keyboard_output_report                 = 0x2a32,   ///< org.bluetooth.characteristic.boot_keyboard_output_report
-    boot_mouse_input_report                     = 0x2a33,   ///< org.bluetooth.characteristic.boot_mouse_input_report
-    glucose_measurement_context                 = 0x2a34,   ///< org.bluetooth.characteristic.glucose_measurement_context
-    blood_pressure_measurement                  = 0x2a35,   ///< org.bluetooth.characteristic.blood_pressure_measurement
-    intermediate_cuff_pressure                  = 0x2a36,   ///< org.bluetooth.characteristic.intermediate_cuff_pressure
-    heart_rate_measurement                      = 0x2a37,   ///< org.bluetooth.characteristic.heart_rate_measurement
-    body_sensor_location                        = 0x2a38,   ///< org.bluetooth.characteristic.body_sensor_location
-    heart_rate_control_point                    = 0x2a39,   ///< org.bluetooth.characteristic.heart_rate_control_point
-    removable                                   = 0x2a3a,   ///< org.bluetooth.characteristic.removable
-    service_required                            = 0x2a3b,   ///< org.bluetooth.characteristic.service_required
-    scientific_temperature_celsius              = 0x2a3c,   ///< org.bluetooth.characteristic.scientific_temperature_celsius
-    string                                      = 0x2a3d,   ///< org.bluetooth.characteristic.string
-    network_availability                        = 0x2a3e,   ///< org.bluetooth.characteristic.network_availability
-    alert_status                                = 0x2a3f,   ///< org.bluetooth.characteristic.alert_status
-    ringer_control_point                        = 0x2a40,   ///< org.bluetooth.characteristic.ringer_control_point
-    ringer_setting                              = 0x2a41,   ///< org.bluetooth.characteristic.ringer_setting
-    alert_category_id_bit_mask                  = 0x2a42,   ///< org.bluetooth.characteristic.alert_category_id_bit_mask
-    alert_category_id                           = 0x2a43,   ///< org.bluetooth.characteristic.alert_category_id
-    alert_notification_control_point            = 0x2a44,   ///< org.bluetooth.characteristic.alert_notification_control_point
-    unread_alert_status                         = 0x2a45,   ///< org.bluetooth.characteristic.unread_alert_status
-    new_alert                                   = 0x2a46,   ///< org.bluetooth.characteristic.new_alert
-    supported_new_alert_category                = 0x2a47,   ///< org.bluetooth.characteristic.supported_new_alert_category
-    supported_unread_alert_category             = 0x2a48,   ///< org.bluetooth.characteristic.supported_unread_alert_category
-    blood_pressure_feature                      = 0x2a49,   ///< org.bluetooth.characteristic.blood_pressure_feature
-    hid_information                             = 0x2a4a,   ///< org.bluetooth.characteristic.hid_information
-    report_map                                  = 0x2a4b,   ///< org.bluetooth.characteristic.report_map
-    hid_control_point                           = 0x2a4c,   ///< org.bluetooth.characteristic.hid_control_point
-    report                                      = 0x2a4d,   ///< org.bluetooth.characteristic.report
-    protocol_mode                               = 0x2a4e,   ///< org.bluetooth.characteristic.protocol_mode
-    scan_interval_window                        = 0x2a4f,   ///< org.bluetooth.characteristic.scan_interval_window
-    pnp_id                                      = 0x2a50,   ///< org.bluetooth.characteristic.pnp_id
-    glucose_feature                             = 0x2a51,   ///< org.bluetooth.characteristic.glucose_feature
-    record_access_control_point                 = 0x2a52,   ///< org.bluetooth.characteristic.record_access_control_point
-    rsc_measurement                             = 0x2a53,   ///< org.bluetooth.characteristic.rsc_measurement
-    rsc_feature                                 = 0x2a54,   ///< org.bluetooth.characteristic.rsc_feature
-    sc_control_point                            = 0x2a55,   ///< org.bluetooth.characteristic.sc_control_point
-    digital                                     = 0x2a56,   ///< org.bluetooth.characteristic.digital
-    digital_output                              = 0x2a57,   ///< org.bluetooth.characteristic.digital_output
-    analog                                      = 0x2a58,   ///< org.bluetooth.characteristic.analog
-    analog_output                               = 0x2a59,   ///< org.bluetooth.characteristic.analog_output
-    aggregate                                   = 0x2a5a,   ///< org.bluetooth.characteristic.aggregate
-    csc_measurement                             = 0x2a5b,   ///< org.bluetooth.characteristic.csc_measurement
-    csc_feature                                 = 0x2a5c,   ///< org.bluetooth.characteristic.csc_feature
-    sensor_location                             = 0x2a5d,   ///< org.bluetooth.characteristic.sensor_location
-    plx_spot_check_measurement                  = 0x2a5e,   ///< org.bluetooth.characteristic.plx_spot_check_measurement
-    plx_continuous_measurement_characteristic   = 0x2a5f,   ///< org.bluetooth.characteristic.plx_continuous_measurement
-    plx_features                                = 0x2a60,   ///< org.bluetooth.characteristic.plx_features
-    pulse_oximetry_control_point                = 0x2a62,   ///< org.bluetooth.characteristic.pulse_oximetry_control_point
-    cycling_power_measurement                   = 0x2a63,   ///< org.bluetooth.characteristic.cycling_power_measurement
-    cycling_power_vector                        = 0x2a64,   ///< org.bluetooth.characteristic.cycling_power_vector
-    cycling_power_feature                       = 0x2a65,   ///< org.bluetooth.characteristic.cycling_power_feature
-    cycling_power_control_point                 = 0x2a66,   ///< org.bluetooth.characteristic.cycling_power_control_point
-    location_and_speed_characteristic           = 0x2a67,   ///< org.bluetooth.characteristic.location_and_speed
-    navigation                                  = 0x2a68,   ///< org.bluetooth.characteristic.navigation
-    position_quality                            = 0x2a69,   ///< org.bluetooth.characteristic.position_quality
-    ln_feature                                  = 0x2a6a,   ///< org.bluetooth.characteristic.ln_feature
-    ln_control_point                            = 0x2a6b,   ///< org.bluetooth.characteristic.ln_control_point
-    elevation                                   = 0x2a6c,   ///< org.bluetooth.characteristic.elevation
-    pressure                                    = 0x2a6d,   ///< org.bluetooth.characteristic.pressure
-    temperature                                 = 0x2a6e,   ///< org.bluetooth.characteristic.temperature
-    humidity                                    = 0x2a6f,   ///< org.bluetooth.characteristic.humidity
-    true_wind_speed                             = 0x2a70,   ///< org.bluetooth.characteristic.true_wind_speed
-    true_wind_direction                         = 0x2a71,   ///< org.bluetooth.characteristic.true_wind_direction
-    apparent_wind_speed                         = 0x2a72,   ///< org.bluetooth.characteristic.apparent_wind_speed
-    apparent_wind_direction                     = 0x2a73,   ///< org.bluetooth.characteristic.apparent_wind_direction
-    gust_factor                                 = 0x2a74,   ///< org.bluetooth.characteristic.gust_factor
-    pollen_concentration                        = 0x2a75,   ///< org.bluetooth.characteristic.pollen_concentration
-    uv_index                                    = 0x2a76,   ///< org.bluetooth.characteristic.uv_index
-    irradiance                                  = 0x2a77,   ///< org.bluetooth.characteristic.irradiance
-    rainfall                                    = 0x2a78,   ///< org.bluetooth.characteristic.rainfall
-    wind_chill                                  = 0x2a79,   ///< org.bluetooth.characteristic.wind_chill
-    heat_index                                  = 0x2a7a,   ///< org.bluetooth.characteristic.heat_index
-    dew_point                                   = 0x2a7b,   ///< org.bluetooth.characteristic.dew_point
-    descriptor_value_changed                    = 0x2a7d,   ///< org.bluetooth.characteristic.descriptor_value_changed
+    device_name                                 = 0x2A00,   ///< org.bluetooth.characteristic.gap.device_name
+    appearance                                  = 0x2A01,   ///< org.bluetooth.characteristic.gap.appearance
+    peripheral_privacy_flag                     = 0x2A02,   ///< org.bluetooth.characteristic.gap.peripheral_privacy_flag
+    reconnection_address                        = 0x2A03,   ///< org.bluetooth.characteristic.gap.reconnection_address
+    peripheral_preferred_connection_parameters  = 0x2A04,   ///< org.bluetooth.characteristic.gap.peripheral_preferred_connection_parameters
+    ppcp                                        = 0x2A04,
+    service_changed                             = 0x2A05,   ///< org.bluetooth.characteristic.gatt.service_changed
+    alert_level                                 = 0x2A06,   ///< org.bluetooth.characteristic.alert_level
+    tx_power_level                              = 0x2A07,   ///< org.bluetooth.characteristic.tx_power_level
+    date_time                                   = 0x2A08,   ///< org.bluetooth.characteristic.date_time
+    day_of_week                                 = 0x2A09,   ///< org.bluetooth.characteristic.day_of_week
+    day_date_time                               = 0x2A0A,   ///< org.bluetooth.characteristic.day_date_time
+    exact_time_100                              = 0x2A0B,   ///< Withdrawn from the SIG assigned numbers; kept for compatibility.
+    exact_time_256                              = 0x2A0C,   ///< org.bluetooth.characteristic.exact_time_256
+    dst_offset                                  = 0x2A0D,   ///< org.bluetooth.characteristic.dst_offset
+    time_zone                                   = 0x2A0E,   ///< org.bluetooth.characteristic.time_zone
+    local_time_information                      = 0x2A0F,   ///< org.bluetooth.characteristic.local_time_information
+    secondary_time_zone                         = 0x2A10,   ///< Withdrawn from the SIG assigned numbers; kept for compatibility.
+    time_with_dst                               = 0x2A11,   ///< org.bluetooth.characteristic.time_with_dst
+    time_accuracy                               = 0x2A12,   ///< org.bluetooth.characteristic.time_accuracy
+    time_source                                 = 0x2A13,   ///< org.bluetooth.characteristic.time_source
+    reference_time_information                  = 0x2A14,   ///< org.bluetooth.characteristic.reference_time_information
+    time_broadcast                              = 0x2A15,   ///< Withdrawn from the SIG assigned numbers; kept for compatibility.
+    time_update_control_point                   = 0x2A16,   ///< org.bluetooth.characteristic.time_update_control_point
+    time_update_state                           = 0x2A17,   ///< org.bluetooth.characteristic.time_update_state
+    glucose_measurement                         = 0x2A18,   ///< org.bluetooth.characteristic.glucose_measurement
+    battery_level                               = 0x2A19,   ///< org.bluetooth.characteristic.battery_level
+    battery_power_state                         = 0x2A1A,   ///< Withdrawn from the SIG assigned numbers; kept for compatibility.
+    battery_level_state                         = 0x2A1B,   ///< Withdrawn from the SIG assigned numbers; kept for compatibility.
+    temperature_measurement                     = 0x2A1C,   ///< org.bluetooth.characteristic.temperature_measurement
+    temperature_type                            = 0x2A1D,   ///< org.bluetooth.characteristic.temperature_type
+    intermediate_temperature                    = 0x2A1E,   ///< org.bluetooth.characteristic.intermediate_temperature
+    temperature_celsius                         = 0x2A1F,   ///< Withdrawn from the SIG assigned numbers; kept for compatibility.
+    temperature_fahrenheit                      = 0x2A20,   ///< Withdrawn from the SIG assigned numbers; kept for compatibility.
+    measurement_interval                        = 0x2A21,   ///< org.bluetooth.characteristic.measurement_interval
+    boot_keyboard_input_report                  = 0x2A22,   ///< org.bluetooth.characteristic.boot_keyboard_input_report
+    system_id                                   = 0x2A23,   ///< org.bluetooth.characteristic.system_id
+    model_number_string                         = 0x2A24,   ///< org.bluetooth.characteristic.model_number_string
+    serial_number_string                        = 0x2A25,   ///< org.bluetooth.characteristic.serial_number_string
+    firmware_revision_string                    = 0x2A26,   ///< org.bluetooth.characteristic.firmware_revision_string
+    hardware_revision_string                    = 0x2A27,   ///< org.bluetooth.characteristic.hardware_revision_string
+    software_revision_string                    = 0x2A28,   ///< org.bluetooth.characteristic.software_revision_string
+    manufacturer_name_string                    = 0x2A29,   ///< org.bluetooth.characteristic.manufacturer_name_string
+    ieee_11073_20601_regulatory_cert_list       = 0x2A2A,   ///< org.bluetooth.characteristic.ieee_11073_20601_regulatory_certification_data_list
+    current_time                                = 0x2A2B,   ///< org.bluetooth.characteristic.current_time
+    magnetic_declination                        = 0x2A2C,   ///< org.bluetooth.characteristic.magnetic_declination
+    position_2d                                 = 0x2A2F,   ///< Withdrawn from the SIG assigned numbers; kept for compatibility.
+    position_3d                                 = 0x2A30,   ///< Withdrawn from the SIG assigned numbers; kept for compatibility.
+    scan_refresh                                = 0x2A31,   ///< org.bluetooth.characteristic.scan_refresh
+    boot_keyboard_output_report                 = 0x2A32,   ///< org.bluetooth.characteristic.boot_keyboard_output_report
+    boot_mouse_input_report                     = 0x2A33,   ///< org.bluetooth.characteristic.boot_mouse_input_report
+    glucose_measurement_context                 = 0x2A34,   ///< org.bluetooth.characteristic.glucose_measurement_context
+    blood_pressure_measurement                  = 0x2A35,   ///< org.bluetooth.characteristic.blood_pressure_measurement
+    intermediate_cuff_pressure                  = 0x2A36,   ///< org.bluetooth.characteristic.intermediate_cuff_pressure
+    heart_rate_measurement                      = 0x2A37,   ///< org.bluetooth.characteristic.heart_rate_measurement
+    body_sensor_location                        = 0x2A38,   ///< org.bluetooth.characteristic.body_sensor_location
+    heart_rate_control_point                    = 0x2A39,   ///< org.bluetooth.characteristic.heart_rate_control_point
+    removable                                   = 0x2A3A,   ///< Withdrawn from the SIG assigned numbers; kept for compatibility.
+    service_required                            = 0x2A3B,   ///< Withdrawn from the SIG assigned numbers; kept for compatibility.
+    scientific_temperature_celsius              = 0x2A3C,   ///< Withdrawn from the SIG assigned numbers; kept for compatibility.
+    string                                      = 0x2A3D,   ///< Withdrawn from the SIG assigned numbers; kept for compatibility.
+    network_availability                        = 0x2A3E,   ///< Withdrawn from the SIG assigned numbers; kept for compatibility.
+    alert_status                                = 0x2A3F,   ///< org.bluetooth.characteristic.alert_status
+    ringer_control_point                        = 0x2A40,   ///< org.bluetooth.characteristic.ringer_control_point
+    ringer_setting                              = 0x2A41,   ///< org.bluetooth.characteristic.ringer_setting
+    alert_category_id_bit_mask                  = 0x2A42,   ///< org.bluetooth.characteristic.alert_category_id_bit_mask
+    alert_category_id                           = 0x2A43,   ///< org.bluetooth.characteristic.alert_category_id
+    alert_notification_control_point            = 0x2A44,   ///< org.bluetooth.characteristic.alert_notification_control_point
+    unread_alert_status                         = 0x2A45,   ///< org.bluetooth.characteristic.unread_alert_status
+    new_alert                                   = 0x2A46,   ///< org.bluetooth.characteristic.new_alert
+    supported_new_alert_category                = 0x2A47,   ///< org.bluetooth.characteristic.supported_new_alert_category
+    supported_unread_alert_category             = 0x2A48,   ///< org.bluetooth.characteristic.supported_unread_alert_category
+    blood_pressure_feature                      = 0x2A49,   ///< org.bluetooth.characteristic.blood_pressure_feature
+    hid_information                             = 0x2A4A,   ///< org.bluetooth.characteristic.hid_information
+    report_map                                  = 0x2A4B,   ///< org.bluetooth.characteristic.report_map
+    hid_control_point                           = 0x2A4C,   ///< org.bluetooth.characteristic.hid_control_point
+    report                                      = 0x2A4D,   ///< org.bluetooth.characteristic.report
+    protocol_mode                               = 0x2A4E,   ///< org.bluetooth.characteristic.protocol_mode
+    scan_interval_window                        = 0x2A4F,   ///< org.bluetooth.characteristic.scan_interval_window
+    pnp_id                                      = 0x2A50,   ///< org.bluetooth.characteristic.pnp_id
+    glucose_feature                             = 0x2A51,   ///< org.bluetooth.characteristic.glucose_feature
+    record_access_control_point                 = 0x2A52,   ///< org.bluetooth.characteristic.record_access_control_point
+    rsc_measurement                             = 0x2A53,   ///< org.bluetooth.characteristic.rsc_measurement
+    rsc_feature                                 = 0x2A54,   ///< org.bluetooth.characteristic.rsc_feature
+    sc_control_point                            = 0x2A55,   ///< org.bluetooth.characteristic.sc_control_point
+    digital                                     = 0x2A56,   ///< Withdrawn from the SIG assigned numbers; kept for compatibility.
+    digital_output                              = 0x2A57,   ///< Withdrawn from the SIG assigned numbers; kept for compatibility.
+    analog                                      = 0x2A58,   ///< Withdrawn from the SIG assigned numbers; kept for compatibility.
+    analog_output                               = 0x2A59,   ///< Withdrawn from the SIG assigned numbers; kept for compatibility.
+    aggregate                                   = 0x2A5A,   ///< org.bluetooth.characteristic.aggregate
+    csc_measurement                             = 0x2A5B,   ///< org.bluetooth.characteristic.csc_measurement
+    csc_feature                                 = 0x2A5C,   ///< org.bluetooth.characteristic.csc_feature
+    sensor_location                             = 0x2A5D,   ///< org.bluetooth.characteristic.sensor_location
+    plx_spot_check_measurement                  = 0x2A5E,   ///< org.bluetooth.characteristic.plx_spot_check_measurement
+    plx_continuous_measurement_characteristic   = 0x2A5F,   ///< org.bluetooth.characteristic.plx_continuous_measurement
+    plx_features                                = 0x2A60,   ///< org.bluetooth.characteristic.plx_features
+    pulse_oximetry_control_point                = 0x2A62,   ///< Withdrawn from the SIG assigned numbers; kept for compatibility.
+    cycling_power_measurement                   = 0x2A63,   ///< org.bluetooth.characteristic.cycling_power_measurement
+    cycling_power_vector                        = 0x2A64,   ///< org.bluetooth.characteristic.cycling_power_vector
+    cycling_power_feature                       = 0x2A65,   ///< org.bluetooth.characteristic.cycling_power_feature
+    cycling_power_control_point                 = 0x2A66,   ///< org.bluetooth.characteristic.cycling_power_control_point
+    location_and_speed_characteristic           = 0x2A67,   ///< org.bluetooth.characteristic.location_and_speed
+    navigation                                  = 0x2A68,   ///< org.bluetooth.characteristic.navigation
+    position_quality                            = 0x2A69,   ///< org.bluetooth.characteristic.position_quality
+    ln_feature                                  = 0x2A6A,   ///< org.bluetooth.characteristic.ln_feature
+    ln_control_point                            = 0x2A6B,   ///< org.bluetooth.characteristic.ln_control_point
+    elevation                                   = 0x2A6C,   ///< org.bluetooth.characteristic.elevation
+    pressure                                    = 0x2A6D,   ///< org.bluetooth.characteristic.pressure
+    temperature                                 = 0x2A6E,   ///< org.bluetooth.characteristic.temperature
+    humidity                                    = 0x2A6F,   ///< org.bluetooth.characteristic.humidity
+    true_wind_speed                             = 0x2A70,   ///< org.bluetooth.characteristic.true_wind_speed
+    true_wind_direction                         = 0x2A71,   ///< org.bluetooth.characteristic.true_wind_direction
+    apparent_wind_speed                         = 0x2A72,   ///< org.bluetooth.characteristic.apparent_wind_speed
+    apparent_wind_direction                     = 0x2A73,   ///< org.bluetooth.characteristic.apparent_wind_direction
+    gust_factor                                 = 0x2A74,   ///< org.bluetooth.characteristic.gust_factor
+    pollen_concentration                        = 0x2A75,   ///< org.bluetooth.characteristic.pollen_concentration
+    uv_index                                    = 0x2A76,   ///< org.bluetooth.characteristic.uv_index
+    irradiance                                  = 0x2A77,   ///< org.bluetooth.characteristic.irradiance
+    rainfall                                    = 0x2A78,   ///< org.bluetooth.characteristic.rainfall
+    wind_chill                                  = 0x2A79,   ///< org.bluetooth.characteristic.wind_chill
+    heat_index                                  = 0x2A7A,   ///< org.bluetooth.characteristic.heat_index
+    dew_point                                   = 0x2A7B,   ///< org.bluetooth.characteristic.dew_point
+    descriptor_value_changed                    = 0x2A7D,   ///< org.bluetooth.characteristic.descriptor_value_changed
     aerobic_heart_rate_lower_limit              = 0x2A7E,   ///< org.bluetooth.characteristic.aerobic_heart_rate_lower_limit
     aerobic_threshold                           = 0x2A7F,   ///< org.bluetooth.characteristic.aerobic_threshold
-    age                                         = 0x2a80,   ///< org.bluetooth.characteristic.age
-    anaerobic_heart_rate_lower_limit            = 0x2a81,   ///< org.bluetooth.characteristic.anaerobic_heart_rate_lower_limit
-    anaerobic_heart_rate_upper_limit            = 0x2a82,   ///< org.bluetooth.characteristic.anaerobic_heart_rate_upper_limit
-    anaerobic_threshold                         = 0x2a83,   ///< org.bluetooth.characteristic.anaerobic_threshold
+    age                                         = 0x2A80,   ///< org.bluetooth.characteristic.age
+    anaerobic_heart_rate_lower_limit            = 0x2A81,   ///< org.bluetooth.characteristic.anaerobic_heart_rate_lower_limit
+    anaerobic_heart_rate_upper_limit            = 0x2A82,   ///< org.bluetooth.characteristic.anaerobic_heart_rate_upper_limit
+    anaerobic_threshold                         = 0x2A83,   ///< org.bluetooth.characteristic.anaerobic_threshold
     aerobic_heart_rate_upper_limit              = 0x2A84,   ///< org.bluetooth.characteristic.aerobic_heart_rate_upper_limit
-    date_of_birth                               = 0x2a85,   ///< org.bluetooth.characteristic.date_of_birth
-    date_of_threshold_assessment                = 0x2a86,   ///< org.bluetooth.characteristic.date_of_threshold_assessment
-    email_address                               = 0x2a87,   ///< org.bluetooth.characteristic.email_address
-    fat_burn_heart_rate_lower_limit             = 0x2a88,   ///< org.bluetooth.characteristic.fat_burn_heart_rate_lower_limit
-    fat_burn_heart_rate_upper_limit             = 0x2a89,   ///< org.bluetooth.characteristic.fat_burn_heart_rate_upper_limit
-    first_name                                  = 0x2a8a,   ///< org.bluetooth.characteristic.first_name
-    five_zone_heart_rate_limits                 = 0x2a8b,   ///< org.bluetooth.characteristic.five_zone_heart_rate_limits
-    gender                                      = 0x2a8c,   ///< org.bluetooth.characteristic.gender
-    heart_rate_max                              = 0x2a8d,   ///< org.bluetooth.characteristic.heart_rate_max
-    height                                      = 0x2a8e,   ///< org.bluetooth.characteristic.height
-    hip_circumference                           = 0x2a8f,   ///< org.bluetooth.characteristic.hip_circumference
-    last_name                                   = 0x2a90,   ///< org.bluetooth.characteristic.last_name
-    maximum_recommended_heart_rate              = 0x2a91,   ///< org.bluetooth.characteristic.maximum_recommended_heart_rate
-    resting_heart_rate                          = 0x2a92,   ///< org.bluetooth.characteristic.resting_heart_rate
-    sport_type_aerobic_and_anaerobic_thresholds = 0x2a93,   ///< org.bluetooth.characteristic.sport_type_for_aerobic_and_anaerobic_thresholds
-    three_zone_heart_rate_limits                = 0x2a94,   ///< org.bluetooth.characteristic.three_zone_heart_rate_limits
-    two_zone_heart_rate_limit                   = 0x2a95,   ///< org.bluetooth.characteristic.two_zone_heart_rate_limit
-    vo2_max                                     = 0x2a96,   ///< org.bluetooth.characteristic.vo2_max
-    waist_circumference                         = 0x2a97,   ///< org.bluetooth.characteristic.waist_circumference
-    weight                                      = 0x2a98,   ///< org.bluetooth.characteristic.weight
-    database_change_increment                   = 0x2a99,   ///< org.bluetooth.characteristic.database_change_increment
-    user_index                                  = 0x2a9a,   ///< org.bluetooth.characteristic.user_index
-    body_composition_feature                    = 0x2a9b,   ///< org.bluetooth.characteristic.body_composition_feature
-    body_composition_measurement                = 0x2a9c,   ///< org.bluetooth.characteristic.body_composition_measurement
-    weight_measurement                          = 0x2a9d,   ///< org.bluetooth.characteristic.weight_measurement
-    weight_scale_feature                        = 0x2a9e,   ///< org.bluetooth.characteristic.weight_scale_feature
-    user_control_point                          = 0x2a9f,   ///< org.bluetooth.characteristic.user_control_point
-    magnetic_flux_density_2d                    = 0x2aa0,   ///< org.bluetooth.characteristic.Magnetic_flux_density_2D
-    magnetic_flux_density_3d                    = 0x2aa1,   ///< org.bluetooth.characteristic.Magnetic_flux_density_3D
-    language                                    = 0x2aa2,   ///< org.bluetooth.characteristic.language
-    barometric_pressure_trend                   = 0x2aa3,   ///< org.bluetooth.characteristic.barometric_pressure_trend
-    bond_management_control_point               = 0x2aa4,   ///< org.bluetooth.characteristic.bond_management_control_point
-    bond_management_features                    = 0x2aa5,   ///< org.bluetooth.characteristic.bond_management_feature
-    central_address_resolution                  = 0x2aa6,   ///< org.bluetooth.characteristic.gap.central_address_resolution
-    cgm_measurement                             = 0x2aa7,   ///< org.bluetooth.characteristic.cgm_measurement
-    cgm_feature                                 = 0x2aa8,   ///< org.bluetooth.characteristic.cgm_feature
-    cgm_status                                  = 0x2aa9,   ///< org.bluetooth.characteristic.cgm_status
-    cgm_session_start_time                      = 0x2aaa,   ///< org.bluetooth.characteristic.cgm_session_start_time
-    cgm_session_run_time                        = 0x2aab,   ///< org.bluetooth.characteristic.cgm_session_run_time
-    cgm_specific_ops_control_point              = 0x2aac,   ///< org.bluetooth.characteristic.cgm_specific_ops_control_point
-    indoor_positioning_configuration            = 0x2aad,   ///< org.bluetooth.characteristic.indoor_positioning_configuration
-    latitude                                    = 0x2aae,   ///< org.bluetooth.characteristic.latitude
-    longitude                                   = 0x2aaf,   ///< org.bluetooth.characteristic.Longitude
-    local_north_coordinate                      = 0x2ab0,   ///< org.bluetooth.characteristic.local_north_coordinate
-    local_east_coordinate                       = 0x2ab1,   ///< org.bluetooth.characteristic.local_east_coordinate
-    floor_number                                = 0x2ab2,   ///< org.bluetooth.characteristic.floor_number
-    altitude                                    = 0x2ab3,   ///< org.bluetooth.characteristic.altitude
-    uncertainty                                 = 0x2ab4,   ///< org.bluetooth.characteristic.uncertainty
-    location_name                               = 0x2ab5,   ///< org.bluetooth.characteristic.location_name
-    uri                                         = 0x2ab6,   ///< org.bluetooth.characteristic.uri
-    http_headers                                = 0x2ab7,   ///< org.bluetooth.characteristic.http_headers
-    http_status_code                            = 0x2ab8,   ///< org.bluetooth.characteristic.http_status_code
-    http_entity_body                            = 0x2ab9,   ///< org.bluetooth.characteristic.http_entity_body
-    http_control_point                          = 0x2aba,   ///< org.bluetooth.characteristic.http_control_point
-    https_security                              = 0x2abb,   ///< org.bluetooth.characteristic.https_security
-    tds_control_point                           = 0x2abc,   ///< org.bluetooth.characteristic.tds_control_point
-    ots_feature                                 = 0x2abd,   ///< org.bluetooth.characteristic.ots_feature
-    object_name                                 = 0x2abe,   ///< org.bluetooth.characteristic.object_name
-    object_type                                 = 0x2abf,   ///< org.bluetooth.characteristic.object_type
-    object_size                                 = 0x2ac0,   ///< org.bluetooth.characteristic.object_size
-    object_first_created                        = 0x2ac1,   ///< org.bluetooth.characteristic.object_first_created
-    object_last_modified                        = 0x2ac2,   ///< org.bluetooth.characteristic.object_last_modified
-    object_id                                   = 0x2ac3,   ///< org.bluetooth.characteristic.object_id
-    object_properties                           = 0x2ac4,   ///< org.bluetooth.characteristic.object_properties
-    object_action_control_point                 = 0x2ac5,   ///< org.bluetooth.characteristic.object_action_control_point
-    object_list_control_point                   = 0x2ac6,   ///< org.bluetooth.characteristic.object_list_control_point
-    object_list_filter                          = 0x2ac7,   ///< org.bluetooth.characteristic.object_list_filter
-    object_changed                              = 0x2ac8,   ///< org.bluetooth.characteristic.object_changed
-    resolvable_private_address_only             = 0x2ac9,   ///< org.bluetooth.characteristic.resolvable_private_address_only
-    fitness_machine_feature                     = 0x2acc,   ///< org.bluetooth.characteristic.fitness_machine_feature
-    treadmill_data                              = 0x2acd,   ///< org.bluetooth.characteristic.treadmill_data
-    cross_trainer_data                          = 0x2ace,   ///< org.bluetooth.characteristic.cross_trainer_data
-    step_climber_data                           = 0x2acf,   ///< org.bluetooth.characteristic.step_climber_data
-    stair_climber_data                          = 0x2ad0,   ///< org.bluetooth.characteristic.stair_climber_data
-    rower_data                                  = 0x2ad1,   ///< org.bluetooth.characteristic.rower_data
-    indoor_bike_data                            = 0x2ad2,   ///< org.bluetooth.characteristic.indoor_bike_data
-    training_status                             = 0x2ad3,   ///< org.bluetooth.characteristic.training_status
-    supported_speed_range                       = 0x2ad4,   ///< org.bluetooth.characteristic.supported_speed_range
-    supported_inclination_range                 = 0x2ad5,   ///< org.bluetooth.characteristic.supported_inclination_range
-    supported_resistance_level_range            = 0x2ad6,   ///< org.bluetooth.characteristic.supported_resistance_level_range
-    supported_heart_rate_range                  = 0x2ad7,   ///< org.bluetooth.characteristic.supported_heart_rate_range
-    supported_power_range                       = 0x2ad8,   ///< org.bluetooth.characteristic.supported_power_range
-    fitness_machine_control_point               = 0x2ad9,   ///< org.bluetooth.characteristic.fitness_machine_control_point
-    fitness_machine_status                      = 0x2ada,   ///< org.bluetooth.characteristic.fitness_machine_status
-    rc_feature                                  = 0x2b1d,   ///< org.bluetooth.characteristic.rc_feature
-    rc_settings                                 = 0x2b1e,   ///< org.bluetooth.characteristic.rc_settings
-    reconnection_configuration_control_point    = 0x2b1f,   ///< org.bluetooth.characteristic.reconnection_configuration_control_point
-}; // enum ble::gatt::characteristics
+    date_of_birth                               = 0x2A85,   ///< org.bluetooth.characteristic.date_of_birth
+    date_of_threshold_assessment                = 0x2A86,   ///< org.bluetooth.characteristic.date_of_threshold_assessment
+    email_address                               = 0x2A87,   ///< org.bluetooth.characteristic.email_address
+    fat_burn_heart_rate_lower_limit             = 0x2A88,   ///< org.bluetooth.characteristic.fat_burn_heart_rate_lower_limit
+    fat_burn_heart_rate_upper_limit             = 0x2A89,   ///< org.bluetooth.characteristic.fat_burn_heart_rate_upper_limit
+    first_name                                  = 0x2A8A,   ///< org.bluetooth.characteristic.first_name
+    five_zone_heart_rate_limits                 = 0x2A8B,   ///< org.bluetooth.characteristic.five_zone_heart_rate_limits
+    gender                                      = 0x2A8C,   ///< org.bluetooth.characteristic.gender
+    heart_rate_max                              = 0x2A8D,   ///< org.bluetooth.characteristic.heart_rate_max
+    height                                      = 0x2A8E,   ///< org.bluetooth.characteristic.height
+    hip_circumference                           = 0x2A8F,   ///< org.bluetooth.characteristic.hip_circumference
+    last_name                                   = 0x2A90,   ///< org.bluetooth.characteristic.last_name
+    maximum_recommended_heart_rate              = 0x2A91,   ///< org.bluetooth.characteristic.maximum_recommended_heart_rate
+    resting_heart_rate                          = 0x2A92,   ///< org.bluetooth.characteristic.resting_heart_rate
+    sport_type_aerobic_and_anaerobic_thresholds = 0x2A93,   ///< org.bluetooth.characteristic.sport_type_for_aerobic_and_anaerobic_thresholds
+    three_zone_heart_rate_limits                = 0x2A94,   ///< org.bluetooth.characteristic.three_zone_heart_rate_limits
+    two_zone_heart_rate_limit                   = 0x2A95,   ///< org.bluetooth.characteristic.two_zone_heart_rate_limits
+    vo2_max                                     = 0x2A96,   ///< org.bluetooth.characteristic.vo2_max
+    waist_circumference                         = 0x2A97,   ///< org.bluetooth.characteristic.waist_circumference
+    weight                                      = 0x2A98,   ///< org.bluetooth.characteristic.weight
+    database_change_increment                   = 0x2A99,   ///< org.bluetooth.characteristic.database_change_increment
+    user_index                                  = 0x2A9A,   ///< org.bluetooth.characteristic.user_index
+    body_composition_feature                    = 0x2A9B,   ///< org.bluetooth.characteristic.body_composition_feature
+    body_composition_measurement                = 0x2A9C,   ///< org.bluetooth.characteristic.body_composition_measurement
+    weight_measurement                          = 0x2A9D,   ///< org.bluetooth.characteristic.weight_measurement
+    weight_scale_feature                        = 0x2A9E,   ///< org.bluetooth.characteristic.weight_scale_feature
+    user_control_point                          = 0x2A9F,   ///< org.bluetooth.characteristic.user_control_point
+    magnetic_flux_density_2d                    = 0x2AA0,   ///< org.bluetooth.characteristic.magnetic_flux_density_2d
+    magnetic_flux_density_3d                    = 0x2AA1,   ///< org.bluetooth.characteristic.magnetic_flux_density_3d
+    language                                    = 0x2AA2,   ///< org.bluetooth.characteristic.language
+    barometric_pressure_trend                   = 0x2AA3,   ///< org.bluetooth.characteristic.barometric_pressure_trend
+    bond_management_control_point               = 0x2AA4,   ///< org.bluetooth.characteristic.bond_management_control_point
+    bond_management_features                    = 0x2AA5,   ///< org.bluetooth.characteristic.bond_management_feature
+    central_address_resolution                  = 0x2AA6,   ///< org.bluetooth.characteristic.gap.central_address_resolution
+    cgm_measurement                             = 0x2AA7,   ///< org.bluetooth.characteristic.cgm_measurement
+    cgm_feature                                 = 0x2AA8,   ///< org.bluetooth.characteristic.cgm_feature
+    cgm_status                                  = 0x2AA9,   ///< org.bluetooth.characteristic.cgm_status
+    cgm_session_start_time                      = 0x2AAA,   ///< org.bluetooth.characteristic.cgm_session_start_time
+    cgm_session_run_time                        = 0x2AAB,   ///< org.bluetooth.characteristic.cgm_session_run_time
+    cgm_specific_ops_control_point              = 0x2AAC,   ///< org.bluetooth.characteristic.cgm_specific_ops_control_point
+    indoor_positioning_configuration            = 0x2AAD,   ///< org.bluetooth.characteristic.indoor_positioning_configuration
+    latitude                                    = 0x2AAE,   ///< org.bluetooth.characteristic.latitude
+    longitude                                   = 0x2AAF,   ///< org.bluetooth.characteristic.longitude
+    local_north_coordinate                      = 0x2AB0,   ///< org.bluetooth.characteristic.local_north_coordinate
+    local_east_coordinate                       = 0x2AB1,   ///< org.bluetooth.characteristic.local_east_coordinate
+    floor_number                                = 0x2AB2,   ///< org.bluetooth.characteristic.floor_number
+    altitude                                    = 0x2AB3,   ///< org.bluetooth.characteristic.altitude
+    uncertainty                                 = 0x2AB4,   ///< org.bluetooth.characteristic.uncertainty
+    location_name                               = 0x2AB5,   ///< org.bluetooth.characteristic.location_name
+    uri                                         = 0x2AB6,   ///< org.bluetooth.characteristic.uri
+    http_headers                                = 0x2AB7,   ///< org.bluetooth.characteristic.http_headers
+    http_status_code                            = 0x2AB8,   ///< org.bluetooth.characteristic.http_status_code
+    http_entity_body                            = 0x2AB9,   ///< org.bluetooth.characteristic.http_entity_body
+    http_control_point                          = 0x2ABA,   ///< org.bluetooth.characteristic.http_control_point
+    https_security                              = 0x2ABB,   ///< org.bluetooth.characteristic.https_security
+    tds_control_point                           = 0x2ABC,   ///< org.bluetooth.characteristic.tds_control_point
+    ots_feature                                 = 0x2ABD,   ///< org.bluetooth.characteristic.ots_feature
+    object_name                                 = 0x2ABE,   ///< org.bluetooth.characteristic.object_name
+    object_type                                 = 0x2ABF,   ///< org.bluetooth.characteristic.object_type
+    object_size                                 = 0x2AC0,   ///< org.bluetooth.characteristic.object_size
+    object_first_created                        = 0x2AC1,   ///< org.bluetooth.characteristic.object_first_created
+    object_last_modified                        = 0x2AC2,   ///< org.bluetooth.characteristic.object_last_modified
+    object_id                                   = 0x2AC3,   ///< org.bluetooth.characteristic.object_id
+    object_properties                           = 0x2AC4,   ///< org.bluetooth.characteristic.object_properties
+    object_action_control_point                 = 0x2AC5,   ///< org.bluetooth.characteristic.object_action_control_point
+    object_list_control_point                   = 0x2AC6,   ///< org.bluetooth.characteristic.object_list_control_point
+    object_list_filter                          = 0x2AC7,   ///< org.bluetooth.characteristic.object_list_filter
+    object_changed                              = 0x2AC8,   ///< org.bluetooth.characteristic.object_changed
+    resolvable_private_address_only             = 0x2AC9,   ///< org.bluetooth.characteristic.resolvable_private_address_only
+    fitness_machine_feature                     = 0x2ACC,   ///< org.bluetooth.characteristic.fitness_machine_feature
+    treadmill_data                              = 0x2ACD,   ///< org.bluetooth.characteristic.treadmill_data
+    cross_trainer_data                          = 0x2ACE,   ///< org.bluetooth.characteristic.cross_trainer_data
+    step_climber_data                           = 0x2ACF,   ///< org.bluetooth.characteristic.step_climber_data
+    stair_climber_data                          = 0x2AD0,   ///< org.bluetooth.characteristic.stair_climber_data
+    rower_data                                  = 0x2AD1,   ///< org.bluetooth.characteristic.rower_data
+    indoor_bike_data                            = 0x2AD2,   ///< org.bluetooth.characteristic.indoor_bike_data
+    training_status                             = 0x2AD3,   ///< org.bluetooth.characteristic.training_status
+    supported_speed_range                       = 0x2AD4,   ///< org.bluetooth.characteristic.supported_speed_range
+    supported_inclination_range                 = 0x2AD5,   ///< org.bluetooth.characteristic.supported_inclination_range
+    supported_resistance_level_range            = 0x2AD6,   ///< org.bluetooth.characteristic.supported_resistance_level_range
+    supported_heart_rate_range                  = 0x2AD7,   ///< org.bluetooth.characteristic.supported_heart_rate_range
+    supported_power_range                       = 0x2AD8,   ///< org.bluetooth.characteristic.supported_power_range
+    fitness_machine_control_point               = 0x2AD9,   ///< org.bluetooth.characteristic.fitness_machine_control_point
+    fitness_machine_status                      = 0x2ADA,   ///< org.bluetooth.characteristic.fitness_machine_status
+    mesh_provisioning_data_in                   = 0x2ADB,   ///< org.bluetooth.characteristic.mesh_provisioning_data_in
+    mesh_provisioning_data_out                  = 0x2ADC,   ///< org.bluetooth.characteristic.mesh_provisioning_data_out
+    mesh_proxy_data_in                          = 0x2ADD,   ///< org.bluetooth.characteristic.mesh_proxy_data_in
+    mesh_proxy_data_out                         = 0x2ADE,   ///< org.bluetooth.characteristic.mesh_proxy_data_out
+    average_current                             = 0x2AE0,   ///< org.bluetooth.characteristic.average_current
+    average_voltage                             = 0x2AE1,   ///< org.bluetooth.characteristic.average_voltage
+    boolean                                     = 0x2AE2,   ///< org.bluetooth.characteristic.boolean
+    chromatic_distance_from_planckian           = 0x2AE3,   ///< org.bluetooth.characteristic.chromatic_distance_from_planckian
+    chromaticity_coordinates                    = 0x2AE4,   ///< org.bluetooth.characteristic.chromaticity_coordinates
+    chromaticity_in_cct_and_duv_values          = 0x2AE5,   ///< org.bluetooth.characteristic.chromaticity_in_cct_and_duv_values
+    chromaticity_tolerance                      = 0x2AE6,   ///< org.bluetooth.characteristic.chromaticity_tolerance
+    cie_13_3_1995_color_rendering_index         = 0x2AE7,   ///< org.bluetooth.characteristic.cie_13_3_1995_color_rendering_index
+    coefficient                                 = 0x2AE8,   ///< org.bluetooth.characteristic.coefficient
+    correlated_color_temperature                = 0x2AE9,   ///< org.bluetooth.characteristic.correlated_color_temperature
+    count_16                                    = 0x2AEA,   ///< org.bluetooth.characteristic.count_16
+    count_24                                    = 0x2AEB,   ///< org.bluetooth.characteristic.count_24
+    country_code                                = 0x2AEC,   ///< org.bluetooth.characteristic.country_code
+    date_utc                                    = 0x2AED,   ///< org.bluetooth.characteristic.date_utc
+    electric_current                            = 0x2AEE,   ///< org.bluetooth.characteristic.electric_current
+    electric_current_range                      = 0x2AEF,   ///< org.bluetooth.characteristic.electric_current_range
+    electric_current_specification              = 0x2AF0,   ///< org.bluetooth.characteristic.electric_current_specification
+    electric_current_statistics                 = 0x2AF1,   ///< org.bluetooth.characteristic.electric_current_statistics
+    energy                                      = 0x2AF2,   ///< org.bluetooth.characteristic.energy
+    energy_in_a_period_of_day                   = 0x2AF3,   ///< org.bluetooth.characteristic.energy_in_a_period_of_day
+    event_statistics                            = 0x2AF4,   ///< org.bluetooth.characteristic.event_statistics
+    fixed_string_16                             = 0x2AF5,   ///< org.bluetooth.characteristic.fixed_string_16
+    fixed_string_24                             = 0x2AF6,   ///< org.bluetooth.characteristic.fixed_string_24
+    fixed_string_36                             = 0x2AF7,   ///< org.bluetooth.characteristic.fixed_string_36
+    fixed_string_8                              = 0x2AF8,   ///< org.bluetooth.characteristic.fixed_string_8
+    generic_level                               = 0x2AF9,   ///< org.bluetooth.characteristic.generic_level
+    global_trade_item_number                    = 0x2AFA,   ///< org.bluetooth.characteristic.global_trade_item_number
+    illuminance                                 = 0x2AFB,   ///< org.bluetooth.characteristic.illuminance
+    luminous_efficacy                           = 0x2AFC,   ///< org.bluetooth.characteristic.luminous_efficacy
+    luminous_energy                             = 0x2AFD,   ///< org.bluetooth.characteristic.luminous_energy
+    luminous_exposure                           = 0x2AFE,   ///< org.bluetooth.characteristic.luminous_exposure
+    luminous_flux                               = 0x2AFF,   ///< org.bluetooth.characteristic.luminous_flux
+    luminous_flux_range                         = 0x2B00,   ///< org.bluetooth.characteristic.luminous_flux_range
+    luminous_intensity                          = 0x2B01,   ///< org.bluetooth.characteristic.luminous_intensity
+    mass_flow                                   = 0x2B02,   ///< org.bluetooth.characteristic.mass_flow
+    perceived_lightness                         = 0x2B03,   ///< org.bluetooth.characteristic.perceived_lightness
+    percentage_8                                = 0x2B04,   ///< org.bluetooth.characteristic.percentage_8
+    power                                       = 0x2B05,   ///< org.bluetooth.characteristic.power
+    power_specification                         = 0x2B06,   ///< org.bluetooth.characteristic.power_specification
+    relative_runtime_in_a_current_range         = 0x2B07,   ///< org.bluetooth.characteristic.relative_runtime_in_a_current_range
+    relative_runtime_in_a_generic_level_range   = 0x2B08,   ///< org.bluetooth.characteristic.relative_runtime_in_a_generic_level_range
+    relative_value_in_a_voltage_range           = 0x2B09,   ///< org.bluetooth.characteristic.relative_value_in_a_voltage_range
+    relative_value_in_an_illuminance_range      = 0x2B0A,   ///< org.bluetooth.characteristic.relative_value_in_an_illuminance_range
+    relative_value_in_a_period_of_day           = 0x2B0B,   ///< org.bluetooth.characteristic.relative_value_in_a_period_of_day
+    relative_value_in_a_temperature_range       = 0x2B0C,   ///< org.bluetooth.characteristic.relative_value_in_a_temperature_range
+    temperature_8                               = 0x2B0D,   ///< org.bluetooth.characteristic.temperature_8
+    temperature_8_in_a_period_of_day            = 0x2B0E,   ///< org.bluetooth.characteristic.temperature_8_in_a_period_of_day
+    temperature_8_statistics                    = 0x2B0F,   ///< org.bluetooth.characteristic.temperature_8_statistics
+    temperature_range                           = 0x2B10,   ///< org.bluetooth.characteristic.temperature_range
+    temperature_statistics                      = 0x2B11,   ///< org.bluetooth.characteristic.temperature_statistics
+    time_decihour_8                             = 0x2B12,   ///< org.bluetooth.characteristic.time_decihour_8
+    time_exponential_8                          = 0x2B13,   ///< org.bluetooth.characteristic.time_exponential_8
+    time_hour_24                                = 0x2B14,   ///< org.bluetooth.characteristic.time_hour_24
+    time_millisecond_24                         = 0x2B15,   ///< org.bluetooth.characteristic.time_millisecond_24
+    time_second_16                              = 0x2B16,   ///< org.bluetooth.characteristic.time_second_16
+    time_second_8                               = 0x2B17,   ///< org.bluetooth.characteristic.time_second_8
+    voltage                                     = 0x2B18,   ///< org.bluetooth.characteristic.voltage
+    voltage_specification                       = 0x2B19,   ///< org.bluetooth.characteristic.voltage_specification
+    voltage_statistics                          = 0x2B1A,   ///< org.bluetooth.characteristic.voltage_statistics
+    volume_flow                                 = 0x2B1B,   ///< org.bluetooth.characteristic.volume_flow
+    chromaticity_coordinate                     = 0x2B1C,   ///< org.bluetooth.characteristic.chromaticity_coordinate
+    rc_feature                                  = 0x2B1D,   ///< org.bluetooth.characteristic.rc_feature
+    rc_settings                                 = 0x2B1E,   ///< org.bluetooth.characteristic.rc_settings
+    reconnection_configuration_control_point    = 0x2B1F,   ///< org.bluetooth.characteristic.reconnection_configuration_control_point
+    idd_status_changed                          = 0x2B20,   ///< org.bluetooth.characteristic.idd_status_changed
+    idd_status                                  = 0x2B21,   ///< org.bluetooth.characteristic.idd_status
+    idd_annunciation_status                     = 0x2B22,   ///< org.bluetooth.characteristic.idd_annunciation_status
+    idd_features                                = 0x2B23,   ///< org.bluetooth.characteristic.idd_features
+    idd_status_reader_control_point             = 0x2B24,   ///< org.bluetooth.characteristic.idd_status_reader_control_point
+    idd_command_control_point                   = 0x2B25,   ///< org.bluetooth.characteristic.idd_command_control_point
+    idd_command_data                            = 0x2B26,   ///< org.bluetooth.characteristic.idd_command_data
+    idd_record_access_control_point             = 0x2B27,   ///< org.bluetooth.characteristic.idd_record_access_control_point
+    idd_history_data                            = 0x2B28,   ///< org.bluetooth.characteristic.idd_history_data
+    client_supported_features                   = 0x2B29,   ///< org.bluetooth.characteristic.client_supported_features
+    database_hash                               = 0x2B2A,   ///< org.bluetooth.characteristic.database_hash
+    bss_control_point                           = 0x2B2B,   ///< org.bluetooth.characteristic.bss_control_point
+    bss_response                                = 0x2B2C,   ///< org.bluetooth.characteristic.bss_response
+    emergency_id                                = 0x2B2D,   ///< org.bluetooth.characteristic.emergency_id
+    emergency_text                              = 0x2B2E,   ///< org.bluetooth.characteristic.emergency_text
+    acs_status                                  = 0x2B2F,   ///< org.bluetooth.characteristic.acs_status
+    acs_data_in                                 = 0x2B30,   ///< org.bluetooth.characteristic.acs_data_in
+    acs_data_out_notify                         = 0x2B31,   ///< org.bluetooth.characteristic.acs_data_out_notify
+    acs_data_out_indicate                       = 0x2B32,   ///< org.bluetooth.characteristic.acs_data_out_indicate
+    acs_control_point                           = 0x2B33,   ///< org.bluetooth.characteristic.acs_control_point
+    enhanced_blood_pressure_measurement         = 0x2B34,   ///< org.bluetooth.characteristic.enhanced_blood_pressure_measurement
+    enhanced_intermediate_cuff_pressure         = 0x2B35,   ///< org.bluetooth.characteristic.enhanced_intermediate_cuff_pressure
+    blood_pressure_record                       = 0x2B36,   ///< org.bluetooth.characteristic.blood_pressure_record
+    registered_user                             = 0x2B37,   ///< org.bluetooth.characteristic.registered_user
+    br_edr_handover_data                        = 0x2B38,   ///< org.bluetooth.characteristic.br_edr_handover_data
+    bluetooth_sig_data                          = 0x2B39,   ///< org.bluetooth.characteristic.bluetooth_sig_data
+    server_supported_features                   = 0x2B3A,   ///< org.bluetooth.characteristic.server_supported_features
+    physical_activity_monitor_features          = 0x2B3B,   ///< org.bluetooth.characteristic.physical_activity_monitor_features
+    general_activity_instantaneous_data         = 0x2B3C,   ///< org.bluetooth.characteristic.general_activity_instantaneous_data
+    general_activity_summary_data               = 0x2B3D,   ///< org.bluetooth.characteristic.general_activity_summary_data
+    cardiorespiratory_activity_instantaneous_data = 0x2B3E, ///< org.bluetooth.characteristic.cardiorespiratory_activity_instantaneous_data
+    cardiorespiratory_activity_summary_data     = 0x2B3F,   ///< org.bluetooth.characteristic.cardiorespiratory_activity_summary_data
+    step_counter_activity_summary_data          = 0x2B40,   ///< org.bluetooth.characteristic.step_counter_activity_summary_data
+    sleep_activity_instantaneous_data           = 0x2B41,   ///< org.bluetooth.characteristic.sleep_activity_instantaneous_data
+    sleep_activity_summary_data                 = 0x2B42,   ///< org.bluetooth.characteristic.sleep_activity_summary_data
+    physical_activity_monitor_control_point     = 0x2B43,   ///< org.bluetooth.characteristic.physical_activity_monitor_control_point
+    physical_activity_current_session           = 0x2B44,   ///< org.bluetooth.characteristic.physical_activity_current_session
+    physical_activity_session_descriptor        = 0x2B45,   ///< org.bluetooth.characteristic.physical_activity_session_descriptor
+    preferred_units                             = 0x2B46,   ///< org.bluetooth.characteristic.preferred_units
+    high_resolution_height                      = 0x2B47,   ///< org.bluetooth.characteristic.high_resolution_height
+    middle_name                                 = 0x2B48,   ///< org.bluetooth.characteristic.middle_name
+    stride_length                               = 0x2B49,   ///< org.bluetooth.characteristic.stride_length
+    handedness                                  = 0x2B4A,   ///< org.bluetooth.characteristic.handedness
+    device_wearing_position                     = 0x2B4B,   ///< org.bluetooth.characteristic.device_wearing_position
+    four_zone_heart_rate_limits                 = 0x2B4C,   ///< org.bluetooth.characteristic.four_zone_heart_rate_limits
+    high_intensity_exercise_threshold           = 0x2B4D,   ///< org.bluetooth.characteristic.high_intensity_exercise_threshold
+    activity_goal                               = 0x2B4E,   ///< org.bluetooth.characteristic.activity_goal
+    sedentary_interval_notification             = 0x2B4F,   ///< org.bluetooth.characteristic.sedentary_interval_notification
+    caloric_intake                              = 0x2B50,   ///< org.bluetooth.characteristic.caloric_intake
+    tmap_role                                   = 0x2B51,   ///< org.bluetooth.characteristic.tmap_role
+    audio_input_state                           = 0x2B77,   ///< org.bluetooth.characteristic.audio_input_state
+    gain_settings_attribute                     = 0x2B78,   ///< org.bluetooth.characteristic.gain_settings_attribute
+    audio_input_type                            = 0x2B79,   ///< org.bluetooth.characteristic.audio_input_type
+    audio_input_status                          = 0x2B7A,   ///< org.bluetooth.characteristic.audio_input_status
+    audio_input_control_point                   = 0x2B7B,   ///< org.bluetooth.characteristic.audio_input_control_point
+    audio_input_description                     = 0x2B7C,   ///< org.bluetooth.characteristic.audio_input_description
+    volume_state                                = 0x2B7D,   ///< org.bluetooth.characteristic.volume_state
+    volume_control_point                        = 0x2B7E,   ///< org.bluetooth.characteristic.volume_control_point
+    volume_flags                                = 0x2B7F,   ///< org.bluetooth.characteristic.volume_flags
+    volume_offset_state                         = 0x2B80,   ///< org.bluetooth.characteristic.volume_offset_state
+    audio_location                              = 0x2B81,   ///< org.bluetooth.characteristic.audio_location
+    volume_offset_control_point                 = 0x2B82,   ///< org.bluetooth.characteristic.volume_offset_control_point
+    audio_output_description                    = 0x2B83,   ///< org.bluetooth.characteristic.audio_output_description
+    set_identity_resolving_key                  = 0x2B84,   ///< org.bluetooth.characteristic.set_identity_resolving_key
+    size_characteristic                         = 0x2B85,   ///< org.bluetooth.characteristic.size_characteristic
+    lock_characteristic                         = 0x2B86,   ///< org.bluetooth.characteristic.lock_characteristic
+    rank_characteristic                         = 0x2B87,   ///< org.bluetooth.characteristic.rank_characteristic
+    encrypted_data_key_material                 = 0x2B88,   ///< org.bluetooth.characteristic.encrypted_data_key_material
+    apparent_energy_32                          = 0x2B89,   ///< org.bluetooth.characteristic.apparent_energy_32
+    apparent_power                              = 0x2B8A,   ///< org.bluetooth.characteristic.apparent_power
+    live_health_observations                    = 0x2B8B,   ///< org.bluetooth.characteristic.live_health_observations
+    co2_concentration                           = 0x2B8C,   ///< org.bluetooth.characteristic.co2_concentration
+    cosine_of_the_angle                         = 0x2B8D,   ///< org.bluetooth.characteristic.cosine_of_the_angle
+    device_time_feature                         = 0x2B8E,   ///< org.bluetooth.characteristic.device_time_feature
+    device_time_parameters                      = 0x2B8F,   ///< org.bluetooth.characteristic.device_time_parameters
+    device_time                                 = 0x2B90,   ///< org.bluetooth.characteristic.device_time
+    device_time_control_point                   = 0x2B91,   ///< org.bluetooth.characteristic.device_time_control_point
+    time_change_log_data                        = 0x2B92,   ///< org.bluetooth.characteristic.time_change_log_data
+    media_player_name                           = 0x2B93,   ///< org.bluetooth.characteristic.media_player_name
+    media_player_icon_object_id                 = 0x2B94,   ///< org.bluetooth.characteristic.media_player_icon_object_id
+    media_player_icon_url                       = 0x2B95,   ///< org.bluetooth.characteristic.media_player_icon_url
+    track_changed                               = 0x2B96,   ///< org.bluetooth.characteristic.track_changed
+    track_title                                 = 0x2B97,   ///< org.bluetooth.characteristic.track_title
+    track_duration                              = 0x2B98,   ///< org.bluetooth.characteristic.track_duration
+    track_position                              = 0x2B99,   ///< org.bluetooth.characteristic.track_position
+    playback_speed                              = 0x2B9A,   ///< org.bluetooth.characteristic.playback_speed
+    seeking_speed                               = 0x2B9B,   ///< org.bluetooth.characteristic.seeking_speed
+    current_track_segments_object_id            = 0x2B9C,   ///< org.bluetooth.characteristic.current_track_segments_object_id
+    current_track_object_id                     = 0x2B9D,   ///< org.bluetooth.characteristic.current_track_object_id
+    next_track_object_id                        = 0x2B9E,   ///< org.bluetooth.characteristic.next_track_object_id
+    parent_group_object_id                      = 0x2B9F,   ///< org.bluetooth.characteristic.parent_group_object_id
+    current_group_object_id                     = 0x2BA0,   ///< org.bluetooth.characteristic.current_group_object_id
+    playing_order                               = 0x2BA1,   ///< org.bluetooth.characteristic.playing_order
+    playing_orders_supported                    = 0x2BA2,   ///< org.bluetooth.characteristic.playing_orders_supported
+    media_state                                 = 0x2BA3,   ///< org.bluetooth.characteristic.media_state
+    media_control_point                         = 0x2BA4,   ///< org.bluetooth.characteristic.media_control_point
+    media_control_point_opcodes_supported       = 0x2BA5,   ///< org.bluetooth.characteristic.media_control_point_opcodes_supported
+    search_results_object_id                    = 0x2BA6,   ///< org.bluetooth.characteristic.search_results_object_id
+    search_control_point                        = 0x2BA7,   ///< org.bluetooth.characteristic.search_control_point
+    energy_32                                   = 0x2BA8,   ///< org.bluetooth.characteristic.energy_32
+    constant_tone_extension_enable              = 0x2BAD,   ///< org.bluetooth.characteristic.constant_tone_extension_enable
+    advertising_constant_tone_extension_minimum_length = 0x2BAE, ///< org.bluetooth.characteristic.advertising_constant_tone_extension_minimum_length
+    advertising_constant_tone_extension_minimum_transmit_count = 0x2BAF, ///< org.bluetooth.characteristic.advertising_constant_tone_extension_minimum_transmit_count
+    advertising_constant_tone_extension_transmit_duration = 0x2BB0, ///< org.bluetooth.characteristic.advertising_constant_tone_extension_transmit_duration
+    advertising_constant_tone_extension_interval = 0x2BB1,  ///< org.bluetooth.characteristic.advertising_constant_tone_extension_interval
+    advertising_constant_tone_extension_phy     = 0x2BB2,   ///< org.bluetooth.characteristic.advertising_constant_tone_extension_phy
+    bearer_provider_name                        = 0x2BB3,   ///< org.bluetooth.characteristic.bearer_provider_name
+    bearer_uci                                  = 0x2BB4,   ///< org.bluetooth.characteristic.bearer_uci
+    bearer_technology                           = 0x2BB5,   ///< org.bluetooth.characteristic.bearer_technology
+    bearer_uri_schemes_supported_list           = 0x2BB6,   ///< org.bluetooth.characteristic.bearer_uri_schemes_supported_list
+    bearer_signal_strength                      = 0x2BB7,   ///< org.bluetooth.characteristic.bearer_signal_strength
+    bearer_signal_strength_reporting_interval   = 0x2BB8,   ///< org.bluetooth.characteristic.bearer_signal_strength_reporting_interval
+    bearer_list_current_calls                   = 0x2BB9,   ///< org.bluetooth.characteristic.bearer_list_current_calls
+    content_control_id                          = 0x2BBA,   ///< org.bluetooth.characteristic.content_control_id
+    status_flags                                = 0x2BBB,   ///< org.bluetooth.characteristic.status_flags
+    incoming_call_target_bearer_uri             = 0x2BBC,   ///< org.bluetooth.characteristic.incoming_call_target_bearer_uri
+    call_state                                  = 0x2BBD,   ///< org.bluetooth.characteristic.call_state
+    call_control_point                          = 0x2BBE,   ///< org.bluetooth.characteristic.call_control_point
+    call_control_point_optional_opcodes         = 0x2BBF,   ///< org.bluetooth.characteristic.call_control_point_optional_opcodes
+    termination_reason                          = 0x2BC0,   ///< org.bluetooth.characteristic.termination_reason
+    incoming_call                               = 0x2BC1,   ///< org.bluetooth.characteristic.incoming_call
+    call_friendly_name                          = 0x2BC2,   ///< org.bluetooth.characteristic.call_friendly_name
+    mute                                        = 0x2BC3,   ///< org.bluetooth.characteristic.mute
+    sink_ase                                    = 0x2BC4,   ///< org.bluetooth.characteristic.sink_ase
+    source_ase                                  = 0x2BC5,   ///< org.bluetooth.characteristic.source_ase
+    ase_control_point                           = 0x2BC6,   ///< org.bluetooth.characteristic.ase_control_point
+    broadcast_audio_scan_control_point          = 0x2BC7,   ///< org.bluetooth.characteristic.broadcast_audio_scan_control_point
+    broadcast_receive_state                     = 0x2BC8,   ///< org.bluetooth.characteristic.broadcast_receive_state
+    sink_pac                                    = 0x2BC9,   ///< org.bluetooth.characteristic.sink_pac
+    sink_audio_locations                        = 0x2BCA,   ///< org.bluetooth.characteristic.sink_audio_locations
+    source_pac                                  = 0x2BCB,   ///< org.bluetooth.characteristic.source_pac
+    source_audio_locations                      = 0x2BCC,   ///< org.bluetooth.characteristic.source_audio_locations
+    available_audio_contexts                    = 0x2BCD,   ///< org.bluetooth.characteristic.available_audio_contexts
+    supported_audio_contexts                    = 0x2BCE,   ///< org.bluetooth.characteristic.supported_audio_contexts
+    ammonia_concentration                       = 0x2BCF,   ///< org.bluetooth.characteristic.ammonia_concentration
+    carbon_monoxide_concentration               = 0x2BD0,   ///< org.bluetooth.characteristic.carbon_monoxide_concentration
+    methane_concentration                       = 0x2BD1,   ///< org.bluetooth.characteristic.methane_concentration
+    nitrogen_dioxide_concentration              = 0x2BD2,   ///< org.bluetooth.characteristic.nitrogen_dioxide_concentration
+    non_methane_volatile_organic_compounds_concentration = 0x2BD3, ///< org.bluetooth.characteristic.non-methane_volatile_organic_compounds_concentration
+    ozone_concentration                         = 0x2BD4,   ///< org.bluetooth.characteristic.ozone_concentration
+    particulate_matter_pm1_concentration        = 0x2BD5,   ///< org.bluetooth.characteristic.particulate_matter_pm1_concentration
+    particulate_matter_pm2_5_concentration      = 0x2BD6,   ///< org.bluetooth.characteristic.particulate_matter_pm2_5_concentration
+    particulate_matter_pm10_concentration       = 0x2BD7,   ///< org.bluetooth.characteristic.particulate_matter_pm10_concentration
+    sulfur_dioxide_concentration                = 0x2BD8,   ///< org.bluetooth.characteristic.sulfur_dioxide_concentration
+    sulfur_hexafluoride_concentration           = 0x2BD9,   ///< org.bluetooth.characteristic.sulfur_hexafluoride_concentration
+    hearing_aid_features                        = 0x2BDA,   ///< org.bluetooth.characteristic.hearing_aid_features
+    hearing_aid_preset_control_point            = 0x2BDB,   ///< org.bluetooth.characteristic.hearing_aid_preset_control_point
+    active_preset_index                         = 0x2BDC,   ///< org.bluetooth.characteristic.active_preset_index
+    stored_health_observations                  = 0x2BDD,   ///< org.bluetooth.characteristic.stored_health_observations
+    fixed_string_64                             = 0x2BDE,   ///< org.bluetooth.characteristic.fixed_string_64
+    high_temperature                            = 0x2BDF,   ///< org.bluetooth.characteristic.high_temperature
+    high_voltage                                = 0x2BE0,   ///< org.bluetooth.characteristic.high_voltage
+    light_distribution                          = 0x2BE1,   ///< org.bluetooth.characteristic.light_distribution
+    light_output                                = 0x2BE2,   ///< org.bluetooth.characteristic.light_output
+    light_source_type                           = 0x2BE3,   ///< org.bluetooth.characteristic.light_source_type
+    noise                                       = 0x2BE4,   ///< org.bluetooth.characteristic.noise
+    relative_runtime_in_a_correlated_color_temperature_range = 0x2BE5, ///< org.bluetooth.characteristic.relative_runtime_in_a_correlated_color_temperature_range
+    time_second_32                              = 0x2BE6,   ///< org.bluetooth.characteristic.time_second_32
+    voc_concentration                           = 0x2BE7,   ///< org.bluetooth.characteristic.voc_concentration
+    voltage_frequency                           = 0x2BE8,   ///< org.bluetooth.characteristic.voltage_frequency
+    battery_critical_status                     = 0x2BE9,   ///< org.bluetooth.characteristic.battery_critical_status
+    battery_health_status                       = 0x2BEA,   ///< org.bluetooth.characteristic.battery_health_status
+    battery_health_information                  = 0x2BEB,   ///< org.bluetooth.characteristic.battery_health_information
+    battery_information                         = 0x2BEC,   ///< org.bluetooth.characteristic.battery_information
+    battery_level_status                        = 0x2BED,   ///< org.bluetooth.characteristic.battery_level_status
+    battery_time_status                         = 0x2BEE,   ///< org.bluetooth.characteristic.battery_time_status
+    estimated_service_date                      = 0x2BEF,   ///< org.bluetooth.characteristic.estimated_service_date
+    battery_energy_status                       = 0x2BF0,   ///< org.bluetooth.characteristic.battery_energy_status
+    observation_schedule_changed                = 0x2BF1,   ///< org.bluetooth.characteristic.observation_schedule_changed
+    elapsed_time                                = 0x2BF2,   ///< org.bluetooth.characteristic.elapsed_time
+    health_sensor_features                      = 0x2BF3,   ///< org.bluetooth.characteristic.health_sensor_features
+    ghs_control_point                           = 0x2BF4,   ///< org.bluetooth.characteristic.ghs_control_point
+    le_gatt_security_levels                     = 0x2BF5,   ///< org.bluetooth.characteristic.le_gatt_security_levels
+    esl_address                                 = 0x2BF6,   ///< org.bluetooth.characteristic.esl_address
+    ap_sync_key_material                        = 0x2BF7,   ///< org.bluetooth.characteristic.ap_sync_key_material
+    esl_response_key_material                   = 0x2BF8,   ///< org.bluetooth.characteristic.esl_response_key_material
+    esl_current_absolute_time                   = 0x2BF9,   ///< org.bluetooth.characteristic.esl_current_absolute_time
+    esl_display_information                     = 0x2BFA,   ///< org.bluetooth.characteristic.esl_display_information
+    esl_image_information                       = 0x2BFB,   ///< org.bluetooth.characteristic.esl_image_information
+    esl_sensor_information                      = 0x2BFC,   ///< org.bluetooth.characteristic.esl_sensor_information
+    esl_led_information                         = 0x2BFD,   ///< org.bluetooth.characteristic.esl_led_information
+    esl_control_point                           = 0x2BFE,   ///< org.bluetooth.characteristic.esl_control_point
+    udi_for_medical_devices                     = 0x2BFF,   ///< org.bluetooth.characteristic.udi_for_medical_devices
+    gmap_role                                   = 0x2C00,   ///< org.bluetooth.characteristic.gmap_role
+    ugg_features                                = 0x2C01,   ///< org.bluetooth.characteristic.ugg_features
+    ugt_features                                = 0x2C02,   ///< org.bluetooth.characteristic.ugt_features
+    bgs_features                                = 0x2C03,   ///< org.bluetooth.characteristic.bgs_features
+    bgr_features                                = 0x2C04,   ///< org.bluetooth.characteristic.bgr_features
+    percentage_8_steps                          = 0x2C05,   ///< org.bluetooth.characteristic.percentage_8_steps
+    acceleration                                = 0x2C06,   ///< org.bluetooth.characteristic.acceleration
+    force                                       = 0x2C07,   ///< org.bluetooth.characteristic.force
+    linear_position                             = 0x2C08,   ///< org.bluetooth.characteristic.linear_position
+    rotational_speed                            = 0x2C09,   ///< org.bluetooth.characteristic.rotational_speed
+    length                                      = 0x2C0A,   ///< org.bluetooth.characteristic.length
+    torque                                      = 0x2C0B,   ///< org.bluetooth.characteristic.torque
+    imd_status                                  = 0x2C0C,   ///< org.bluetooth.characteristic.imd_status
+    imds_descriptor_value_changed               = 0x2C0D,   ///< org.bluetooth.characteristic.imds_descriptor_value_changed
+    first_use_date                              = 0x2C0E,   ///< org.bluetooth.characteristic.first_use_date
+    life_cycle_data                             = 0x2C0F,   ///< org.bluetooth.characteristic.life_cycle_data
+    work_cycle_data                             = 0x2C10,   ///< org.bluetooth.characteristic.work_cycle_data
+    service_cycle_data                          = 0x2C11,   ///< org.bluetooth.characteristic.service_cycle_data
+    imd_control                                 = 0x2C12,   ///< org.bluetooth.characteristic.imd_control
+    imd_historical_data                         = 0x2C13,   ///< org.bluetooth.characteristic.imd_historical_data
+    ras_features                                = 0x2C14,   ///< org.bluetooth.characteristic.ras_features
+    real_time_ranging_data                      = 0x2C15,   ///< org.bluetooth.characteristic.real-time_ranging_data
+    on_demand_ranging_data                      = 0x2C16,   ///< org.bluetooth.characteristic.on-demand_ranging_data
+    ras_control_point                           = 0x2C17,   ///< org.bluetooth.characteristic.ras_control_point
+    ranging_data_ready                          = 0x2C18,   ///< org.bluetooth.characteristic.ranging_data_ready
+    ranging_data_overwritten                    = 0x2C19,   ///< org.bluetooth.characteristic.ranging_data_overwritten
+    coordinated_set_name                        = 0x2C1A,   ///< org.bluetooth.characteristic.coordinated_set_name
+    humidity_8                                  = 0x2C1B,   ///< org.bluetooth.characteristic.humidity_8
+    illuminance_16                              = 0x2C1C,   ///< org.bluetooth.characteristic.illuminance_16
+    acceleration_3d                             = 0x2C1D,   ///< org.bluetooth.characteristic.acceleration_3d
+    precise_acceleration_3d                     = 0x2C1E,   ///< org.bluetooth.characteristic.precise_acceleration_3d
+    acceleration_detection_status               = 0x2C1F,   ///< org.bluetooth.characteristic.acceleration_detection_status
+    door_window_status                          = 0x2C20,   ///< org.bluetooth.characteristic.door_window_status
+    pushbutton_status_8                         = 0x2C21,   ///< org.bluetooth.characteristic.pushbutton_status_8
+    contact_status_8                            = 0x2C22,   ///< org.bluetooth.characteristic.contact_status_8
+    hid_iso_properties                          = 0x2C23,   ///< org.bluetooth.characteristic.hid_iso_properties
+    le_hid_operation_mode                       = 0x2C24,   ///< org.bluetooth.characteristic.le_hid_operation_mode
+    cookware_description                        = 0x2C25,   ///< org.bluetooth.characteristic.cookware_description
+    recipe_control                              = 0x2C26,   ///< org.bluetooth.characteristic.recipe_control
+    recipe_parameters                           = 0x2C27,   ///< org.bluetooth.characteristic.recipe_parameters
+    cooking_step_status                         = 0x2C28,   ///< org.bluetooth.characteristic.cooking_step_status
+    cooking_zone_capabilities                   = 0x2C29,   ///< org.bluetooth.characteristic.cooking_zone_capabilities
+    cooking_zone_desired_cooking_conditions     = 0x2C2A,   ///< org.bluetooth.characteristic.cooking_zone_desired_cooking_conditions
+    cooking_zone_actual_cooking_conditions      = 0x2C2B,   ///< org.bluetooth.characteristic.cooking_zone_actual_cooking_conditions
+    cookware_sensor_data                        = 0x2C2C,   ///< org.bluetooth.characteristic.cookware_sensor_data
+    cookware_sensor_aggregate                   = 0x2C2D,   ///< org.bluetooth.characteristic.cookware_sensor_aggregate
+    cooking_temperature                         = 0x2C2E,   ///< org.bluetooth.characteristic.cooking_temperature
+    cooking_zone_preceived_power                = 0x2C2F,   ///< org.bluetooth.characteristic.cooking_zone_preceived_power
+    kitchen_appliance_airflow                   = 0x2C30,   ///< org.bluetooth.characteristic.kitchen_appliance_airflow
+    voice_assistant_name                        = 0x2C31,   ///< org.bluetooth.characteristic.voice_assistant_name
+    voice_assistant_uuid                        = 0x2C32,   ///< org.bluetooth.characteristic.voice_assistant_uuid
+    voice_assistant_service_control_point       = 0x2C33,   ///< org.bluetooth.characteristic.voice_assistant_service_control_point
+    installed_location                          = 0x2C34,   ///< org.bluetooth.characteristic.installed_location
+    voice_assistant_session_state               = 0x2C35,   ///< org.bluetooth.characteristic.voice_assistant_session_state
+    voice_assistant_session_flag                = 0x2C36,   ///< org.bluetooth.characteristic.voice_assistant_session_flag
+    voice_assistant_supported_languages         = 0x2C37,   ///< org.bluetooth.characteristic.voice_assistant_supported_languages
+    voice_assistant_supported_features          = 0x2C38,   ///< org.bluetooth.characteristic.voice_assistant_supported_features
+    hid_sci_mode                                = 0x2C39,   ///< org.bluetooth.characteristic.hid_sci_mode
+    hid_sci_information                         = 0x2C3A,   ///< org.bluetooth.characteristic.hid_sci_information
+    tire_pressure                               = 0x2C3B,   ///< org.bluetooth.characteristic.tire_pressure
+    tire_temperature                            = 0x2C3C,   ///< org.bluetooth.characteristic.tire_temperature
+    tire_acceleration                           = 0x2C3D,   ///< org.bluetooth.characteristic.tire_acceleration
+    tpms_properties                             = 0x2C3E,   ///< org.bluetooth.characteristic.tpms_properties
+    tpms_duty_cycle                             = 0x2C3F,   ///< org.bluetooth.characteristic.tpms_duty_cycle
+    tpms_position                               = 0x2C40,   ///< org.bluetooth.characteristic.tpms_position
+    tpms_signing_key                            = 0x2C41,   ///< org.bluetooth.characteristic.tpms_signing_key
+    cookware_device_id                          = 0x2C42,   ///< org.bluetooth.characteristic.cookware_device_id
+}; // enum class ble::gatt::characteristic_type
 
 /**
- * @enum ble::gatt::units
+ * @enum ble::gatt::units_type
+ * Source: https://bitbucket.org/bluetooth-SIG/public/raw/main/assigned_numbers/uuids/units.yaml
  */
-enum class units_type: uint16_t
+enum class units_type : uint16_t
 {
     unitless                                    = 0x2700,   ///< org.bluetooth.unit.unitless
     metre                                       = 0x2701,   ///< org.bluetooth.unit.length.metre
@@ -426,7 +790,8 @@ enum class units_type: uint16_t
     tonne                                       = 0x2768,   ///< org.bluetooth.unit.mass.tonne
     bar                                         = 0x2780,   ///< org.bluetooth.unit.pressure.bar
     millimetre_of_mercury                       = 0x2781,   ///< org.bluetooth.unit.pressure.millimetre_of_mercury
-    ngstrm                                      = 0x2782,   ///< org.bluetooth.unit.length.ngstrm
+    angstrom                                    = 0x2782,   ///< org.bluetooth.unit.length.ångström
+    ngstrm                                      = 0x2782,
     nautical_mile                               = 0x2783,   ///< org.bluetooth.unit.length.nautical_mile
     barn                                        = 0x2784,   ///< org.bluetooth.unit.area.barn
     knot                                        = 0x2785,   ///< org.bluetooth.unit.velocity.knot
@@ -465,47 +830,54 @@ enum class units_type: uint16_t
     lumen_hour                                  = 0x27BF,   ///< org.bluetooth.unit.luminous_energy.lumen_hour
     lux_hour                                    = 0x27C0,   ///< org.bluetooth.unit.luminous_exposure.lux_hour
     gram_per_second                             = 0x27C1,   ///< org.bluetooth.unit.mass_flow.gram_per_second
-    litre_per_second                            = 0x27C2    ///< org.bluetooth.unit.volume_flow.litre_per_second
-}; // enum class ble::gatt::units
+    litre_per_second                            = 0x27C2,   ///< org.bluetooth.unit.volume_flow.litre_per_second
+    decibel_spl                                 = 0x27C3,   ///< org.bluetooth.unit.sound_pressure.decibel_spl
+    ppm                                         = 0x27C4,   ///< org.bluetooth.unit.ppm
+    ppb                                         = 0x27C5,   ///< org.bluetooth.unit.ppb
+    milligram_per_decilitre_per_minute          = 0x27C6,   ///< org.bluetooth.unit.mass_density_rate.milligram_per_decilitre_per_minute
+    kilovolt_ampere_hour                        = 0x27C7,   ///< org.bluetooth.unit.energy.kilovolt_ampere_hour
+    volt_ampere                                 = 0x27C8,   ///< org.bluetooth.unit.power.volt_ampere
+    gravity_gn                                  = 0x27C9,   ///< org.bluetooth.unit.power.gravity_gn
+}; // enum class ble::gatt::units_type
 
 /**
- * @enum class format
- *
- * @see Bluetooth Core Specification 5.0, Volume 3, Part G
- * 3.3.3.5.2 Format, Table 3.16: Characteristic Format types
+ * @enum ble::gatt::format
+ * Characteristic Presentation Format, Format field.
+ * @see Bluetooth Core Specification, Volume 3, Part G, Section 3.3.3.5.2
+ * Source: https://bitbucket.org/bluetooth-SIG/public/raw/main/assigned_numbers/core/formattypes.yaml
  */
 enum class format
 {
-    rfu                     = 0x00,     ///< Reserved for Future Use
-    boolean                 = 0x01,     ///< unsigned 1-bit; 0 = false, 1 = true
-    two_bit                 = 0x02,     ///< unsigned 2-bit integer
-    nibble                  = 0x03,     ///< unsigned 4-bit integer
-    uint8                   = 0x04,     ///< unsigned 8-bit integer
-    uint12                  = 0x05,     ///< unsigned 12-bit integer
-    uint16                  = 0x06,     ///< unsigned 16-bit integer
-    uint24                  = 0x07,     ///< unsigned 24-bit integer
-    uint32                  = 0x08,     ///< unsigned 32-bit integer
-    uint48                  = 0x09,     ///< unsigned 48-bit integer
-    uint64                  = 0x0A,     ///< unsigned 64-bit integer
-    uint128                 = 0x0B,     ///< unsigned 128-bit integer
-    sint8                   = 0x0C,     ///< signed 8-bit integer
-    sint12                  = 0x0D,     ///< signed 12-bit integer
-    sint16                  = 0x0E,     ///< signed 16-bit integer
-    sint24                  = 0x0F,     ///< signed 24-bit integer
-    sint32                  = 0x10,     ///< signed 32-bit integer
-    sint48                  = 0x11,     ///< signed 48-bit integer
-    sint64                  = 0x12,     ///< signed 64-bit integer
-    sint128                 = 0x13,     ///< signed 128-bit integer
-    float32                 = 0x14,     ///< IEEE-754 32-bit floating point
-    float64                 = 0x15,     ///< IEEE-754 64-bit floating point
-    SFLOAT                  = 0x16,     ///< IEEE-11073 16-bit SFLOAT
-    FLOAT                   = 0x17,     ///< IEEE-11073 32-bit FLOAT
-    duint16                 = 0x18,     ///< IEEE-20601 format
-    utf8s                   = 0x19,     ///< UTF-8 string
-    utf16s                  = 0x1A,     ///< UTF-16 string
-    opaque_struct           = 0x1B,     ///< Opaque structure
-}; // enum class format
+    rfu                     = 0x00,   ///< Reserved for Future Use
+    boolean                 = 0x01,   ///< unsigned 1-bit; 0 = false; 1 = true
+    two_bit                 = 0x02,   ///< unsigned 2-bit integer
+    nibble                  = 0x03,   ///< unsigned 4-bit integer
+    uint8                   = 0x04,   ///< unsigned 8-bit integer
+    uint12                  = 0x05,   ///< unsigned 12-bit integer
+    uint16                  = 0x06,   ///< unsigned 16-bit integer
+    uint24                  = 0x07,   ///< unsigned 24-bit integer
+    uint32                  = 0x08,   ///< unsigned 32-bit integer
+    uint48                  = 0x09,   ///< unsigned 48-bit integer
+    uint64                  = 0x0A,   ///< unsigned 64-bit integer
+    uint128                 = 0x0B,   ///< unsigned 128-bit integer
+    sint8                   = 0x0C,   ///< signed 8-bit integer
+    sint12                  = 0x0D,   ///< signed 12-bit integer
+    sint16                  = 0x0E,   ///< signed 16-bit integer
+    sint24                  = 0x0F,   ///< signed 24-bit integer
+    sint32                  = 0x10,   ///< signed 32-bit integer
+    sint48                  = 0x11,   ///< signed 48-bit integer
+    sint64                  = 0x12,   ///< signed 64-bit integer
+    sint128                 = 0x13,   ///< signed 128-bit integer
+    float32                 = 0x14,   ///< IEEE-754 32-bit floating point
+    float64                 = 0x15,   ///< IEEE-754 64-bit floating point
+    SFLOAT                  = 0x16,   ///< IEEE 11073-20601 16-bit SFLOAT
+    FLOAT                   = 0x17,   ///< IEEE 11073-20601 32-bit FLOAT
+    duint16                 = 0x18,   ///< IEEE 11073-20601 nomenclature code
+    utf8s                   = 0x19,   ///< UTF-8 string
+    utf16s                  = 0x1A,   ///< UTF-16 string
+    opaque_struct           = 0x1B,   ///< opaque structure
+    medasn1                 = 0x1C,   ///< IEEE-11073 ASN.1/MDER structure
+}; // enum class ble::gatt::format
 
 } // namespace gatt
 } // namespace ble
-
