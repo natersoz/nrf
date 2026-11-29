@@ -77,3 +77,19 @@ TEST(UUID, UUID_reverse)
     ble::att::uuid const uuid_test_rev = uuid_test.reverse();
     ASSERT_EQ(uuid_test_rev.reverse(), uuid_test);
 }
+
+TEST(UUID, BLE_get_u16_u32)
+{
+    ble::att::uuid const uuid_16(0x2902u);
+    EXPECT_EQ(uuid_16.get_u16(), 0x2902u);
+    EXPECT_EQ(uuid_16.get_u32(), 0x00002902u);
+
+    // The upper 16 bits of a 32-bit BLE UUID must be preserved.
+    ble::att::uuid const uuid_32(0x12345678u);
+    EXPECT_TRUE(uuid_32.is_ble());
+    EXPECT_EQ(uuid_32.get_u32(), 0x12345678u);
+    EXPECT_EQ(uuid_32.get_u16(), 0x5678u);
+
+    ble::att::uuid const uuid_max(0xffffffffu);
+    EXPECT_EQ(uuid_max.get_u32(), 0xffffffffu);
+}

@@ -190,7 +190,7 @@ uint16_t uuid::get_u16() const
 
 uint32_t uuid::get_u32() const
 {
-    uint16_t value = this->data[0];
+    uint32_t value = this->data[0];
     value <<= 8u;
     value |= this->data[1];
     value <<= 8u;
