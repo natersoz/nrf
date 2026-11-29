@@ -6,9 +6,11 @@
 #include "version_info.h"
 #include "section_macros.h"
 
+// Generated at build time by git_version.cmake: GIT_TAG, GIT_HASH_BYTES.
+#include "git_version.h"
+
 struct version_info const version_info IN_SECTION(".version_info") =
 {
-    /// @todo need actual implementation
-    .version  = "No Tag Implemented",
-    .git_hash = {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00},
+    .version  = GIT_TAG,
+    .git_hash = {GIT_HASH_BYTES},
 };

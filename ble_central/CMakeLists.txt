@@ -198,3 +198,7 @@ target_link_options(ble_central PRIVATE
 # Generate post-build files for the target: .hex, .lst, .symbols.txt
 include(${PROJECT_ROOT}/post_elf_build.cmake)
 add_firmware_postbuild(ble_central)
+
+# Embed the git tag and hash in version_info.
+include(${PROJECT_ROOT}/git_version.cmake)
+add_git_version(ble_central)
