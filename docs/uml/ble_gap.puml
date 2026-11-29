@@ -1,0 +1,18 @@
+@startuml ble_gap
+' ble::gap and ble::gap::security
+' View of ble_class_diagram.puml limited to: ble::gap ble::gap::security
+' Render:  plantuml -tsvg docs/uml/ble_gap.puml
+!include ble_class_diagram.puml
+title ble::gap and ble::gap::security
+remove ble::att
+remove ble::hci
+remove ble::common
+remove ble
+remove ble::gatt
+remove ble::profile
+remove ble::gatts
+remove ble::gattc
+remove ble::service
+remove ble::service::custom
+remove nordic
+@enduml
