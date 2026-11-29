@@ -369,8 +369,8 @@ void usart_init(usart_port_t                    usart_port,
     usart_control->context = usart_context;
     usart_control->tx_dma_in_progress = false;
 
-    usart_control->rx_allocator.assign(reinterpret_cast<uint8_t*>(rx_buffer), rx_length);
-    usart_control->tx_allocator.assign(reinterpret_cast<uint8_t*>(tx_buffer), tx_length);
+    usart_control->rx_allocator.assign(static_cast<uint8_t*>(rx_buffer), rx_length);
+    usart_control->tx_allocator.assign(static_cast<uint8_t*>(tx_buffer), tx_length);
 
     usart_control->rx_buffer.get_allocator() = usart_control->rx_allocator;
     usart_control->tx_buffer.get_allocator() = usart_control->tx_allocator;
@@ -411,7 +411,7 @@ void usart_init(usart_port_t                    usart_port,
 
     // Set up the Rx DMA buffers, but don't queue anything. Rx is not yet started.
     size_t rx_chunk = std::min(rx_length / 2u, max_dma_length / 2u);
-    uint8_t* rx_buffer_8 = reinterpret_cast<uint8_t*>(rx_buffer);
+    uint8_t* rx_buffer_8 = static_cast<uint8_t*>(rx_buffer);
 
     usart_control->rx_dma_buffer[0u].ptr       = rx_buffer_8;
     usart_control->rx_dma_buffer[0u].length    = rx_chunk;
@@ -465,7 +465,7 @@ size_t usart_write(usart_port_t usart_port, void const* tx_buffer, size_t tx_len
         nordic::auto_critical_section cs;
 
         tx_length = std::min(tx_length, usart_control->tx_buffer.reserve());
-        uint8_t const* tx_begin = reinterpret_cast<uint8_t const*>(tx_buffer);
+        uint8_t const* tx_begin = static_cast<uint8_t const*>(tx_buffer);
         uint8_t const* tx_end   = tx_begin + tx_length;
         usart_control->tx_buffer.insert(usart_control->tx_buffer.end(), tx_begin, tx_end);
 
@@ -541,7 +541,7 @@ size_t usart_read(usart_port_t usart_port, void* rx_buffer, size_t rx_length)
     rx_length = std::min<size_t>(rx_length, dma_rx.length);
     usart_buffer::iterator const first = usart_control->rx_buffer.begin();
     usart_buffer::iterator const last  = first + rx_length;
-    std::copy(first, last, reinterpret_cast<uint8_t*>(rx_buffer));
+    std::copy(first, last, static_cast<uint8_t*>(rx_buffer));
     usart_control->rx_buffer.erase(first, last);
 
     return rx_length;

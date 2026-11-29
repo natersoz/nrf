@@ -53,7 +53,7 @@ static void nordic_soc_event_handler(uint32_t soc_event_id, void *context)
 {
     if (soc_event_id < NRF_EVT_NUMBER_OF_EVTS)
     {
-        auto *observable = reinterpret_cast<nordic::soc_observable*>(context);
+        auto *observable = static_cast<nordic::soc_observable*>(context);
         observable->notify(static_cast<enum NRF_SOC_EVTS>(soc_event_id));
     }
 }

@@ -72,7 +72,7 @@ static void mem_fill_ramp(void *buffer,
                           uint8_t step_value,
                           size_t buffer_length)
 {
-    uint8_t *ptr = reinterpret_cast<uint8_t *>(buffer);
+    uint8_t *ptr = static_cast<uint8_t *>(buffer);
     uint8_t value = init_value;
     for ( ; buffer_length > 0; --buffer_length)
     {

@@ -320,7 +320,7 @@ extern "C" void timer_event_handler(void                *context,
                                     timer_cc_index_t    cc_index,
                                     uint32_t            cc_count)
 {
-    timer *timer_with_event = reinterpret_cast<timer*>(context);
+    timer *timer_with_event = static_cast<timer*>(context);
     timer_with_event->event_notify(cc_index, cc_count);
 }
 

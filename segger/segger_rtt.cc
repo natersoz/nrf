@@ -178,7 +178,7 @@ void segger_rtt_channel_allocate(struct rtt_channel_alloc const* channel_alloc)
         ASSERT(buffer->base_pointer == nullptr);
 
         buffer->name            = channel_name[channel];
-        buffer->base_pointer    = reinterpret_cast<char*>(channel_alloc->buffer);
+        buffer->base_pointer    = static_cast<char*>(channel_alloc->buffer);
         buffer->length          = channel_alloc->buffer_size;
         buffer->read_offset     = 0u;
         buffer->write_offset    = 0u;
@@ -196,7 +196,7 @@ void segger_rtt_channel_allocate(struct rtt_channel_alloc const* channel_alloc)
         ASSERT(buffer->base_pointer == nullptr);
 
         buffer->name            = channel_name[channel];
-        buffer->base_pointer    = reinterpret_cast<char*>(channel_alloc->buffer);
+        buffer->base_pointer    = static_cast<char*>(channel_alloc->buffer);
         buffer->length          = channel_alloc->buffer_size;
         buffer->read_offset     = 0u;
         buffer->write_offset    = 0u;
@@ -285,7 +285,7 @@ static size_t rtt_write(struct rtt_buffer_up_t* rtt_ring_buffer,
                         void const*             buffer,
                         size_t                  buffer_length)
 {
-    char   const* buffer_iter   = reinterpret_cast<char const *>(buffer);
+    char   const* buffer_iter   = static_cast<char const *>(buffer);
     size_t        write_offset  = rtt_ring_buffer->write_offset;
     size_t const  read_offset   = rtt_ring_buffer->read_offset;
     size_t        write_avail   = rtt_write_avail(read_offset, write_offset,
@@ -330,7 +330,7 @@ static size_t rtt_write(struct rtt_buffer_up_t* rtt_ring_buffer,
     }
 
     rtt_ring_buffer->write_offset = write_offset;
-    return buffer_iter - reinterpret_cast<char const *>(buffer);
+    return buffer_iter - static_cast<char const *>(buffer);
 }
 
 static size_t rtt_putc(struct rtt_buffer_up_t* rtt_ring_buffer, char value)
@@ -372,7 +372,7 @@ static size_t rtt_read(struct rtt_buffer_down_t*    rtt_ring_buffer,
 {
     size_t        read_offset   = rtt_ring_buffer->read_offset;
     size_t const  write_offset  = rtt_ring_buffer->write_offset;
-    char*         buffer_iter   = reinterpret_cast<char *>(buffer);
+    char*         buffer_iter   = static_cast<char *>(buffer);
     size_t        read_avail    = rtt_read_avail(write_offset, read_offset, rtt_ring_buffer->length);
     size_t const  read_linear   = rtt_ring_buffer->length - read_offset;
     size_t const  avail_linear  = std::min(read_avail,   read_linear);
@@ -414,7 +414,7 @@ static size_t rtt_read(struct rtt_buffer_down_t*    rtt_ring_buffer,
     }
 
     rtt_ring_buffer->read_offset = read_offset;
-    return buffer_iter - reinterpret_cast<char const *>(buffer);
+    return buffer_iter - static_cast<char const *>(buffer);
 }
 
 static int rtt_getc(rtt_buffer_down_t* rtt_ring_buffer)

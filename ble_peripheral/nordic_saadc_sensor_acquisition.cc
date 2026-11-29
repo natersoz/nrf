@@ -140,7 +140,7 @@ void saadc_sensor_acquisition::saadc_event_handler(
     logger &logger = logger::instance();
 
     saadc_sensor_acquisition* saadc_sensor_acq =
-        reinterpret_cast<saadc_sensor_acquisition *>(context);
+        static_cast<saadc_sensor_acquisition *>(context);
 
     switch (event_type)
     {

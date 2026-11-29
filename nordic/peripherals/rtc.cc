@@ -302,7 +302,7 @@ extern "C" void rtc_event_handler(rtc_cc_index_t    cc_index,
                                   uint32_t          cc_count,
                                   void*             context)
 {
-    rtc *rtc_with_event = reinterpret_cast<rtc*>(context);
+    rtc *rtc_with_event = static_cast<rtc*>(context);
     rtc_with_event->event_notify(cc_index, cc_count);
 }
 
