@@ -15,6 +15,7 @@
 #include <iterator>
 #include <type_traits>
 
+#include "nrf.h"                    // __DMB()
 #include "nordic_critical_section.h"
 #include "project_assert.h"
 
@@ -130,10 +131,12 @@ extern "C" struct rtt_control_block_t
     /// are held. This must be 16 bytes in length and carry 4 byte alignment.
     char signature[16u];
 
-    /// Must be initialized to RTT_BUFFER_UP_COUNT.
+    /// The number of elements in buffer_up[] (MaxNumUpBuffers).
+    /// The host uses this to locate buffer_down[]; it is not the number of
+    /// allocated channels. Unallocated channels have a null base_pointer.
     uint32_t rtt_buffer_up_count;
 
-    /// Must be Initialized to RTT_BUFFER_DOWN_COUNT.
+    /// The number of elements in buffer_down[] (MaxNumDownBuffers).
     uint32_t rtt_buffer_down_count;
 
     /// Up buffers, transferring information up from target to host
@@ -167,6 +170,9 @@ void segger_rtt_channel_allocate(struct rtt_channel_alloc const* channel_alloc)
     // Channel allocations must occur before calling segger_rtt_init().
     ASSERT(rtt_control_block.signature[0] == 0);
     ASSERT(channel_alloc);
+    ASSERT(channel_alloc->buffer);
+    // The ring buffer capacity is buffer_size - 1; require at least 1 byte.
+    ASSERT(channel_alloc->buffer_size >= 2u);
 
     if (channel_alloc->direction == rtt_channel_alloc::up)
     {
@@ -183,8 +189,6 @@ void segger_rtt_channel_allocate(struct rtt_channel_alloc const* channel_alloc)
         buffer->read_offset     = 0u;
         buffer->write_offset    = 0u;
         buffer->flags           = RTT_MODE_NO_BLOCK_TRIM;
-
-        rtt_control_block.rtt_buffer_up_count += 1u;
     }
     else if (channel_alloc->direction == rtt_channel_alloc::down)
     {
@@ -201,8 +205,6 @@ void segger_rtt_channel_allocate(struct rtt_channel_alloc const* channel_alloc)
         buffer->read_offset     = 0u;
         buffer->write_offset    = 0u;
         buffer->flags           = RTT_MODE_NO_BLOCK_TRIM;
-
-        rtt_control_block.rtt_buffer_down_count += 1u;
     }
     else
     {
@@ -212,7 +214,7 @@ void segger_rtt_channel_allocate(struct rtt_channel_alloc const* channel_alloc)
 }
 
 /**
- * Finalize the control block ionitialization which will tell the RTT host to
+ * Finalize the control block initialization which will tell the RTT host to
  * start consuming data.
  */
 void segger_rtt_enable(void)
@@ -222,12 +224,23 @@ void segger_rtt_enable(void)
         return;             // Already initialized.
     }
 
-    if ((rtt_control_block.rtt_buffer_down_count == 0u) &&
-        (rtt_control_block.rtt_buffer_up_count == 0u))
-    {
-        // Nothing allocated.
-        ASSERT(0);
-    }
+    [[maybe_unused]] bool const any_allocated =
+        std::any_of(std::begin(rtt_control_block.buffer_up),
+                    std::end(rtt_control_block.buffer_up),
+                    [](rtt_buffer_up_t const& b) { return b.base_pointer != nullptr; }) ||
+        std::any_of(std::begin(rtt_control_block.buffer_down),
+                    std::end(rtt_control_block.buffer_down),
+                    [](rtt_buffer_down_t const& b) { return b.base_pointer != nullptr; });
+
+    // Nothing allocated.
+    ASSERT(any_allocated);
+
+    rtt_control_block.rtt_buffer_up_count   = std::size(rtt_control_block.buffer_up);
+    rtt_control_block.rtt_buffer_down_count = std::size(rtt_control_block.buffer_down);
+
+    // The buffer descriptors and counts must be visible to the host before
+    // the signature, which is what the host searches for.
+    __DMB();
 
     std::fill(std::begin(rtt_control_block.signature),
               std::end(rtt_control_block.signature),
@@ -266,7 +279,8 @@ static size_t rtt_read_avail(size_t write_offset, size_t read_offset, size_t len
 {
     signed_size_t read_avail = write_offset - read_offset;
 
-    read_avail += (read_avail <= 0) ? length : 0u;
+    // write_offset == read_offset means empty; only add length on wrap.
+    read_avail += (read_avail < 0) ? length : 0u;
     return read_avail;
 }
 
@@ -329,6 +343,9 @@ static size_t rtt_write(struct rtt_buffer_up_t* rtt_ring_buffer,
         }
     }
 
+    // Release: the data must be in the ring buffer before the host can see
+    // the new write_offset.
+    __DMB();
     rtt_ring_buffer->write_offset = write_offset;
     return buffer_iter - static_cast<char const *>(buffer);
 }
@@ -348,6 +365,9 @@ static size_t rtt_putc(struct rtt_buffer_up_t* rtt_ring_buffer, char value)
             write_offset = 0u;
         }
 
+        // Release: the byte must be in the ring buffer before the host can
+        // see the new write_offset.
+        __DMB();
         rtt_ring_buffer->write_offset = write_offset;
         return 1u;
     }
@@ -377,6 +397,9 @@ static size_t rtt_read(struct rtt_buffer_down_t*    rtt_ring_buffer,
     size_t const  read_linear   = rtt_ring_buffer->length - read_offset;
     size_t const  avail_linear  = std::min(read_avail,   read_linear);
     size_t const  buffer_linear = std::min(avail_linear, buffer_length);
+
+    // Acquire: read the data only after reading the host's write_offset.
+    __DMB();
 
     std::copy(&rtt_ring_buffer->base_pointer[read_offset],
               &rtt_ring_buffer->base_pointer[read_offset] + buffer_linear,
@@ -413,6 +436,9 @@ static size_t rtt_read(struct rtt_buffer_down_t*    rtt_ring_buffer,
         }
     }
 
+    // Release: finish reading the data before the host can see the new
+    // read_offset and overwrite it.
+    __DMB();
     rtt_ring_buffer->read_offset = read_offset;
     return buffer_iter - static_cast<char const *>(buffer);
 }
@@ -426,6 +452,8 @@ static int rtt_getc(rtt_buffer_down_t* rtt_ring_buffer)
 
     if (read_avail > 0u)
     {
+        // Acquire: read the byte only after reading the host's write_offset.
+        __DMB();
         char const value = rtt_ring_buffer->base_pointer[read_offset];
         read_offset += 1u;
         if (read_offset >= rtt_ring_buffer->length)
@@ -433,6 +461,9 @@ static int rtt_getc(rtt_buffer_down_t* rtt_ring_buffer)
             read_offset = 0u;
         }
 
+        // Release: finish reading the byte before the host can see the new
+        // read_offset and overwrite it.
+        __DMB();
         rtt_ring_buffer->read_offset = read_offset;
         return value;
     }
@@ -440,31 +471,49 @@ static int rtt_getc(rtt_buffer_down_t* rtt_ring_buffer)
     return -1;
 }
 
+/// @return The up buffer for the channel, or nullptr if the channel is out of
+/// range or has not been allocated.
+static rtt_buffer_up_t* rtt_up_buffer(rtt_channel_t channel)
+{
+    if (channel >= channel_count_max) { return nullptr; }
+    rtt_buffer_up_t* buffer = &rtt_control_block.buffer_up[channel];
+    return (buffer->base_pointer != nullptr) ? buffer : nullptr;
+}
+
+/// @return The down buffer for the channel, or nullptr if the channel is out
+/// of range or has not been allocated.
+static rtt_buffer_down_t* rtt_down_buffer(rtt_channel_t channel)
+{
+    if (channel >= channel_count_max) { return nullptr; }
+    rtt_buffer_down_t* buffer = &rtt_control_block.buffer_down[channel];
+    return (buffer->base_pointer != nullptr) ? buffer : nullptr;
+}
+
 size_t SEGGER_RTT_Write(rtt_channel_t   channel,
                         void const*     buffer,
                         size_t          buffer_length)
 {
     nordic::auto_critical_section cs;
-    return rtt_write(&rtt_control_block.buffer_up[channel],
-                     buffer,
-                     buffer_length);
+    rtt_buffer_up_t* const up = rtt_up_buffer(channel);
+    return up ? rtt_write(up, buffer, buffer_length) : 0u;
 }
 
 size_t SEGGER_RTT_PutChar(rtt_channel_t channel, char value)
 {
     nordic::auto_critical_section cs;
-    return rtt_putc(&rtt_control_block.buffer_up[channel], value);
+    rtt_buffer_up_t* const up = rtt_up_buffer(channel);
+    return up ? rtt_putc(up, value) : 0u;
 }
 
 size_t SEGGER_RTT_WritePending(rtt_channel_t channel)
 {
     nordic::auto_critical_section cs;
+    rtt_buffer_up_t const* const up = rtt_up_buffer(channel);
+    if (up == nullptr) { return 0u; }
 
     signed_size_t const write_pending =
-        (rtt_control_block.buffer_up[channel].length - 1u) -
-        rtt_write_avail(rtt_control_block.buffer_up[channel].read_offset,
-                        rtt_control_block.buffer_up[channel].write_offset,
-                        rtt_control_block.buffer_up[channel].length);
+        (up->length - 1u) -
+        rtt_write_avail(up->read_offset, up->write_offset, up->length);
 
     return (write_pending > 0) ? write_pending : 0u;
 }
@@ -472,10 +521,10 @@ size_t SEGGER_RTT_WritePending(rtt_channel_t channel)
 size_t SEGGER_RTT_WriteAvailable(rtt_channel_t channel)
 {
     nordic::auto_critical_section cs;
-    return rtt_write_avail(
-        rtt_control_block.buffer_up[channel].read_offset,
-        rtt_control_block.buffer_up[channel].write_offset,
-        rtt_control_block.buffer_up[channel].length);
+    rtt_buffer_up_t const* const up = rtt_up_buffer(channel);
+    if (up == nullptr) { return 0u; }
+
+    return rtt_write_avail(up->read_offset, up->write_offset, up->length);
 }
 
 size_t SEGGER_RTT_Read(rtt_channel_t    channel,
@@ -483,34 +532,36 @@ size_t SEGGER_RTT_Read(rtt_channel_t    channel,
                        size_t           buffer_length)
 {
     nordic::auto_critical_section cs;
-    return rtt_read(&rtt_control_block.buffer_down[channel],
-                    buffer, buffer_length);
+    rtt_buffer_down_t* const down = rtt_down_buffer(channel);
+    return down ? rtt_read(down, buffer, buffer_length) : 0u;
 }
 
 int SEGGER_RTT_GetChar(rtt_channel_t channel)
 {
     nordic::auto_critical_section cs;
-    return rtt_getc(&rtt_control_block.buffer_down[channel]);
+    rtt_buffer_down_t* const down = rtt_down_buffer(channel);
+    return down ? rtt_getc(down) : -1;
 }
 
 size_t SEGGER_RTT_ReadPending(rtt_channel_t channel)
 {
     nordic::auto_critical_section cs;
+    rtt_buffer_down_t const* const down = rtt_down_buffer(channel);
+    if (down == nullptr) { return 0u; }
+
     signed_size_t const read_pending =
-        (rtt_control_block.buffer_down[channel].length - 1u) -
-        rtt_read_avail(rtt_control_block.buffer_down[channel].write_offset,
-                       rtt_control_block.buffer_down[channel].read_offset,
-                       rtt_control_block.buffer_down[channel].length);
-    return (read_pending > 0)? read_pending : 0u;
+        (down->length - 1u) -
+        rtt_read_avail(down->write_offset, down->read_offset, down->length);
+    return (read_pending > 0) ? read_pending : 0u;
 }
 
 size_t SEGGER_RTT_ReadAvailable(rtt_channel_t channel)
 {
     nordic::auto_critical_section cs;
-    return rtt_read_avail(rtt_control_block.buffer_down[channel].write_offset,
-                          rtt_control_block.buffer_down[channel].read_offset,
-                          rtt_control_block.buffer_down[channel].length);
+    rtt_buffer_down_t const* const down = rtt_down_buffer(channel);
+    if (down == nullptr) { return 0u; }
 
+    return rtt_read_avail(down->write_offset, down->read_offset, down->length);
 }
 
 /*********************************************************************
