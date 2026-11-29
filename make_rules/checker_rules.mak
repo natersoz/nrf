@@ -23,7 +23,13 @@
 ###
 
 # By default do not print out the toolchain details.
-VERBOSE		?= @
+# make VERBOSE=1 (any value other than 0 or empty) echoes recipe commands.
+VERBOSE             ?= 0
+ifeq ($(filter-out 0,$(VERBOSE)),)
+    Q := @
+else
+    Q :=
+endif
 
 ###
 # The check results output directory.
@@ -66,7 +72,7 @@ clean-checks:
 
 ## Create checker directories
 $(CHECK_PATH):
-	$(VERBOSE)$(MKDIR) $@
+	$(Q)$(MKDIR) $@
 
 ###
 # Setup the checking filters
@@ -88,21 +94,21 @@ CHECK_DEFINES += -D __STATIC_INLINE=inline
 # Check C++ SRC files
 $(CHECK_PATH)/%.cc.check: %.cc
 	@echo Checking: $< to $@
-	$(VERBOSE)$(CHECKER) -quiet $(CHECK_FILTERS) $< -- \
+	$(Q)$(CHECKER) -quiet $(CHECK_FILTERS) $< -- \
 	$(CXXFLAGS) $(CHECK_DEFINES) $(INCLUDE_PATHS) $(CHECKER_INCLUDE_PATH) \
 	|tee $@
 
 # Check C SRC files
 $(CHECK_PATH)/%.c.check: %.c
 	@echo Checking: $< to $@
-	$(VERBOSE)$(CHECKER) $< $(CHECK_FILTERS) -- \
+	$(Q)$(CHECKER) $< $(CHECK_FILTERS) -- \
 	$(CFLAGS) $(CHECK_DEFINES) $(INCLUDE_PATHS) $(CHECKER_INCLUDE_PATH) \
 	|tee $@
 
 # Link
 # $(CHECK_PATH)/$(TARGET_NAME).check: $(CHECK_FILES) $(LIBS) $(LINKER_SCRIPT)
 #	@echo Linking: $@
-#	$(VERBOSE)$(CXX) $(ARM_FLAGS) $(LDFLAGS) $(CHECK_FILES) $(LIBS) -T $(LINKER_SCRIPT) -o $@
+#	$(Q)$(CXX) $(ARM_FLAGS) $(LDFLAGS) $(CHECK_FILES) $(LIBS) -T $(LINKER_SCRIPT) -o $@
 
 check-info:
 	@echo "COMPILER_SYSTEM_INCLUDE_PATH = $(COMPILER_SYSTEM_INCLUDE_PATH)"

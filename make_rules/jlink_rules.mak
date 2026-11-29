@@ -18,14 +18,20 @@
 -include .segger_sn
 
 # Determine the Operating System:
-OS_NAME				:= $(shell 'uname')
+OS_NAME             := $(shell 'uname')
 
-PROJECT_ROOT		?= $(shell git rev-parse --show-toplevel)
-BUILD_PATH			?= _build
-SDK_ROOT			?= $(PROJECT_ROOT)/external/nrf_sdk
+PROJECT_ROOT        ?= $(shell git rev-parse --show-toplevel)
+BUILD_PATH          ?= _build
+SDK_ROOT            ?= $(PROJECT_ROOT)/external/nrf_sdk
 
 # By default do not print out the toolchain details.
-VERBOSE             ?= @
+# make VERBOSE=1 (any value other than 0 or empty) echoes recipe commands.
+VERBOSE             ?= 0
+ifeq ($(filter-out 0,$(VERBOSE)),)
+    Q := @
+else
+    Q :=
+endif
 
 NORDIC_DEVICE       ?= NRF52
 GDB_PORT            ?= 2331
@@ -145,82 +151,82 @@ flash-all: flash-softdevice flash
 
 flash: $(BUILD_PATH)/flash_target.jlink
 	$(SUDO) $(JLINK_EXE) $(JLINK_OPTS) $^
-	$(VERBOSE) $(RM) $^
+	$(Q) $(RM) $^
 
 flash-softdevice: $(BUILD_PATH)/flash_softdevice.jlink
 	$(SUDO) $(JLINK_EXE) $(JLINK_OPTS) $^
-	$(VERBOSE) $(RM) $^
+	$(Q) $(RM) $^
 
 flash-erase: $(BUILD_PATH)/flash_erase.jlink
 	$(SUDO) $(JLINK_EXE) $(JLINK_OPTS) $^
-	$(VERBOSE) $(RM) $^
+	$(Q) $(RM) $^
 
 flash-erase-all: $(BUILD_PATH)/flash_erase_all.jlink
 	$(SUDO) $(JLINK_EXE) $(JLINK_OPTS) $^
-	$(VERBOSE) $(RM) $^
+	$(Q) $(RM) $^
 
 flash-app-valid: $(BUILD_PATH)/flash_app_valid.jlink
 	$(SUDO) $(JLINK_EXE) $(JLINK_OPTS) $^
-	$(VERBOSE) $(RM) $^
+	$(Q) $(RM) $^
 
 flash-app-invalid: $(BUILD_PATH)/flash_app_invalid.jlink
 	$(SUDO) $(JLINK_EXE) $(JLINK_OPTS) $^
-	$(VERBOSE) $(RM) $^
+	$(Q) $(RM) $^
 
 $(BUILD_PATH)/flash_target.jlink: $(BUILD_PATH)/$(TARGET_NAME).hex
-	$(VERBOSE) printf "Flashing $<\n"
-	$(VERBOSE) printf "if swd\n"                   > $@
-	$(VERBOSE) printf "speed $(SWD_SPEED)\n"      >> $@
-	$(VERBOSE) printf "device $(NORDIC_DEVICE)\n" >> $@
-	$(VERBOSE) printf "loadfile $<\n"             >> $@
-	$(VERBOSE) printf "r\n"                       >> $@
-	$(VERBOSE) printf "exit\n"                    >> $@
+	$(Q) printf "Flashing $<\n"
+	$(Q) printf "if swd\n"                   > $@
+	$(Q) printf "speed $(SWD_SPEED)\n"      >> $@
+	$(Q) printf "device $(NORDIC_DEVICE)\n" >> $@
+	$(Q) printf "loadfile $<\n"             >> $@
+	$(Q) printf "r\n"                       >> $@
+	$(Q) printf "exit\n"                    >> $@
 
 $(BUILD_PATH)/flash_softdevice.jlink: | $(BUILD_PATH)
-	$(VERBOSE) printf "Flashing $(SOFT_DEVICE_HEX_FILE)\n"
-	$(VERBOSE) printf "speed $(SWD_SPEED)\n"                > $@
-	$(VERBOSE) printf "loadfile $(SOFT_DEVICE_HEX_FILE)\n" >> $@
-	$(VERBOSE) printf "exit\n"                             >> $@
+	$(Q) printf "Flashing $(SOFT_DEVICE_HEX_FILE)\n"
+	$(Q) printf "speed $(SWD_SPEED)\n"                > $@
+	$(Q) printf "loadfile $(SOFT_DEVICE_HEX_FILE)\n" >> $@
+	$(Q) printf "exit\n"                             >> $@
 
 $(BUILD_PATH)/flash_erase.jlink:
-	$(VERBOSE) printf "erase\n"      > $@
-	$(VERBOSE) printf "r\n"         >> $@
-	$(VERBOSE) printf "exit\n"      >> $@
+	$(Q) printf "erase\n"      > $@
+	$(Q) printf "r\n"         >> $@
+	$(Q) printf "exit\n"      >> $@
 
 # Erase EVERYTHING.
 $(BUILD_PATH)/flash_erase_all.jlink:
-	$(VERBOSE) printf "Erasing all flash\n"
-	$(VERBOSE) printf "w4 $(NVMC_REG_CONFIG)    $(NVMC_REG_CONFIG_EEN)\n"       > $@
-	$(VERBOSE) printf "w4 $(NVMC_REG_ERASEALL)  $(NVMC_REG_ERASEALL_ERASE)\n"  >> $@
-	$(VERBOSE) printf "exit\n"                                                 >> $@
+	$(Q) printf "Erasing all flash\n"
+	$(Q) printf "w4 $(NVMC_REG_CONFIG)    $(NVMC_REG_CONFIG_EEN)\n"       > $@
+	$(Q) printf "w4 $(NVMC_REG_ERASEALL)  $(NVMC_REG_ERASEALL_ERASE)\n"  >> $@
+	$(Q) printf "exit\n"                                                 >> $@
 
 # Indicate to the bootloader that the application is valid
 $(BUILD_PATH)/flash_app_valid.jlink:
-	$(VERBOSE) printf "h\n"                     > $@
-	$(VERBOSE) printf "w4 0x0003fc00 0x0001\n" >> $@
-	$(VERBOSE) printf "w4 0x0003fc04 0x0000\n" >> $@
-	$(VERBOSE) printf "w4 0x0003fc08 0x00fe\n" >> $@
-	$(VERBOSE) printf "w4 0x0003fc0c 0x0000\n" >> $@
-	$(VERBOSE) printf "w4 0x0003fc10 0x0000\n" >> $@
-	$(VERBOSE) printf "w4 0x0003fc14 0x0000\n" >> $@
-	$(VERBOSE) printf "w4 0x0003fc18 0x0000\n" >> $@
-	$(VERBOSE) printf "w4 0x0003fc1c 0x0000\n" >> $@
-	$(VERBOSE) printf "r\n"                    >> $@
-	$(VERBOSE) printf "exit\n"                 >> $@
+	$(Q) printf "h\n"                     > $@
+	$(Q) printf "w4 0x0003fc00 0x0001\n" >> $@
+	$(Q) printf "w4 0x0003fc04 0x0000\n" >> $@
+	$(Q) printf "w4 0x0003fc08 0x00fe\n" >> $@
+	$(Q) printf "w4 0x0003fc0c 0x0000\n" >> $@
+	$(Q) printf "w4 0x0003fc10 0x0000\n" >> $@
+	$(Q) printf "w4 0x0003fc14 0x0000\n" >> $@
+	$(Q) printf "w4 0x0003fc18 0x0000\n" >> $@
+	$(Q) printf "w4 0x0003fc1c 0x0000\n" >> $@
+	$(Q) printf "r\n"                    >> $@
+	$(Q) printf "exit\n"                 >> $@
 
 # Indicate to the bootloader that the application is not valid
 $(BUILD_PATH)/flash_app_invalid.jlink:
-	$(VERBOSE) printf "h\n"                     > $@
-	$(VERBOSE) printf "w4 0x0003fc00 0x0000\n" >> $@
-	$(VERBOSE) printf "w4 0x0003fc04 0x0000\n" >> $@
-	$(VERBOSE) printf "w4 0x0003fc08 0x00fe\n" >> $@
-	$(VERBOSE) printf "w4 0x0003fc0c 0x0000\n" >> $@
-	$(VERBOSE) printf "w4 0x0003fc10 0x0000\n" >> $@
-	$(VERBOSE) printf "w4 0x0003fc14 0x0000\n" >> $@
-	$(VERBOSE) printf "w4 0x0003fc18 0x0000\n" >> $@
-	$(VERBOSE) printf "w4 0x0003fc1c 0x0000\n" >> $@
-	$(VERBOSE) printf "r\n"                    >> $@
-	$(VERBOSE) printf "exit\n"                 >> $@
+	$(Q) printf "h\n"                     > $@
+	$(Q) printf "w4 0x0003fc00 0x0000\n" >> $@
+	$(Q) printf "w4 0x0003fc04 0x0000\n" >> $@
+	$(Q) printf "w4 0x0003fc08 0x00fe\n" >> $@
+	$(Q) printf "w4 0x0003fc0c 0x0000\n" >> $@
+	$(Q) printf "w4 0x0003fc10 0x0000\n" >> $@
+	$(Q) printf "w4 0x0003fc14 0x0000\n" >> $@
+	$(Q) printf "w4 0x0003fc18 0x0000\n" >> $@
+	$(Q) printf "w4 0x0003fc1c 0x0000\n" >> $@
+	$(Q) printf "r\n"                    >> $@
+	$(Q) printf "exit\n"                 >> $@
 
 jlink-help:
 	@printf "targets:\n"
