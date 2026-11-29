@@ -10,8 +10,9 @@
 #include "ble/gatt_service.h"
 #include "logger.h"
 
-#include <algorithm>
+#include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <boost/intrusive/list.hpp>
 
 namespace ble
@@ -20,7 +21,7 @@ namespace gatt
 {
 
 /**
- * The list of descriptors associated with this characteristic.
+ * The list of services held by a service_container.
  * @note constant_time_size<false> is used so that the nodes can be
  * efficiently removed through hook.unlink().
  */
@@ -98,11 +99,22 @@ public:
             ble::gatt::characteristic&      characteristic;
         };
 
+        /**
+         * Dereferencing yields an iterator_node by value (a proxy holding
+         * references to the service and characteristic). operator-> returns
+         * an arrow_proxy which holds that node.
+         */
+        struct arrow_proxy
+        {
+            iterator_node node;
+            iterator_node const* operator->() const { return &node; }
+        };
+
         using iterator_category = std::bidirectional_iterator_tag;
         using value_type        = iterator_node;
-        using difference_type   = iterator_node;
-        using pointer           = iterator_node*;
-        using reference         = iterator_node&;
+        using difference_type   = std::ptrdiff_t;
+        using pointer           = arrow_proxy;
+        using reference         = iterator_node;
 
         ~discovery_iterator()                                     = default;
 
@@ -161,6 +173,7 @@ public:
         bool operator==(discovery_iterator const& other) const
         {
             return
+                (this->service_container == other.service_container) &&
                 (this->service_iterator == other.service_iterator) &&
                 (this->characteristic_iterator == other.characteristic_iterator);
         }
@@ -171,10 +184,15 @@ public:
         }
 
         /// Dereference the iterator to obtain the service, characteristic pair.
-        value_type operator *() const
+        reference operator *() const
         {
             return iterator_node(*this->service_iterator,
                                  *this->characteristic_iterator);
+        }
+
+        pointer operator ->() const
+        {
+            return arrow_proxy{**this};
         }
 
         void print(logger::level level) const;

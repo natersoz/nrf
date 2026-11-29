@@ -4,7 +4,6 @@
  */
 
 #include "gatt_service_container.h"
-#include "logger.h"
 #include "project_assert.h"
 
 #include <algorithm>
@@ -46,25 +45,25 @@ ble::gatt::service* service_container::find_service(ble::gatt::service_type uuid
     return const_cast<ble::gatt::service*>(std::as_const(*this).find_service(uuid_16));
 }
 
+/**
+ * Find the service which contains the attribute handle: the service with the
+ * highest declaration handle which is <= handle. The container is not required
+ * to be sorted by handle. Services whose handles are unassigned
+ * (ble::att::handle_invalid) are ignored.
+ */
 ble::gatt::service const*
     service_container::find_service_by_handle(uint16_t handle) const
 {
     ble::gatt::service const* service_assoc = nullptr;
     for (ble::gatt::service const& service : *this)
     {
-        if (service.decl.handle <= handle)
+        uint16_t const service_handle = service.decl.handle;
+        if ((service_handle != ble::att::handle_invalid) &&
+            (service_handle <= handle) &&
+            ((service_assoc == nullptr) ||
+             (service_assoc->decl.handle < service_handle)))
         {
-            if (service_assoc)
-            {
-                if (service_assoc->decl.handle < service.decl.handle)
-                {
-                    service_assoc = &service;
-                }
-            }
-            else
-            {
-                service_assoc = &service;
-            }
+            service_assoc = &service;
         }
     }
 
@@ -77,16 +76,37 @@ ble::gatt::service* service_container::find_service_by_handle(uint16_t handle)
         std::as_const(*this).find_service_by_handle(handle));
 }
 
+/**
+ * The service handle range ends one before the next service declaration
+ * handle; i.e. the smallest assigned service handle greater than this
+ * service's handle. The container is not required to be sorted by handle.
+ * Services with unassigned handles (ble::att::handle_invalid) are ignored.
+ * If there is no following service the range ends at handle_maximum.
+ */
 ble::att::handle_range service_container::service_handle_range(
     ble::gatt::service const& service) const
 {
-    auto iter = this->iterator_to(service);
-    ++iter;
-    uint16_t const handle_last = (iter == this->end())
+    uint16_t const handle_first = service.decl.handle;
+    uint16_t handle_next = ble::att::handle_invalid;
+
+    for (ble::gatt::service const& other : *this)
+    {
+        uint16_t const other_handle = other.decl.handle;
+        if ((other_handle != ble::att::handle_invalid) &&
+            (other_handle > handle_first) &&
+            ((handle_next == ble::att::handle_invalid) ||
+             (other_handle < handle_next)))
+        {
+            handle_next = other_handle;
+        }
+    }
+
+    // handle_next > handle_first >= 0, so handle_next - 1 cannot wrap.
+    uint16_t const handle_last = (handle_next == ble::att::handle_invalid)
                                  ? ble::att::handle_maximum
-                                 : ((*iter).decl.handle - 1u);
-    ble::att::handle_range handle_range(service.decl.handle, handle_last);
-    return handle_range;
+                                 : static_cast<uint16_t>(handle_next - 1u);
+
+    return ble::att::handle_range(handle_first, handle_last);
 }
 
 ble::gatt::attribute const*

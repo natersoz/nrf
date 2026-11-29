@@ -17,6 +17,9 @@
 #include "null_stream.h"
 #include "logger.h"
 
+#include <iterator>
+#include <type_traits>
+
 static io::nullout_stream os;   // Change to io::stdout_stream for debug output
 
 TEST(ServiceContainerTest, GAP_Battery_Time)
@@ -197,4 +200,82 @@ TEST_F(ServiceContainerHandlesTest, FindByHandle)
               static_cast<ble::gatt::attribute*>(&chr_c1));
 
     EXPECT_EQ(container.find_attribute(uint16_t{0x0010u}), nullptr);
+}
+
+static_assert(std::is_same_v<
+    std::iterator_traits<ble::gatt::service_container::discovery_iterator>::difference_type,
+    std::ptrdiff_t>);
+
+TEST_F(ServiceContainerHandlesTest, DecrementSkipsEmptyServices)
+{
+    // Add an empty service at the end; decrement from end() must skip it.
+    ble::gatt::service service_d{0x1810u, primary};
+    service_d.decl.handle = 0x000bu;
+    container.push_back(service_d);
+
+    auto iter = container.discovery_end();
+    --iter;
+    EXPECT_EQ(&iter->characteristic, &chr_c1);
+    --iter;
+    EXPECT_EQ(&iter->characteristic, &chr_b2);
+    --iter;
+    EXPECT_EQ(&iter->characteristic, &chr_b1);
+    EXPECT_EQ(iter, container.discovery_begin());
+
+    // Insert an empty service between B and C; decrement must skip it.
+    // Iteration does not depend on handles so none is assigned.
+    ble::gatt::service service_e{0x1811u, primary};
+    container.insert(container.iterator_to(service_c), service_e);
+
+    iter = container.discovery_begin();
+    ++iter;
+    ++iter;
+    EXPECT_EQ(&iter->characteristic, &chr_c1);
+    --iter;
+    EXPECT_EQ(&iter->characteristic, &chr_b2);
+
+    container.erase(container.iterator_to(service_e));
+    container.erase(container.iterator_to(service_d));
+}
+
+TEST_F(ServiceContainerHandlesTest, ServiceHandleRange)
+{
+    EXPECT_EQ(container.service_handle_range(service_a),
+              ble::att::handle_range(0x0001u, 0x0001u));
+    EXPECT_EQ(container.service_handle_range(service_b),
+              ble::att::handle_range(0x0002u, 0x0007u));
+    EXPECT_EQ(container.service_handle_range(service_c),
+              ble::att::handle_range(0x0008u, ble::att::handle_maximum));
+
+    // A following service whose handle is unassigned must not cause the
+    // range end to wrap to 0xffff - 1 nor truncate the range.
+    ble::gatt::service service_unassigned{0x1812u, primary};
+    container.push_back(service_unassigned);
+    EXPECT_EQ(container.service_handle_range(service_c),
+              ble::att::handle_range(0x0008u, ble::att::handle_maximum));
+    container.erase(container.iterator_to(service_unassigned));
+}
+
+TEST_F(ServiceContainerHandlesTest, ServiceHandleRangeUnsorted)
+{
+    // Container order does not match handle order.
+    container.clear();
+    container.push_back(service_c);
+    container.push_back(service_a);
+    container.push_back(service_b);
+
+    EXPECT_EQ(container.service_handle_range(service_b),
+              ble::att::handle_range(0x0002u, 0x0007u));
+    EXPECT_EQ(container.find_service_by_handle(0x0007u), &service_b);
+    EXPECT_EQ(container.find_service_by_handle(0x0009u), &service_c);
+    EXPECT_EQ(container.find_service_by_handle(0x0001u), &service_a);
+    EXPECT_EQ(container.find_service_by_handle(0x0000u), nullptr);
+}
+
+TEST_F(ServiceContainerHandlesTest, IteratorsFromDifferentContainersDiffer)
+{
+    ble::gatt::service_container other;
+    EXPECT_NE(other.discovery_end(), container.discovery_end());
+    EXPECT_EQ(ble::gatt::service_container::discovery_iterator(),
+              ble::gatt::service_container::discovery_iterator());
 }

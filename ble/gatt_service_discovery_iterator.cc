@@ -42,7 +42,8 @@ void service_container::discovery_iterator::increment()
 {
     if (this->service_iterator == this->service_container->end())
     {
-        ASSERT(0);      // Programming error.
+        ASSERT(0);      // Programming error: increment past end.
+        return;
     }
 
     ble::gatt::service& service = *this->service_iterator;
@@ -74,27 +75,33 @@ void service_container::discovery_iterator::increment()
 
 void service_container::discovery_iterator::decrement()
 {
-    if (this->service_iterator == this->service_container->end())
-    {
-        --this->service_iterator;
-        ble::gatt::service &service = *this->service_iterator;
-        this->characteristic_iterator = service.characteristic_list.end();
-    }
-    else
-    {
-        ble::gatt::service &service = *this->service_iterator;
-        if (this->characteristic_iterator == service.characteristic_list.begin())
-        {
-            if (this->service_iterator == this->service_container->begin())
-            {
-                ASSERT(0);      // Programming error.
-            }
+    bool const at_service_start =
+        (this->service_iterator == this->service_container->end()) ||
+        (this->characteristic_iterator ==
+         this->service_iterator->characteristic_list.begin());
 
-            --this->service_iterator;
-            ble::gatt::service& service_2 = *this->service_iterator;
-            this->characteristic_iterator = service_2.characteristic_list.end();
+    if (at_service_start)
+    {
+        // Move to the previous service which contains characteristics,
+        // skipping empty services; the reverse of increment().
+        ble::gatt::service_container::iterator srv_iter = this->service_iterator;
+        do
+        {
+            if (srv_iter == this->service_container->begin())
+            {
+                // Programming error: decrement past begin.
+                // Leave the iterator unmodified.
+                ASSERT(0);
+                return;
+            }
+            --srv_iter;
         }
+        while (srv_iter->characteristic_list.empty());
+
+        this->service_iterator        = srv_iter;
+        this->characteristic_iterator = srv_iter->characteristic_list.end();
     }
+
     --this->characteristic_iterator;
 }
 
@@ -102,9 +109,11 @@ void service_container::discovery_iterator::decrement()
  * Get the characteristic handle range from the iterator.
  * The handle range [first, second] is the characteristic declaration handle
  * (the lowest valued handle within the characteristic) to the next
- * characteristic in the container -1. This last handle in the characteristic
- * may be the characteristic value handle up if the characteristic has no
- * descriptors or the last descriptor handle.
+ * characteristic declaration handle within the same service, -1.
+ * For the last characteristic of a service the range ends at the end of the
+ * service; @see service_container::service_handle_range().
+ * The last handle may be the characteristic value handle if the
+ * characteristic has no descriptors, or the last descriptor handle.
  *
  * @return ble::att::handle_range The handle range associated with
  *                                the current characteristic.
