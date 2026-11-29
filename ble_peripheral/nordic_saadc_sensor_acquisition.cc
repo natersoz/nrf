@@ -117,7 +117,7 @@ void saadc_sensor_acquisition::saadc_conversion_complete(int16_t const* sample_d
     logger.debug("SAADC event: conversion complete: 0x%p, %d samples",
                  sample_data, sample_count);
 
-    this->adc_samples_characterisitc_.sample_conversion_complete(sample_data, sample_count);
+    this->adc_samples_characteristic_.sample_conversion_complete(sample_data, sample_count);
 }
 
 size_t saadc_sensor_acquisition::sample_bank_increment(size_t index) const

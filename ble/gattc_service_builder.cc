@@ -1,5 +1,5 @@
 /**
- * @file ble/gattc_service_discovery.cc
+ * @file ble/gattc_service_builder.cc
  * @copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
  *
  * BLE GATT Client Service Discovery.
@@ -337,7 +337,7 @@ void service_builder::characteristic_discovered(
     }
     else if (gatt_error == ble::att::error_code::attribute_not_found)
     {
-        // This error indicates that there are no more characeteristics
+        // This error indicates that there are no more characteristics
         // to be found in the range requested. Set response_end and
         // gatt_handle_value to complete service discovery below.
         response_end = true;
@@ -391,7 +391,7 @@ void service_builder::descriptor_discovered(
     uint16_t                    connection_handle,
     ble::att::error_code        gatt_error,
     uint16_t                    gatt_handle_error,
-    uint16_t                    gatt_handle_desciptor,
+    uint16_t                    gatt_handle_descriptor,
     ble::att::uuid const&       uuid,
     bool                        response_end)
 {
@@ -407,19 +407,19 @@ void service_builder::descriptor_discovered(
     {
         // No descriptor discovery is in progress; ignore a stray response.
         logger.warn("descriptor discovered: 0x%04x: %s: not discovering",
-                    gatt_handle_desciptor, uuid_char_buffer);
+                    gatt_handle_descriptor, uuid_char_buffer);
         return;
     }
 
     if (gatt_error == ble::att::error_code::success)
     {
         logger.debug("descriptor discovered: 0x%04x: %s",
-                     gatt_handle_desciptor, uuid_char_buffer);
+                     gatt_handle_descriptor, uuid_char_buffer);
 
         if (this->free_list.descriptors.empty())
         {
             logger.error("descriptor discovered: 0x%04x: %s, free list empty",
-                         gatt_handle_desciptor, uuid_char_buffer);
+                         gatt_handle_descriptor, uuid_char_buffer);
         }
         else
         {
@@ -432,7 +432,7 @@ void service_builder::descriptor_discovered(
 
             ble::gatt::descriptor_base& descriptor =
                 static_cast<ble::gatt::descriptor_base&>(list_node);
-            descriptor.decl.handle          = gatt_handle_desciptor;
+            descriptor.decl.handle          = gatt_handle_descriptor;
             descriptor.decl.attribute_type  = descriptor_type(uuid);
             descriptor.decl.properties      = ble::gatt::properties();
             descriptor.characteristic_ptr   = &node.characteristic;
@@ -450,7 +450,7 @@ void service_builder::descriptor_discovered(
     {
         logger.warn("descriptor discovered: 0x%04x: %s: "
                     "error: %u, gatt_handle: 0x%04x",
-                    gatt_handle_desciptor, uuid_char_buffer,
+                    gatt_handle_descriptor, uuid_char_buffer,
                     gatt_error, gatt_handle_error);
 
         this->discovery_complete(gatt_error);
@@ -464,11 +464,11 @@ void service_builder::descriptor_discovered(
         // is exhausted, then move on to the next characteristic.
         bool const range_remains =
             (gatt_error == ble::att::error_code::success) &&
-            (gatt_handle_desciptor < this->descriptor_handle_range.second);
+            (gatt_handle_descriptor < this->descriptor_handle_range.second);
 
         if (range_remains)
         {
-            uint16_t const gatt_handle_next = gatt_handle_desciptor + 1u;
+            uint16_t const gatt_handle_next = gatt_handle_descriptor + 1u;
             this->descriptor_handle_range.first = gatt_handle_next;
 
             std::errc const error =
@@ -748,7 +748,7 @@ void service_builder::trim_discovery_handle_range()
             ble::gatt::characteristic const& characteristic =
                 static_cast<ble::gatt::characteristic const&>(attr);
             handle_last = std::max(handle_last,
-                                   characteristic.hande_range().second);
+                                   characteristic.handle_range().second);
         }
     }
 

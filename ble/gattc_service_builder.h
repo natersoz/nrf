@@ -166,7 +166,7 @@ public:
         uint16_t                    connection_handle,
         ble::att::error_code        gatt_error,
         uint16_t                    gatt_handle_error,
-        uint16_t                    gatt_handle_desciptor,
+        uint16_t                    gatt_handle_descriptor,
         ble::att::uuid const&       uuid,
         bool                        response_end) override;
 

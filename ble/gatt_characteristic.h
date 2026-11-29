@@ -120,7 +120,7 @@ struct characteristic: public attribute
             );
     }
 
-    ble::att::handle_range hande_range() const
+    ble::att::handle_range handle_range() const
     {
         if (this->descriptor_list.empty())
         {

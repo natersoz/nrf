@@ -28,7 +28,7 @@ struct characteristic;
  * @details
  * In the BLE specification descriptors are merely a kind of characteristic.
  * Here there is a distinction in that descriptors are associated with a
- * specific characteristic, and most importantly act upon a characterisitc.
+ * specific characteristic, and most importantly act upon a characteristic.
  * Therefore, in this implementation, descriptors maintain a pointer to the
  * characteristic to which they are associated.
  */

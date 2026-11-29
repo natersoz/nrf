@@ -39,7 +39,7 @@ void ble_discovery_response(ble::gattc::discovery_observer& observer,
                 &event_data.params.prim_srvc_disc_rsp.services[iter];
 
             /* The Nordic Unknown UUID type means that a 128-bit UUID was
-             * received which was no pre-regisetered with the softdevice.
+             * received which was not pre-registered with the softdevice.
              * Issue a raw read request on the GATT start handle.
              * When the read response comes in, it will need to be parsed
              * as a 128-bit UUID.

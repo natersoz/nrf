@@ -53,7 +53,7 @@ public:
     saadc_sensor_acquisition(
         nordic::saadc_samples_characteristic&   adc_samples_char,
         timer_observable<>&                     timer_observable)
-        : adc_samples_characterisitc_(adc_samples_char),
+        : adc_samples_characteristic_(adc_samples_char),
           timer_observable_(timer_observable),
           saadc_sample_timer_(timer_observable.msec_to_ticks(1000u)),
           saadc_trigger_event_(nullptr),
@@ -67,7 +67,7 @@ public:
     virtual void conversion_stop() override;
 
 private:
-    nordic::saadc_samples_characteristic& adc_samples_characterisitc_;
+    nordic::saadc_samples_characteristic& adc_samples_characteristic_;
 
     timer_observable<>&     timer_observable_;
     saadc_sample_timer      saadc_sample_timer_;
