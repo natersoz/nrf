@@ -242,6 +242,9 @@ namespace ble_gatt {
         +find_characteristic(uint16_t handle) characteristic∗
         +find_characteristic(att::uuid const&) characteristic∗
         +find_characteristic(characteristic_type) characteristic∗
+        +cccd_for_each‹cccd_func_type›(cccd_func_type&&)
+        +cccd_set(attribute& cccd, uint16_t configuration_bits)$
+        +cccd_reset()
         +discovery_begin() discovery_iterator
         +discovery_end() discovery_iterator
         +next_open_characteristic(discovery_iterator) discovery_iterator

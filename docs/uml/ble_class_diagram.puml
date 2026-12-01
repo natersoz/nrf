@@ -959,6 +959,9 @@ package "ble::gatt" {
         +find_characteristic(uint16_t handle) : characteristic*
         +find_characteristic(att::uuid const&) : characteristic*
         +find_characteristic(characteristic_type) : characteristic*
+        +cccd_for_each<cccd_func_type>(cccd_func_type&&)
+        {static} +cccd_set(attribute& cccd, uint16_t configuration_bits)
+        +cccd_reset()
         +discovery_begin() : discovery_iterator
         +discovery_end() : discovery_iterator
         +next_open_characteristic(discovery_iterator) : discovery_iterator
@@ -1009,7 +1012,7 @@ package "ble::profile" {
         +connectable(stack&, gap::connection&, gatts::event_observer&, gatts::operations&, gattc::event_observer&, gattc::operations&, gattc::service_builder&)
         +connectable(stack&, gap::connection&, gatts::event_observer&, gatts::operations&)
         +connectable(stack&, gap::connection&, gattc::event_observer&, gattc::operations&, gattc::service_builder&)
-        +service_add(gatt::service&)
+        +service_add(gatt::service&) : std::errc
         +is_linked() : bool
         +unlink()
     }
@@ -1056,8 +1059,8 @@ package "ble::gatts" {
         +handle_value_notifications_tx_completed(conn_handle, uint8_t count)
     }
     abstract class "operations" as gatts_operations {
-        +{abstract} notify(conn_handle, attr_handle, offset, length, void const*) : att::length_t
-        +{abstract} indicate(conn_handle, attr_handle, offset, length, void const*) : att::length_t
+        +{abstract} notify(conn_handle, attr_handle, offset, length, void const*) : std::errc
+        +{abstract} indicate(conn_handle, attr_handle, offset, length, void const*) : std::errc
         +{abstract} read_authorize_reply(...) : std::errc
         +{abstract} write_authorize_reply(...) : std::errc
         +{abstract} exchange_mtu_reply(conn_handle, att::length_t) : std::errc

@@ -50,7 +50,7 @@ namespace ble_profile {
         +connectable(stack&, gap::connection&, gatts::event_observer&, gatts::operations&, gattc::event_observer&, gattc::operations&, gattc::service_builder&)
         +connectable(stack&, gap::connection&, gatts::event_observer&, gatts::operations&)
         +connectable(stack&, gap::connection&, gattc::event_observer&, gattc::operations&, gattc::service_builder&)
-        +service_add(gatt::service&)
+        +service_add(gatt::service&) std::errc
         +is_linked() bool
         +unlink()
     }
@@ -95,8 +95,8 @@ namespace ble_gatts {
     }
     class gatts_operations["operations"] {
         <<abstract>>
-        +notify(conn_handle, attr_handle, offset, length, void const*) att::length_t*
-        +indicate(conn_handle, attr_handle, offset, length, void const*) att::length_t*
+        +notify(conn_handle, attr_handle, offset, length, void const*) std::errc*
+        +indicate(conn_handle, attr_handle, offset, length, void const*) std::errc*
         +read_authorize_reply(...) std::errc*
         +write_authorize_reply(...) std::errc*
         +exchange_mtu_reply(conn_handle, att::length_t) std::errc*
