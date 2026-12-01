@@ -37,6 +37,7 @@ namespace ble_gap {
     }
     class gap_phy_layer_parameters["phy_layer_parameters"] {
         <<enumeration>>
+        automatic = 0
         rate_1_Mbps = 1
         rate_2_Mbps = 2
         coded = 4
@@ -238,6 +239,8 @@ namespace ble_gap {
         #set_handle(uint16_t)
         #connect(conn_handle, address const&, uint8_t) «override»
         #disconnect(conn_handle, hci::error_code) «override»
+        #phy_update_request(...) «override»
+        #link_layer_update_request(...) «override»
     }
     class gap_negotiation_state["connection::negotiation_state"] {
         -gatt_mtu_exchange_pending_ : bool
@@ -305,7 +308,7 @@ namespace ble_gap_security {
         br_edr_key_deriv_denied = 0x0e
         vendor_specific_begin = 0x80
         timeout = 0x81
-        pdu_invalid = 0x02
+        pdu_invalid = 0x82
         failure_unknown = 0xff
     }
     class sec_authentication_required["authentication_required"] {

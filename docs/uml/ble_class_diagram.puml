@@ -333,7 +333,7 @@ package "ble" {
         +get_constraints() : constraints const&
     }
     struct "stack::constraints" as ble_stack_constraints {
-        +att_mtu_maximum_length : uint8_t
+        +att_mtu_maximum_length : att::length_t
     }
     struct "stack::version" as ble_stack_version {
         +link_layer_version : uint8_t
@@ -368,6 +368,7 @@ package "ble::gap" {
         .. 45 values total ..
     }
     enum "phy_layer_parameters" as gap_phy_layer_parameters {
+        automatic = 0
         rate_1_Mbps = 1
         rate_2_Mbps = 2
         coded = 4
@@ -579,6 +580,8 @@ package "ble::gap" {
         #set_handle(uint16_t)
         #connect(conn_handle, address const&, uint8_t) <<override>>
         #disconnect(conn_handle, hci::error_code) <<override>>
+        #phy_update_request(...) <<override>>
+        #link_layer_update_request(...) <<override>>
     }
     class "connection::negotiation_state" as gap_negotiation_state {
         -gatt_mtu_exchange_pending_ : bool
@@ -649,7 +652,7 @@ package "ble::gap::security" {
         br_edr_key_deriv_denied = 0x0e
         vendor_specific_begin = 0x80
         timeout = 0x81
-        pdu_invalid = 0x02
+        pdu_invalid = 0x82
         failure_unknown = 0xff
     }
     struct "authentication_required" as sec_authentication_required {

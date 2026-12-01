@@ -23,7 +23,7 @@ namespace ble {
     }
     class ble_stack_constraints["stack::constraints"] {
         <<struct>>
-        +att_mtu_maximum_length : uint8_t
+        +att_mtu_maximum_length : att::length_t
     }
     class ble_stack_version["stack::version"] {
         <<struct>>
