@@ -5,10 +5,12 @@
 
 #include "gtest/gtest.h"
 #include "ble/uuid.h"
+#include <boost/uuid/string_generator.hpp>
 #include <boost/uuid/uuid_io.hpp>
 
 #include <cstdint>
 #include <iostream>
+#include <iterator>
 #include <sstream>
 #include <iomanip>
 
@@ -92,4 +94,42 @@ TEST(UUID, BLE_get_u16_u32)
 
     ble::att::uuid const uuid_max(0xffffffffu);
     EXPECT_EQ(uuid_max.get_u32(), 0xffffffffu);
+}
+
+/**
+ * The expected strings are written out in full rather than derived from
+ * uuid::base so that they check its value.
+ * @see BLUETOOTH SPECIFICATION Version 5.0 | Vol 3, Part B, 2.5.1 UUID
+ */
+TEST(UUID, BLE_base)
+{
+    boost::uuids::string_generator generate;
+
+    EXPECT_EQ(boost::uuids::to_string(ble::att::uuid::base),
+              "00000000-0000-1000-8000-00805f9b34fb");
+
+    char buffer[ble::att::uuid::conversion_length];
+    ble::att::uuid const uuid_16(0x1800u);
+    uuid_16.to_chars(std::begin(buffer), std::end(buffer));
+    EXPECT_STREQ(buffer, "00001800-0000-1000-8000-00805f9b34fb");
+
+    // Each of the constructors expands a short UUID with the base.
+    boost::uuids::uuid const cccd =
+        generate("00002902-0000-1000-8000-00805f9b34fb");
+    EXPECT_EQ(ble::att::uuid(0x2902u),                             ble::att::uuid(cccd));
+    EXPECT_EQ(ble::att::uuid(ble::gatt::descriptor_type::cccd),    ble::att::uuid(cccd));
+    EXPECT_EQ(ble::att::uuid(ble::gatt::attribute_type::cccd),     ble::att::uuid(cccd));
+    EXPECT_EQ(ble::att::uuid(ble::gatt::service_type::generic_access),
+              ble::att::uuid(generate("00001800-0000-1000-8000-00805f9b34fb")));
+    EXPECT_EQ(ble::att::uuid(ble::gatt::characteristic_type::device_name),
+              ble::att::uuid(generate("00002a00-0000-1000-8000-00805f9b34fb")));
+
+    // A SIG UUID received in its full 128-bit form is a BLE assigned value.
+    EXPECT_TRUE(ble::att::uuid(cccd).is_ble());
+    EXPECT_EQ(ble::att::uuid(cccd).get_u16(), 0x2902u);
+
+    // Vendor specific UUIDs are not, even if they differ by one byte.
+    EXPECT_FALSE(ble::att::uuid(
+        generate("00002902-0000-1000-8000-00805f9b34fc")).is_ble());
+    EXPECT_FALSE(ble::att::uuid().is_ble());
 }

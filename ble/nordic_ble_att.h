@@ -42,7 +42,7 @@ ble::att::uuid to_att_uuid(ble_uuid_t const& uuid);
  *
  * @example When converting a 16-bit uuid to a 128-bit ble::att::uuid
  * The 16-bit uuid 0x2A01 the result ble::att::uuid will be:
- * 00002A01-0010-0080-00805F9834FB
+ * 00002A01-0000-1000-8000-00805F9B34FB
  * @cite Heydon, Robin "Bluetooth Low Energy: The Developer's Handbook"
  *       10.2.3. Attribute Type, p. 190
  */
