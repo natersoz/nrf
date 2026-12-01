@@ -395,6 +395,12 @@ central_only = 0x01
 peripheral_preferred = 0x02
 central_preferred = 0x03
 }
+class gap_connection_role["connection_role : uint8_t"] {
+<<enumeration>>
+any
+peripheral
+central
+}
 class gap_timeout_reason["timeout_reason : uint8_t"] {
 <<enumeration>>
 advertising = 0
@@ -571,6 +577,7 @@ class gap_connection["connection"] {
 +connection(operations&, connection_parameters const&)
 +operations() operations&
 +get_connection_handle() uint16_t
++get_role() connection_role
 +is_connected() bool
 +get_connection_parameters() connection_parameters const&
 +set_connection_parameters(connection_parameters const&)
@@ -615,12 +622,14 @@ class gap_peripheral_connection["peripheral_connection"] {
 +peripheral_connection(operations&, advertising&, connection_parameters const&)
 +advertising() advertising&
 #disconnect(...) «override» : restarts advertising
++get_role() «override»
 }
 class gap_central_connection["central_connection"] {
 -scanning_ : scanning&
 +central_connection(operations&, scanning&, connection_parameters const&)
 +scanning() scanning&
 #disconnect(...) «override» : restarts scanning
++get_role() «override»
 }
 }
 namespace ble_gap_security {
@@ -1016,6 +1025,7 @@ class prof_connectable_gattc["connectable::gattc"] {
 class prof_connectable_container["connectable::container"] {
 +attach(connectable&) bool
 +detach(connectable&) bool
++notify‹notify_func_type›(notify_func_type&&)
 }
 class prof_peripheral["peripheral"] {
 -advertising_ : gap::advertising&
@@ -1073,6 +1083,7 @@ class gattc_operations["operations"] {
 +write_cancel(...) std::errc*
 +handle_value_confirm(conn_handle, attr_handle) std::errc*
 +exchange_mtu_request(conn_handle, att::length_t mtu_size) std::errc*
++mtu_size_requested() att::length_t
 }
 class gattc_discovery_operations["discovery_operations"] {
 <<interface>>
@@ -1376,6 +1387,7 @@ class nrd_ble_gattc_discovery_operations["ble_gattc_discovery_operations"] {
 ‥ gattc::discovery_operations overrides ‥
 }
 class nrd_ble_gattc_operations["ble_gattc_operations"] {
+-mtu_size_requested_ : att::length_t
 ‥ gattc::operations overrides ‥
 +preload_custom_uuid(att::uuid const&) std::errc
 }
@@ -1472,6 +1484,7 @@ gap_connection --> gap_operations : operations_
 gap_negotiation_state --> "0..1" gap_negotiation_completion_notify
 gap_connection <|-- gap_peripheral_connection
 gap_connection <|-- gap_central_connection
+gap_connection ..> gap_connection_role
 gap_peripheral_connection --> gap_advertising : advertising_
 gap_central_connection --> gap_scanning : scanning_
 sec_pairing_request *-- sec_authentication_required

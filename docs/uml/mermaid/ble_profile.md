@@ -68,6 +68,7 @@ namespace ble_profile {
     class prof_connectable_container["connectable::container"] {
         +attach(connectable&) bool
         +detach(connectable&) bool
+        +notify‹notify_func_type›(notify_func_type&&)
     }
     class prof_peripheral["peripheral"] {
         -advertising_ : gap::advertising&
@@ -125,6 +126,7 @@ namespace ble_gattc {
         +write_cancel(...) std::errc*
         +handle_value_confirm(conn_handle, attr_handle) std::errc*
         +exchange_mtu_request(conn_handle, att::length_t mtu_size) std::errc*
+        +mtu_size_requested() att::length_t
     }
     class gattc_discovery_operations["discovery_operations"] {
         <<interface>>

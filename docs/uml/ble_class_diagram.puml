@@ -378,6 +378,11 @@ package "ble::gap" {
         peripheral_preferred = 0x02
         central_preferred = 0x03
     }
+    enum "connection_role : uint8_t" as gap_connection_role {
+        any
+        peripheral
+        central
+    }
     enum "timeout_reason : uint8_t" as gap_timeout_reason {
         advertising = 0
         scanning = 1
@@ -566,6 +571,7 @@ package "ble::gap" {
         +connection(operations&, connection_parameters const&)
         +operations() : operations&
         +get_connection_handle() : uint16_t
+        +get_role() : connection_role
         +is_connected() : bool
         +get_connection_parameters() : connection_parameters const&
         +set_connection_parameters(connection_parameters const&)
@@ -611,6 +617,7 @@ package "ble::gap" {
         +peripheral_connection(operations&, advertising&, connection_parameters const&)
         +advertising() : advertising&
         #disconnect(...) <<override>> : restarts advertising
+        +get_role() <<override>>
     }
     class "central_connection" as gap_central_connection {
         -scanning_ : scanning&
@@ -618,6 +625,7 @@ package "ble::gap" {
         +central_connection(operations&, scanning&, connection_parameters const&)
         +scanning() : scanning&
         #disconnect(...) <<override>> : restarts scanning
+        +get_role() <<override>>
     }
 }
 
@@ -1008,6 +1016,7 @@ package "ble::profile" {
     class "connectable::container" as prof_connectable_container {
         +attach(connectable&) : bool
         +detach(connectable&) : bool
+        +notify<notify_func_type>(notify_func_type&&)
     }
 
     class "peripheral" as prof_peripheral {
@@ -1070,6 +1079,7 @@ package "ble::gattc" {
         +{abstract} write_cancel(...) : std::errc
         +{abstract} handle_value_confirm(conn_handle, attr_handle) : std::errc
         +{abstract} exchange_mtu_request(conn_handle, att::length_t mtu_size) : std::errc
+        +mtu_size_requested() : att::length_t
     }
     interface "discovery_operations" as gattc_discovery_operations {
         +{abstract} discover_primary_services(conn_handle, start, stop) : std::errc
@@ -1366,6 +1376,8 @@ package "nordic" {
         .. gattc::discovery_operations overrides ..
     }
     class "ble_gattc_operations" as nrd_ble_gattc_operations {
+        -mtu_size_requested_ : att::length_t
+        --
         .. gattc::operations overrides ..
         +preload_custom_uuid(att::uuid const&) : std::errc
     }
@@ -1476,6 +1488,7 @@ gap_negotiation_state --> "0..1" gap_negotiation_completion_notify
 
 gap_connection <|-- gap_peripheral_connection
 gap_connection <|-- gap_central_connection
+gap_connection ..> gap_connection_role
 gap_peripheral_connection --> gap_advertising : advertising_
 gap_central_connection --> gap_scanning : scanning_
 

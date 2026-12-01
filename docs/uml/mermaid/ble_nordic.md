@@ -71,6 +71,7 @@ namespace nordic {
         ‥ gattc::discovery_operations overrides ‥
     }
     class nrd_ble_gattc_operations["ble_gattc_operations"] {
+        -mtu_size_requested_ : att::length_t
         ‥ gattc::operations overrides ‥
         +preload_custom_uuid(att::uuid const&) std::errc
     }

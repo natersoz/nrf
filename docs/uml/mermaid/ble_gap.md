@@ -48,6 +48,12 @@ namespace ble_gap {
         peripheral_preferred = 0x02
         central_preferred = 0x03
     }
+    class gap_connection_role["connection_role : uint8_t"] {
+        <<enumeration>>
+        any
+        peripheral
+        central
+    }
     class gap_timeout_reason["timeout_reason : uint8_t"] {
         <<enumeration>>
         advertising = 0
@@ -224,6 +230,7 @@ namespace ble_gap {
         +connection(operations&, connection_parameters const&)
         +operations() operations&
         +get_connection_handle() uint16_t
+        +get_role() connection_role
         +is_connected() bool
         +get_connection_parameters() connection_parameters const&
         +set_connection_parameters(connection_parameters const&)
@@ -268,12 +275,14 @@ namespace ble_gap {
         +peripheral_connection(operations&, advertising&, connection_parameters const&)
         +advertising() advertising&
         #disconnect(...) «override» : restarts advertising
+        +get_role() «override»
     }
     class gap_central_connection["central_connection"] {
         -scanning_ : scanning&
         +central_connection(operations&, scanning&, connection_parameters const&)
         +scanning() scanning&
         #disconnect(...) «override» : restarts scanning
+        +get_role() «override»
     }
 }
 namespace ble_gap_security {
@@ -397,6 +406,7 @@ gap_connection --> gap_operations : operations_
 gap_negotiation_state --> "0..1" gap_negotiation_completion_notify
 gap_connection <|-- gap_peripheral_connection
 gap_connection <|-- gap_central_connection
+gap_connection ..> gap_connection_role
 gap_peripheral_connection --> gap_advertising : advertising_
 gap_central_connection --> gap_scanning : scanning_
 sec_pairing_request *-- sec_authentication_required
