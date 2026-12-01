@@ -1,11 +1,11 @@
 # ble/ class diagrams (Mermaid)
 
-Mermaid `classDiagram` versions of the PlantUML diagrams in [`docs/uml`](../uml).
+Mermaid `classDiagram` versions of the PlantUML diagrams in [`docs/uml`](..).
 They cover every class and data type under `ble/` and `ble/service/`, and
 render directly on GitHub and in most Markdown previewers.
 
 The `ble_*.md` files are generated from
-[`docs/uml/ble_class_diagram.puml`](../uml/ble_class_diagram.puml); edit the
+[`docs/uml/ble_class_diagram.puml`](../ble_class_diagram.puml); edit the
 PlantUML file and regenerate rather than editing them by hand:
 
 ```bash

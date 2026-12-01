@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Generate the Mermaid class diagrams in docs/mermaid/ from the PlantUML class
+Generate the Mermaid class diagrams in docs/uml/mermaid/ from the PlantUML class
 diagram docs/uml/ble_class_diagram.puml.
 
 The PlantUML file is the source of truth. This script writes one Markdown file
@@ -15,11 +15,11 @@ per view (a heading, a conventions paragraph and a ```mermaid block):
 
 A view holds the elements of its namespaces plus any external types they link
 to; relationships whose ends fall in different views appear only in the PlantUML
-diagram. docs/mermaid/README.md is hand-written.
+diagram. docs/uml/mermaid/README.md is hand-written.
 
 Usage:
     scripts/puml_to_mermaid.py
-    scripts/puml_to_mermaid.py -i docs/uml/ble_class_diagram.puml -o docs/mermaid
+    scripts/puml_to_mermaid.py -i docs/uml/ble_class_diagram.puml -o docs/uml/mermaid
 
 Only the subset of PlantUML used by ble_class_diagram.puml is understood:
 packages, quoted-label element declarations with an alias ('class "x" as y'),
@@ -282,7 +282,7 @@ def main():
                         default=Path("docs/uml/ble_class_diagram.puml"),
                         help="PlantUML class diagram (default: %(default)s)")
     parser.add_argument("-o", "--output-dir", type=Path,
-                        default=Path("docs/mermaid"),
+                        default=Path("docs/uml/mermaid"),
                         help="directory for the Markdown files (default: %(default)s)")
     args = parser.parse_args()
 
