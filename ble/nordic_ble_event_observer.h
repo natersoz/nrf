@@ -75,17 +75,4 @@ void register_gap_event_observer(ble::gap::event_observer& observer);
  */
 void deregister_gap_event_observer(ble::gap::event_observer& observer);
 
-/**
- * Specialized hack to acquire 128-bit UUIDs which have not been
- * pre-registered with the Nordic softdevice.
- *
- * @param connection_handle The connection handle to re-request the GATT handle
- *                          from in order to resolve it.
- * @param gatt_handle       The attribute handle for which a 128-bit UUID was
- *                          reported by the Nordic softdevice as 'unknown'.
- *
- * @return uint32_t         NRF_SUCCESS if successful.
- */
-uint32_t gattc_uuid128_acquire(uint16_t connection_handle, uint16_t gatt_handle);
-
 } // namespace nordic

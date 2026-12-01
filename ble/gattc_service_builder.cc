@@ -109,6 +109,7 @@ std::errc service_builder::discovery_start(
     ble::gatt::service_container* const container_prev = this->service_container;
 
     this->service_container             = &svc_container;
+    this->discovery_connection          = connection_handle;
     this->discovery_handle_range.first  = gatt_handle_first;
     this->discovery_handle_range.second = gatt_handle_last;
     this->discovery_iterator            =
@@ -126,6 +127,7 @@ std::errc service_builder::discovery_start(
         // No discovery was started; restore the prior state. The client is
         // informed by the return value, not by a completion notification.
         this->service_container             = container_prev;
+        this->discovery_connection          = ble::gap::handle_invalid;
         this->discovery_handle_range.first  = ble::att::handle_invalid;
         this->discovery_handle_range.second = ble::att::handle_invalid;
         this->completion_notification       = nullptr;
@@ -149,9 +151,9 @@ void service_builder::service_discovered(
     char uuid_char_buffer[ble::att::uuid::conversion_length];
     uuid.to_chars(std::begin(uuid_char_buffer), std::end(uuid_char_buffer));
 
-    if (not this->discovery_in_progress)
+    if (not this->is_discovering(connection_handle))
     {
-        // No discovery is in progress; ignore a stray response.
+        // No discovery is in progress on this connection; ignore it.
         logger.warn("service discovered: 0x%04x: %s: not discovering",
                     gatt_handle_first, uuid_char_buffer);
         return;
@@ -282,9 +284,9 @@ void service_builder::characteristic_discovered(
     char uuid_char_buffer[ble::att::uuid::conversion_length];
     uuid.to_chars(std::begin(uuid_char_buffer), std::end(uuid_char_buffer));
 
-    if (not this->discovery_in_progress)
+    if (not this->is_discovering(connection_handle))
     {
-        // No discovery is in progress; ignore a stray response.
+        // No discovery is in progress on this connection; ignore it.
         logger.warn("characteristic discovered: 0x%04x: %s: not discovering",
                     gatt_handle_declaration, uuid_char_buffer);
         return;
@@ -400,12 +402,12 @@ void service_builder::descriptor_discovered(
     char uuid_char_buffer[ble::att::uuid::conversion_length];
     uuid.to_chars(std::begin(uuid_char_buffer), std::end(uuid_char_buffer));
 
-    if ((not this->discovery_in_progress) ||
+    if ((not this->is_discovering(connection_handle)) ||
         (this->service_container == nullptr) ||
         (this->discovery_iterator.service_container != this->service_container) ||
         (this->discovery_iterator == this->service_container->discovery_end()))
     {
-        // No descriptor discovery is in progress; ignore a stray response.
+        // No descriptor discovery is in progress on this connection.
         logger.warn("descriptor discovered: 0x%04x: %s: not discovering",
                     gatt_handle_descriptor, uuid_char_buffer);
         return;
@@ -509,9 +511,9 @@ void service_builder::attribute_discovered(
     char uuid_char_buffer[ble::att::uuid::conversion_length];
     uuid.to_chars(std::begin(uuid_char_buffer), std::end(uuid_char_buffer));
 
-    if (not this->discovery_in_progress)
+    if (not this->is_discovering(connection_handle))
     {
-        // No discovery is in progress; ignore a stray response.
+        // No discovery is in progress on this connection; ignore it.
         logger.warn("attribute discovered: 0x%04x: %s: not discovering",
                     gatt_handle_attribute, uuid_char_buffer);
         return;
@@ -569,15 +571,8 @@ void service_builder::attribute_discovered(
 
     if (response_end)
     {
-        /// @todo This is a hack for determining the last attribute within
-        /// the service container. It will be the last characteristic handle
-        /// (which is the declaration handle) +1 for the attribute handle.
-        /// There should be a better way. Find it and implement it.
-        ble::gatt::service_container::discovery_iterator disco_iter =
-           this->service_container->discovery_end();
-        --disco_iter;
-        ble::att::handle_range const range = disco_iter.handle_range();
-        uint16_t const last_attribute_handle = range.first + 1u;
+        uint16_t const last_attribute_handle =
+            this->discovery_handle_range.second;
 
         uint16_t const gatt_handle_next = gatt_handle_attribute + 1u;
         if ((gatt_handle_attribute == ble::att::handle_maximum) ||
@@ -585,7 +580,7 @@ void service_builder::attribute_discovered(
         {
             // Attribute discovery complete. This concludes attribute discovery.
             logger.debug("attribute discovery complete");
-            this->discovery_in_progress = false;
+            this->discovery_complete(ble::att::error_code::success);
         }
         else
         {
@@ -603,9 +598,26 @@ void service_builder::attribute_discovered(
                              gatt_handle_next,
                              last_attribute_handle,
                              error);
+                this->discovery_complete(ble::att::error_code::unknown);
             }
         }
     }
+}
+
+void service_builder::discovery_failed(
+    uint16_t                    connection_handle,
+    ble::att::error_code        gatt_error)
+{
+    if (not this->is_discovering(connection_handle))
+    {
+        return;
+    }
+
+    logger::instance().warn("service_builder: discovery failed: c: 0x%04x, "
+                            "error: %u", connection_handle, gatt_error);
+
+    this->discovery_complete((gatt_error == ble::att::error_code::success)
+                             ? ble::att::error_code::unknown : gatt_error);
 }
 
 void service_builder::release_services()
@@ -651,6 +663,7 @@ void service_builder::release_services()
     }
 
     this->service_container             = nullptr;
+    this->discovery_connection          = ble::gap::handle_invalid;
     this->discovery_handle_range.first  = ble::att::handle_invalid;
     this->discovery_handle_range.second = ble::att::handle_invalid;
     this->discovery_iterator            =

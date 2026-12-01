@@ -43,6 +43,7 @@ namespace nordic
  *
  *      nrf_sdh_ble_enable(&ram_start) {
  *          sd_ble_enable();
+ *          sd_ble_opt_set(BLE_GATTC_OPT_UUID_DISC)          Add discovered UUIDs
  *      }
  *  }
  */
@@ -113,6 +114,20 @@ public:
      * @return std::errc The standard error code.
      */
     std::errc set_gatt_custom_uuid_count(uint8_t uuid_count);
+
+    /**
+     * Set whether the softdevice adds the 128-bit UUIDs which are found during
+     * GATTC discovery to its table; see set_gatt_custom_uuid_count().
+     * enable() turns this on. When off, or when the table is full, 128-bit UUIDs
+     * which are not in the table are reported by discovery as the nil UUID.
+     *
+     * @note Call this only after enable(); unlike the sd_ble_cfg_set() settings
+     * this is a softdevice option which requires that BLE is enabled.
+     *
+     * @param auto_add true: add discovered UUIDs; false: do not.
+     * @return std::errc The standard error code.
+     */
+    std::errc set_gatt_uuid_auto_add(bool auto_add);
 
     /**
      * @todo I have no idea what this does.

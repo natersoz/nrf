@@ -13,55 +13,12 @@
 #include "ble/gattc_event_observer.h"
 #include "ble/gattc_operations.h"
 #include "logger.h"
-#include "project_assert.h"
-#include "nordic_error.h"
 
 #include <ble_gatt.h>
 #include <cmsis_gcc.h>
 
-#include <cstring>
-
 namespace nordic
 {
-
-struct uuid128_read_pending_t
-{
-    uint16_t connection_handle;
-    uint16_t gattc_handle;
-};
-
-static uuid128_read_pending_t uuid128_read_pending = {
-    .connection_handle  = ble::gap::handle_invalid,
-    .gattc_handle       = ble::att::handle_invalid
-};
-
-/**
- * @todo This will work fine for single connection GATT clients.
- * The struct uuid128_read_pending_t instance needs to be included somewhere in
- * the ble::gattc::connectable hierarchy so that there is one instance per
- * connection. Otherwise 2 connections attempting to acquire 128-bit UUIDs are
- * going to collide.
- */
-uint32_t gattc_uuid128_acquire(uint16_t connection_handle, uint16_t gatt_handle)
-{
-    logger& logger = logger::instance();
-
-    logger.debug("gattc_uuid128_acquire(c: 0x%04x, h: 0x%04x)",
-                 connection_handle, gatt_handle);
-
-    ASSERT(uuid128_read_pending.connection_handle == ble::gap::handle_invalid);
-    ASSERT(uuid128_read_pending.gattc_handle      == ble::att::handle_invalid);
-
-    uuid128_read_pending.connection_handle = connection_handle;
-    uuid128_read_pending.gattc_handle      = gatt_handle;
-
-    uint32_t const error_code = sd_ble_gattc_read(
-        uuid128_read_pending.connection_handle,
-        uuid128_read_pending.gattc_handle,
-        0u);
-
-    return error_code;
-}
 
 void ble_gattc_event_notify(ble::gattc::event_observer&     observer,
                             enum BLE_GATTC_EVTS             event_type,
@@ -107,64 +64,14 @@ void ble_gattc_event_notify(ble::gattc::event_observer&     observer,
     case BLE_GATTC_EVT_READ_RSP:
         // Read Response event.
         // See ble_gattc_evt_read_rsp_t.
-        if ((uuid128_read_pending.connection_handle == event_data.conn_handle) &&
-            (uuid128_read_pending.gattc_handle      == event_data.params.read_rsp.handle))
-        {
-            ble_uuid128_t uuid_128;
-            ASSERT(event_data.params.read_rsp.len >= sizeof(uuid_128.uuid128));
-            memcpy(uuid_128.uuid128,
-                   event_data.params.read_rsp.data,
-                   sizeof(uuid_128.uuid128));
-
-            uint8_t uuid_type = BLE_UUID_TYPE_VENDOR_BEGIN;
-            uint32_t error_code = sd_ble_uuid_vs_add(&uuid_128, &uuid_type);
-
-            if (error_code == NRF_SUCCESS)
-            {
-                uint16_t const connection_handle = uuid128_read_pending.connection_handle;
-                uint16_t const gattc_handle      = uuid128_read_pending.gattc_handle;
-
-                uuid128_read_pending.connection_handle = ble::gap::handle_invalid;
-                uuid128_read_pending.gattc_handle      = ble::att::handle_invalid;
-
-                /// @todo Hardcoded to primary services discovery.
-                /// This needs to be made generic by adding a functor to the
-                /// state storage struct uuid128_read_pending_t.
-                error_code = sd_ble_gattc_primary_services_discover(
-                    connection_handle, gattc_handle, nullptr);
-
-                if (error_code != NRF_SUCCESS)
-                {
-                    logger::instance().error(
-                        "sd_ble_gattc_primary_services_discover() failed: 0x%04x '%s'",
-                        error_code, nordic_error_string(error_code));
-                }
-            }
-            else
-            {
-                ASSERT(uuid128_read_pending.connection_handle == ble::gap::handle_invalid);
-                ASSERT(uuid128_read_pending.gattc_handle      == ble::att::handle_invalid);
-
-                ble::att::uuid uuid = nordic::to_att_uuid(uuid_128);
-                char uuid_char_buffer[ble::att::uuid::conversion_length];
-                uuid.to_chars(std::begin(uuid_char_buffer), std::end(uuid_char_buffer));
-
-                logger::instance().error(
-                    "sd_ble_uuid_vs_add(%s) failed: 0x%04x '%s'",
-                    uuid_char_buffer, error_code, nordic_error_string(error_code));
-            }
-        }
-        else
-        {
-            observer.read_response(
-                event_data.conn_handle,
-                nordic::to_att_error_code(event_data.gatt_status),
-                event_data.error_handle,
-                event_data.params.read_rsp.handle,
-                event_data.params.read_rsp.data,
-                event_data.params.read_rsp.offset,
-                event_data.params.read_rsp.len);
-        }
+        observer.read_response(
+            event_data.conn_handle,
+            nordic::to_att_error_code(event_data.gatt_status),
+            event_data.error_handle,
+            event_data.params.read_rsp.handle,
+            event_data.params.read_rsp.data,
+            event_data.params.read_rsp.offset,
+            event_data.params.read_rsp.len);
         break;
 
     case BLE_GATTC_EVT_CHAR_VALS_READ_RSP:

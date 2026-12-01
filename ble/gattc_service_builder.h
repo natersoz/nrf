@@ -11,6 +11,7 @@
 #include "ble/gatt_descriptors.h"
 #include "ble/gattc_discovery_observer.h"
 #include "ble/gattc_operations.h"
+#include "ble/gap_types.h"
 
 #include <iterator>
 #include <utility>
@@ -60,7 +61,7 @@ public:
          * @param ble::att::error_code
          *        ble::att::error_code::success if successful.
          *        ble::att::error_code::unknown if a discovery request could
-         *        not be issued to the BLE stack.
+         *        not be issued to the BLE stack or ended without a response.
          *        Otherwise the ATT error which ended service discovery.
          */
         virtual void notify(ble::att::error_code error) = 0;
@@ -78,6 +79,7 @@ public:
     : ble::gattc::discovery_observer(),
       service_discovery(operations),
       service_container(nullptr),
+      discovery_connection(ble::gap::handle_invalid),
       discovery_handle_range(ble::att::handle_invalid, ble::att::handle_invalid),
       discovery_iterator(),
       descriptor_handle_range(ble::att::handle_invalid, ble::att::handle_invalid),
@@ -178,6 +180,10 @@ public:
         ble::att::uuid const&       uuid,
         bool                        response_end) override;
 
+    virtual void discovery_failed(
+        uint16_t                    connection_handle,
+        ble::att::error_code        gatt_error) override;
+
     /**
      * Return all services, characteristics and descriptors held by the
      * service container populated by discover_services() to their free lists
@@ -188,6 +194,13 @@ public:
      * service_builder. Nodes are returned to the free lists unconditionally.
      */
     void release_services();
+
+    /// @return true if discovery is in progress on the connection.
+    bool is_discovering(uint16_t conn_handle) const
+    {
+        return this->discovery_in_progress &&
+               (this->discovery_connection == conn_handle);
+    }
 
     struct gatt_free_list {
         ble::gatt::service_list_type    services;
@@ -200,6 +213,9 @@ public:
 private:
     ble::gattc::discovery_operations&                   service_discovery;
     ble::gatt::service_container*                       service_container;
+
+    /// The connection on which discovery was started.
+    uint16_t                                            discovery_connection;
     std::pair<uint16_t, uint16_t>                       discovery_handle_range;
     ble::gatt::service_container::discovery_iterator    discovery_iterator;
 

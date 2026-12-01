@@ -60,6 +60,24 @@ void deregister_gap_event_observer(ble::gap::event_observer& observer)
     }
 }
 
+/// Inform the service builders that discovery on the connection has failed.
+static void discovery_failed_notify(uint16_t connection_handle)
+{
+    for (auto iter  = ble_connectable_container.begin();
+              iter != ble_connectable_container.end(); )
+    {
+        // Increment the iterator prior to using it.
+        ble::profile::connectable& connectable = *iter;
+        ++iter;
+
+        if (connectable.gattc.service_builder)
+        {
+            connectable.gattc.service_builder->discovery_failed(
+                connection_handle, ble::att::error_code::unknown);
+        }
+    }
+}
+
 static void nordic_ble_event_handler(ble_evt_t const *ble_event, void *context)
 {
     ble::profile::connectable::container* container =
@@ -112,6 +130,14 @@ static void nordic_ble_event_handler(ble_evt_t const *ble_event, void *context)
         enum BLE_GATTC_EVTS const gattc_event =
             static_cast<enum BLE_GATTC_EVTS>(ble_event->header.evt_id);
 
+        ble_gattc_evt_t const& gattc_data = ble_event->evt.gattc_evt;
+
+        if (gattc_event == BLE_GATTC_EVT_TIMEOUT)
+        {
+            // After an ATT timeout there are no further GATTC responses.
+            discovery_failed_notify(gattc_data.conn_handle);
+        }
+
         for (auto iter  = ble_connectable_container.begin();
                   iter != ble_connectable_container.end(); )
         {
@@ -137,11 +163,16 @@ static void nordic_ble_event_handler(ble_evt_t const *ble_event, void *context)
             }
             else
             {
-                if (connectable.gattc.service_builder)
+                // Only the discovery which made the request receives the
+                // response.
+                if (connectable.gattc.service_builder &&
+                    connectable.gattc.service_builder->is_discovering(
+                        gattc_data.conn_handle))
                 {
                     ble_discovery_response(*connectable.gattc.service_builder,
                                            gattc_event,
                                            ble_event->evt.gattc_evt);
+                    break;
                 }
             }
         }

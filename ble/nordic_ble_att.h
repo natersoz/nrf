@@ -18,12 +18,14 @@ namespace nordic
 
 /**
  * Convert the Nordic ble_uuid_t type to ble::att::uuid type.
- * @note The softdevice function sd_ble_uuid_vs_add() must have previously been
- * called in order for this function to work properly.
+ * @note A 128-bit uuid must be in the softdevice table in order to be converted:
+ * added by sd_ble_uuid_vs_add() or by GATTC discovery;
+ * @see nordic::ble_stack::set_gatt_uuid_auto_add().
  *
  * @param uuid The Nordic uuid abbreviated type.
  *
- * @return ble::att::uuid The generic uuid type.
+ * @return ble::att::uuid The generic uuid type. The nil uuid if the uuid is not
+ *                        known to the softdevice (BLE_UUID_TYPE_UNKNOWN).
  */
 ble::att::uuid to_att_uuid(ble_uuid_t const& uuid);
 

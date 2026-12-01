@@ -23,13 +23,25 @@ ble::att::uuid to_att_uuid(ble_uuid_t const& nrf_uuid)
 
     ble::att::uuid uuid;
     uint8_t uuid_len = 0u;
-    sd_ble_uuid_encode(&nrf_uuid, &uuid_len, uuid.data);
+    uint32_t const error_code =
+        sd_ble_uuid_encode(&nrf_uuid, &uuid_len, uuid.data);
+
+    if (error_code != NRF_SUCCESS)
+    {
+        // BLE_UUID_TYPE_UNKNOWN cannot be encoded. The 128-bit UUID is not in
+        // the softdevice table, most likely because the table is full.
+        logger::instance().warn("to_att_uuid(type: %u): unknown UUID: 0x%04x",
+                                nrf_uuid.type, error_code);
+        return ble::att::uuid();
+    }
+
     return uuid.reverse();
 }
 
 ble::att::uuid to_att_uuid(ble_uuid128_t const& nrf_uuid)
 {
-    return ble::att::uuid(nrf_uuid.uuid128);
+    // Nordic stores the 128-bit uuid little endian.
+    return ble::att::uuid(nrf_uuid.uuid128).reverse();
 }
 
 ble_uuid128_t from_att_uuid_128(ble::att::uuid const& att_uuid)

@@ -395,29 +395,55 @@ definitely determine that it was on your side of the code; not theirs.
 
 Nordic Softdevice Service Discovery
 -----------------------------------
-The softdevice does not provide a direct means for performing service discovery
-for 128-bit UUIDs. Based on the softdevice, the 128-bit UUIDs need to be defined
-ahead of time using `sd_ble_uuid_vs_add()`.
+The softdevice represents a 128-bit UUID as an index into a table of 128-bit base
+UUIDs and a 16-bit short UUID (little-endian bytes 12 and 13 of the full UUID).
+UUIDs which differ only in the short UUID share one table entry. A UUID whose base
+is not in the table is reported by discovery with the type `BLE_UUID_TYPE_UNKNOWN`
+and its value is not available.
 
-There is a work-around which allows generic service discovery on the Nordic
-Softdevice:
+By default the base must be added ahead of time using `sd_ble_uuid_vs_add()`.
 
-If after calling `sd_ble_gattc_primary_services_discover()` response you
-receive the response with the uuid type `BLE_UUID_TYPE_UNKNOWN` then you can
-get the full 128-bit UUID by issuing `sd_ble_gattc_read()` (raw GATTC READ
-command) on the very same handle.
+This section applies to the softdevices of SDK 17.1.0: S132 7.3 and S140 7.2.
 
-The Response contains the full 128-bit Service UUID in the
-`gattc_evt.params.read_rsp` structure).
+### Automatic insertion of discovered UUIDs
 
-At this point call `sd_ble_uuid_vs_add()` call followed by repeated
-`sd_ble_gattc_primary_services_discover()` (on the same start handle) which will
-return the correct `BLE_UUID_TYPE_VENDOR_BEGIN` type and 16-bit short Service
-UUID in the response.
+The option `ble_gattc_opt_uuid_disc_t::auto_add_vs_enable` makes the softdevice add
+the 128-bit UUIDs that it finds to its table. It applies to primary service,
+relationship (included service), characteristic and descriptor discovery. The full
+UUID is then obtained by `sd_ble_uuid_encode()`; see `nordic::to_att_uuid()`.
 
-The drawback of this solution is that there are exactly two more
-command-response GATT messages which makes Service Discovery longer by at
-least 4 connection intervals per unknown 128-bit UUID entries.
+The option is off by default. `nordic::ble_stack::enable()` turns it on by calling
+`set_gatt_uuid_auto_add(true)`, which calls `sd_ble_opt_set()` with
+`BLE_GATTC_OPT_UUID_DISC` once `sd_ble_enable()` has succeeded.
+
+No additional GATT requests are made by the application.
+
+### When the table is full
+
+A UUID whose base does not fit is reported as `BLE_UUID_TYPE_UNKNOWN`.
+`nordic::to_att_uuid()` logs a warning and returns the nil UUID. The item is passed
+to the `ble::gattc::discovery_observer` with `ble::att::error_code::success` and a
+UUID for which `uuid.is_nil()` is true: it exists, but its UUID is not known.
+Discovery continues.
+
++ The table size is set by `nordic::ble_stack::set_gatt_custom_uuid_count()`, called
+  after `init()` and before `enable()`. `init()` sets it to 8. The softdevice
+  default is 10 and the maximum is 254. A larger table uses more softdevice RAM;
+  `enable()` logs the minimum RAM start address which is required.
++ The table is shared with the UUIDs added by the local GATT server and by
+  `preload_custom_uuid()`. Add these prior to performing discovery, since UUIDs
+  discovered on a peer could otherwise fill the table.
++ Entries are not removed upon disconnect. A central which connects to many
+  different peers will accumulate entries.
+
+### Previous work-around
+
+Prior versions of this code acquired an unknown service UUID by issuing
+`sd_ble_gattc_read()` on the service declaration handle, passing the result to
+`sd_ble_uuid_vs_add()` and then repeating
+`sd_ble_gattc_primary_services_discover()` from the same handle. It did not apply to
+characteristics and descriptors, and it added two command-response GATT messages (at
+least 4 connection intervals) per unknown UUID base. It has been removed.
 
 Reference Link:
 https://devzone.nordicsemi.com/f/nordic-q-a/3656/s130-custom-uuid-service-discovery/13264#13264

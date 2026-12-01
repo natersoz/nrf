@@ -151,7 +151,12 @@ std::errc ble_stack::enable()
     }
 
     ASSERT(error_code == NRF_SUCCESS);
-    return nordic_to_system_error(error_code);
+    if (error_code != NRF_SUCCESS)
+    {
+        return nordic_to_system_error(error_code);
+    }
+
+    return this->set_gatt_uuid_auto_add(true);
 }
 
 std::errc ble_stack::disable()
@@ -282,6 +287,23 @@ std::errc ble_stack::set_gatt_custom_uuid_count(uint8_t uuid_count)
     {
         logger::instance().error("set_gatt_custom_uuid_count(): failed: %u",
                                  error_code);
+    }
+
+    return nordic_to_system_error(error_code);
+}
+
+std::errc ble_stack::set_gatt_uuid_auto_add(bool auto_add)
+{
+    ble_opt_t ble_opt;
+    memset(&ble_opt, 0, sizeof(ble_opt));
+
+    ble_opt.gattc_opt.uuid_disc.auto_add_vs_enable = auto_add ? 1u : 0u;
+    uint32_t const error_code = sd_ble_opt_set(BLE_GATTC_OPT_UUID_DISC,
+                                               &ble_opt);
+    if (error_code != NRF_SUCCESS)
+    {
+        logger::instance().error("set_gatt_uuid_auto_add(%u): failed: %u",
+                                 auto_add, error_code);
     }
 
     return nordic_to_system_error(error_code);

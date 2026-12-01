@@ -524,3 +524,103 @@ TEST_F(ServiceBuilderTest, ResponsesAfterCompletionAreIgnored)
     }
     EXPECT_EQ(completion.count, 1u);
 }
+
+TEST_F(ServiceBuilderTest, EmptyServiceResponseStartsCharacteristics)
+{
+    ASSERT_EQ(builder.discover_services(connection_handle, container,
+                                        ble::att::handle_minimum,
+                                        ble::att::handle_maximum, &completion),
+              std::errc(0));
+
+    // The last service ends below 0xffff: the next request finds nothing.
+    builder.service_discovered(connection_handle, success, 0u,
+                               0x0001u, 0x0005u, ble::att::uuid(0x1800u), true);
+    ASSERT_EQ(operations.requests.back(),
+              (request{request_type::services, 0x0006u, 0xffffu}));
+
+    builder.service_discovered(connection_handle, not_found, 0x0006u,
+        ble::att::handle_maximum, ble::att::handle_maximum,
+        ble::att::uuid(), true);
+
+    EXPECT_EQ(operations.requests.back(),
+              (request{request_type::characteristics, 0x0001u, 0xffffu}));
+    EXPECT_EQ(std::distance(container.begin(), container.end()), 1);
+}
+
+TEST_F(ServiceBuilderTest, DiscoveryFailedNotifiesOnce)
+{
+    discover_services();
+    ASSERT_TRUE(builder.is_discovering(connection_handle));
+
+    builder.discovery_failed(connection_handle, ble::att::error_code::unknown);
+    EXPECT_FALSE(builder.is_discovering(connection_handle));
+    EXPECT_EQ(completion.count, 1u);
+    EXPECT_EQ(completion.error, ble::att::error_code::unknown);
+
+    builder.discovery_failed(connection_handle, ble::att::error_code::unknown);
+    EXPECT_EQ(completion.count, 1u);
+
+    // Discovery may be started again.
+    builder.release_services();
+    discover_services();
+    EXPECT_TRUE(builder.is_discovering(connection_handle));
+}
+
+TEST_F(ServiceBuilderTest, DiscoveryFailedNeverReportsSuccess)
+{
+    discover_services();
+    builder.discovery_failed(connection_handle, success);
+    EXPECT_EQ(completion.count, 1u);
+    EXPECT_EQ(completion.error, ble::att::error_code::unknown);
+}
+
+TEST_F(ServiceBuilderTest, OtherConnectionsAreIgnored)
+{
+    uint16_t const other = connection_handle + 1u;
+    ble::gatt::properties const read(ble::gatt::properties::read);
+
+    discover_services();
+    EXPECT_FALSE(builder.is_discovering(other));
+
+    size_t const requests = operations.requests.size();
+    builder.service_discovered(other, success, 0u, 0x0020u, 0x0030u,
+                               ble::att::uuid(0x1801u), true);
+    builder.characteristic_discovered(other, success, 0u, 0x0002u, 0x0003u,
+                                      ble::att::uuid(0x2a00u), read, true);
+    builder.attribute_discovered(other, not_found, 0x0001u,
+        ble::att::handle_maximum, ble::att::uuid(), true);
+    builder.discovery_failed(other, ble::att::error_code::unknown);
+
+    EXPECT_EQ(operations.requests.size(), requests);
+    EXPECT_EQ(std::distance(container.begin(), container.end()), 2);
+    EXPECT_TRUE(container.front().characteristic_list.empty());
+
+    discover_characteristics();
+    size_t const descriptor_requests = operations.requests.size();
+    builder.descriptor_discovered(other, success, 0u, 0x0009u,
+        ble::att::uuid(ble::gatt::descriptor_type::cccd), true);
+
+    EXPECT_EQ(operations.requests.size(), descriptor_requests);
+    EXPECT_TRUE(characteristic_at(1u, 0u).descriptor_list.empty());
+    EXPECT_EQ(completion.count, 0u);
+    EXPECT_TRUE(builder.is_discovering(connection_handle));
+}
+
+TEST_F(ServiceBuilderTest, AttributeDiscoveryCompletes)
+{
+    ASSERT_EQ(builder.discover_attributes(connection_handle, container,
+                                          0x0001u, 0x0010u, &completion),
+              std::errc(0));
+
+    builder.attribute_discovered(connection_handle, success, 0u, 0x0004u,
+                                 ble::att::uuid(0x2800u), true);
+    EXPECT_EQ(operations.requests.back(),
+              (request{request_type::attributes, 0x0005u, 0x0010u}));
+    EXPECT_EQ(completion.count, 0u);
+
+    builder.attribute_discovered(connection_handle, not_found, 0x0005u,
+        ble::att::handle_maximum, ble::att::uuid(), true);
+    EXPECT_EQ(completion.count, 1u);
+    EXPECT_EQ(completion.error, success);
+    EXPECT_FALSE(builder.is_discovering(connection_handle));
+}
