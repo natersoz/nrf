@@ -62,7 +62,7 @@ ble_uuid128_t from_att_uuid_128(ble::att::uuid const& att_uuid)
 
 ble_uuid_t from_att_uuid_16(ble::att::uuid const& uuid)
 {
-    ASSERT(uuid.is_ble());
+    ASSERT(uuid.is_ble() && (uuid.get_u32() <= UINT16_MAX));
 
     ble_uuid_t const nrf_uuid = {
         .uuid = uuid.get_u16(),

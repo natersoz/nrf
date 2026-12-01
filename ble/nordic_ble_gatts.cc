@@ -52,7 +52,9 @@ static uint8_t nordic_service_type(ble::gatt::attribute_type attr_type)
  */
 static ble_uuid_t nordic_uuid_type(ble::att::uuid const &uuid)
 {
-    if (uuid.is_ble())
+    // Nordic's short UUID is 16 bits. A 32-bit Bluetooth SIG UUID must be
+    // registered in its 128-bit form, as for a vendor specific UUID.
+    if (uuid.is_ble() && (uuid.get_u32() <= UINT16_MAX))
     {
         return from_att_uuid_16(uuid);
     }
@@ -180,12 +182,122 @@ static ble_gatts_char_pf_t nordic_presentation_descriptor(
     }
 }
 
+/// Permissions: the operation is not allowed.
+static constexpr ble_gap_conn_sec_mode_t const access_none = { .sm = 0u, .lv = 0u };
+
+/// Permissions: the operation is allowed without security.
+/// @todo These get changed once SM is better understood.
+static constexpr ble_gap_conn_sec_mode_t const access_open = { .sm = 1u, .lv = 1u };
+
+static ble_gap_conn_sec_mode_t read_permission(uint16_t property_bits)
+{
+    return (property_bits & ble::gatt::properties::read) ? access_open
+                                                         : access_none;
+}
+
+static ble_gap_conn_sec_mode_t write_permission(uint16_t property_bits)
+{
+    uint16_t constexpr const write_bits =
+        ble::gatt::properties::write                    |
+        ble::gatt::properties::write_without_response   |
+        ble::gatt::properties::write_with_signature     |
+        ble::gatt::properties::write_reliable;
+
+    return (property_bits & write_bits) ? access_open : access_none;
+}
+
 /**
- * Add the service characteristic to the GATT sever using the Nordic softdevice.
+ * Find the handle of a descriptor of the most recently added characteristic.
+ * Used for descriptors which the softdevice creates without returning a handle.
+ *
+ * @param value_handle The characteristic value handle.
+ * @param uuid_16      The descriptor UUID.
+ *
+ * @return uint16_t The descriptor handle; ble::att::handle_invalid if not found.
+ */
+static uint16_t find_descriptor_handle(uint16_t value_handle, uint16_t uuid_16)
+{
+    ble_uuid_t uuid;
+    for (uint16_t handle = value_handle + 1u;
+         sd_ble_gatts_attr_get(handle, &uuid, nullptr) == NRF_SUCCESS; ++handle)
+    {
+        if ((uuid.type == BLE_UUID_TYPE_BLE) && (uuid.uuid == uuid_16))
+        {
+            return handle;
+        }
+    }
+
+    return ble::att::handle_invalid;
+}
+
+/**
+ * Add a descriptor, which is not one of those that the softdevice adds along
+ * with the characteristic, to the most recently added characteristic.
+ *
+ * @return uint32_t The Nordic error code.
+ */
+static uint32_t gatts_descriptor_add(uint16_t               value_handle,
+                                     ble::gatt::attribute&  descriptor)
+{
+    logger &logger = logger::instance();
+
+    uint16_t const uuid_16 = static_cast<uint16_t>(descriptor.decl.attribute_type);
+    uint16_t const property_bits = descriptor.decl.properties.get();
+
+    // The softdevice may access the data directly. Use the const accessor to
+    // determine whether there is any; the non-const accessor logs its absence.
+    ble::gatt::attribute const& descriptor_const = descriptor;
+    bool const has_data = (descriptor_const.data_pointer() != nullptr);
+
+    ble_uuid_t const nordic_uuid = {
+        .uuid = uuid_16,
+        .type = BLE_UUID_TYPE_BLE
+    };
+
+    uint8_t const value_location = has_data ? BLE_GATTS_VLOC_USER
+                                            : BLE_GATTS_VLOC_STACK;
+
+    ble_gatts_attr_md_t const metadata = {
+        .read_perm  = read_permission(property_bits),
+        .write_perm = write_permission(property_bits),
+        .vlen       = descriptor.data_length_is_variable(),
+        .vloc       = value_location,
+        .rd_auth    = false,
+        .wr_auth    = false,
+    };
+
+    ble_gatts_attr_t const attribute = {
+        .p_uuid     = &nordic_uuid,
+        .p_attr_md  = &metadata,
+        .init_len   = descriptor.data_length(),
+        .init_offs  = 0u,
+        .max_len    = descriptor.data_length_max(),
+        .p_value    = has_data ? static_cast<uint8_t*>(descriptor.data_pointer())
+                               : nullptr,
+    };
+
+    uint16_t handle = ble::att::handle_invalid;
+    uint32_t const error = sd_ble_gatts_descriptor_add(value_handle, &attribute, &handle);
+
+    if (error == NRF_SUCCESS)
+    {
+        descriptor.decl.handle = handle;
+        logger.debug("descriptor 0x%04x handle: 0x%04x", uuid_16, handle);
+    }
+    else
+    {
+        logger.error("sd_ble_gatts_descriptor_add(0x%04x) failed: %u", uuid_16, error);
+    }
+
+    return error;
+}
+
+/**
+ * Add the service characteristic to the GATT server using the Nordic softdevice.
  *
  * @param service_handle The service handle.
  * @param [inout] characteristic The characteristic.
- * The following elements are ports of the characteristic class are modified:
+ * The following elements of the characteristic class are modified:
  * - The handle for the characteristic attribute value.
  * - The handles for the characteristic descriptors.
  * - The data pointer from the characteristic attribute is given to the
@@ -232,6 +344,45 @@ static uint32_t gatts_characteristic_add(uint16_t service_handle,
     uint16_t const property_bits    = characteristic.decl.properties.get();
     ble_gatts_char_pf_t const pf    = nordic_presentation_descriptor(presd);
 
+    // The softdevice creates the CCCD and SCCD according to the properties.
+    bool const has_cccd = bool(property_bits & (ble::gatt::properties::notify |
+                                                ble::gatt::properties::indicate));
+    bool const has_sccd = bool(property_bits & ble::gatt::properties::broadcast);
+
+    if (has_cccd != (cccd != nullptr))
+    {
+        logger.warn("characteristic 0x%04x: properties: 0x%04x, cccd: %u",
+                    characteristic.uuid.get_u16(), property_bits, cccd != nullptr);
+    }
+
+    if (has_sccd != (sccd != nullptr))
+    {
+        logger.warn("characteristic 0x%04x: properties: 0x%04x, sccd: %u",
+                    characteristic.uuid.get_u16(), property_bits, sccd != nullptr);
+    }
+
+    // If not specified, the permissions of these descriptors are derived from
+    // those of the characteristic value. A CCCD must be writable even though
+    // the value may not be.
+    ble_gatts_attr_md_t const configuration_metadata = {
+        .read_perm  = access_open,
+        .write_perm = access_open,
+        .vlen       = false,
+        .vloc       = BLE_GATTS_VLOC_STACK,
+        .rd_auth    = false,
+        .wr_auth    = false,
+    };
+
+    ble_gatts_attr_md_t const user_description_metadata = {
+        .read_perm  = access_open,
+        .write_perm = (property_bits & ble::gatt::properties::write_aux)
+                      ? access_open : access_none,
+        .vlen       = false,
+        .vloc       = BLE_GATTS_VLOC_STACK,
+        .rd_auth    = false,
+        .wr_auth    = false,
+    };
+
     constexpr uint16_t const u16_zero   = 0u;
     constexpr uint8_t  const vloc_stack = BLE_GATTS_VLOC_STACK;
     constexpr uint8_t  const vloc_user  = BLE_GATTS_VLOC_USER;
@@ -244,17 +395,15 @@ static uint32_t gatts_characteristic_add(uint16_t service_handle,
         .char_user_desc_size        = userd ? userd->user_string_length : u16_zero,
         .p_char_pf                  = presd ? &pf : nullptr,
 
-        /// @todo These get changed once SM is better understood.
-        /// For now the defaults will work properly.
-        .p_user_desc_md             = nullptr,  ///< metadata for 0x2901 user_descr
-        .p_cccd_md                  = nullptr,  ///< metadata for 0x2902 cccd
-        .p_sccd_md                  = nullptr,  ///< metadata for 0x2903 sccd
+        // Metadata for 0x2901 user_descr, 0x2902 cccd, 0x2903 sccd.
+        .p_user_desc_md             = userd    ? &user_description_metadata : nullptr,
+        .p_cccd_md                  = has_cccd ? &configuration_metadata    : nullptr,
+        .p_sccd_md                  = has_sccd ? &configuration_metadata    : nullptr,
     };
 
     ble_gatts_attr_md_t const attribute_metadata = {
-        /// @todo These get changed once SM is better understood.
-        .read_perm                  = { .sm = 1u, .lv = 1u },   ///< @todo SM
-        .write_perm                 = { .sm = 1u, .lv = 1u },   ///< @todo SM
+        .read_perm                  = read_permission(property_bits),
+        .write_perm                 = write_permission(property_bits),
         .vlen                       = characteristic.data_length_is_variable(),
         .vloc                       = (characteristic.data_pointer() == nullptr) ?
                                       vloc_stack : vloc_user,
@@ -276,6 +425,8 @@ static uint32_t gatts_characteristic_add(uint16_t service_handle,
     };
 
     ble_gatts_char_handles_t gatt_handles;
+    memset(&gatt_handles, 0, sizeof(gatt_handles));
+
     uint32_t const error = sd_ble_gatts_characteristic_add(service_handle,
                                                            &characteristic_metadata,
                                                            &characteristic_attribute_value,
@@ -289,8 +440,10 @@ static uint32_t gatts_characteristic_add(uint16_t service_handle,
     }
     else
     {
+        // The handles were not assigned.
         logger.error("sd_ble_gatts_characteristic_add(%s) failed: %u",
                      uuid_char_buffer, error);
+        return error;
     }
 
     characteristic.decl.handle  = gatt_handles.value_handle - 1u;
@@ -314,6 +467,53 @@ static uint32_t gatts_characteristic_add(uint16_t service_handle,
     {
         logger.debug("sccd  handle: 0x%04x", gatt_handles.sccd_handle);
         sccd->decl.handle = gatt_handles.sccd_handle;
+    }
+
+    if (presd)
+    {
+        // The softdevice does not return the handle of this descriptor.
+        presd->decl.handle = find_descriptor_handle(
+            gatt_handles.value_handle,
+            static_cast<uint16_t>(
+                ble::gatt::attribute_type::characteristic_presentation_format));
+        logger.debug("presd handle: 0x%04x", presd->decl.handle);
+    }
+
+    // Add the remaining descriptors.
+    for (ble::gatt::attribute &node : characteristic.descriptor_list)
+    {
+        uint32_t descriptor_error = NRF_SUCCESS;
+
+        switch (node.decl.attribute_type)
+        {
+        case ble::gatt::attribute_type::characteristic_user_description:
+        case ble::gatt::attribute_type::client_characteristic_configuration:
+        case ble::gatt::attribute_type::server_characteristic_configuration:
+        case ble::gatt::attribute_type::characteristic_presentation_format:
+            // Added with the characteristic.
+            break;
+
+        case ble::gatt::attribute_type::characteristic_extended_properties:
+            // Added by the softdevice according to the extended properties.
+            node.decl.handle = find_descriptor_handle(
+                gatt_handles.value_handle,
+                static_cast<uint16_t>(
+                    ble::gatt::attribute_type::characteristic_extended_properties));
+            break;
+
+        case ble::gatt::attribute_type::undefined:
+            logger.warn("descriptor of undefined type is not added");
+            break;
+
+        default:
+            descriptor_error = gatts_descriptor_add(gatt_handles.value_handle, node);
+            break;
+        }
+
+        if (descriptor_error != NRF_SUCCESS)
+        {
+            return descriptor_error;
+        }
     }
 
     return error;
