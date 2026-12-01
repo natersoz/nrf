@@ -7,18 +7,17 @@
 #include <nrf_sdh.h>
 #include <nrf_sdh_ble.h>
 
+#include "ble/att.h"
 #include "ble/nordic_ble_event_strings.h"
+#include "ble/nordic_ble_stack_observer.h"
 #include "section_macros.h"
 #include "logger.h"
 #include "project_assert.h"
 
 #include <cstdint>
 
-/// @todo reconcile Nordic GATT MTU max size with nordic::ble::stack
-/// and ble::att::mtu_length_maximum
-/// Here setting it to 252 for alignment (should not be necessary).
-/// @see github issue #22 GATT MTU size needs reconciled.
-constexpr size_t const gatt_mtu_size_max = 252u;
+/// The largest MTU that nordic::ble_stack::set_mtu_max_size() allows.
+constexpr size_t const gatt_mtu_size_max = ble::att::mtu_length_maximum;
 
 // Use an native type as a backing store for the event type.
 // This will guarantee portable proper alignment.
@@ -29,6 +28,14 @@ constexpr size_t const event_buffer_byte_size =
 
 constexpr size_t const event_buffer_size =
     (event_buffer_byte_size / sizeof(event_buffer_type_t)) + 1u;
+
+/// BLE events may only be retrieved while the softdevice has BLE enabled.
+static bool volatile is_ble_enabled = false;
+
+void nordic::ble_stack_observer_enable(bool enable)
+{
+    is_ble_enabled = enable;
+}
 
 /**
  * Notify BLE observers registered in linker section .sdh_ble_observers
@@ -74,6 +81,14 @@ static void event_notify(ble_evt_t const* ble_event_ptr)
 static void nordic_stack_event_handler(void* context)
 {
     (void) context;
+
+    if (not is_ble_enabled)
+    {
+        // The softdevice event interrupt is enabled prior to BLE and is shared
+        // with SoC events.
+        return;
+    }
+
     logger& logger = logger::instance();
 
     /// @todo Consider making this static, global to this module.
@@ -81,6 +96,7 @@ static void nordic_stack_event_handler(void* context)
 
     ble_evt_t const* ble_event_ptr = reinterpret_cast<ble_evt_t const*>(ble_event_buffer);
 
+    // Any error ends the loop. Repeating the call would produce the same error.
     for (;;)
     {
         // sd_ble_evt_get() replaces the buffer length with the event length,
@@ -113,14 +129,14 @@ static void nordic_stack_event_handler(void* context)
                 "nordic_stack_event_handler(): buffer too small: 0x%p, %u / %u",
                 ble_event_buffer, sizeof(ble_event_buffer), ble_event_len);
             ASSERT(0);
-            break;
+            return;
 
         case NRF_ERROR_INVALID_ADDR:
             logger.error(
                 "nordic_stack_event_handler(): alignment error: 0x%p, %u",
                 ble_event_buffer, sizeof(ble_event_buffer));
             ASSERT(0);
-            break;
+            return;
 
         default:
             // Unknown event_result code.
@@ -128,7 +144,7 @@ static void nordic_stack_event_handler(void* context)
                 "nordic_stack_event_handler(): event result code: %u 0x%x",
                 event_result, event_result);
             ASSERT(0);
-            break;
+            return;
         }
     }
 }

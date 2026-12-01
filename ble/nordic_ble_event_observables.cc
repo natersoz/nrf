@@ -294,10 +294,16 @@ static void nordic_ble_event_handler(ble_evt_t const *ble_event, void *context)
     }
 }
 
+// The linker sorts the observers by section name. The suffix is the priority,
+// [0, NRF_SDH_BLE_OBSERVER_PRIO_LEVELS - 1], where 0 is notified first. Use the
+// lowest priority so that the SDK modules (ble_conn_state, peer_manager) have
+// processed the event before the application is notified of it.
+static_assert(NRF_SDH_BLE_OBSERVER_PRIO_LEVELS == 4);
+
 // For whatever reason clang-tidy is not accepting the reason in parens.
 // NOLINTNEXTLINE clang-diagnostic-unused-const-variable
 static nrf_sdh_ble_evt_observer_t sdh_ble_event_observer
-    IN_SECTION(".sdh_ble_observers") =
+    IN_SECTION(".sdh_ble_observers3") =
 {
     .handler    = nordic_ble_event_handler,
     .p_context  = &ble_connectable_container

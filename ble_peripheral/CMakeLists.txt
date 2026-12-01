@@ -110,6 +110,7 @@ target_sources(ble_peripheral PRIVATE
     ${PROJECT_ROOT}/nordic/nordic_error.cc
     ${PROJECT_ROOT}/ble/nordic_req_observable.cc
     ${PROJECT_ROOT}/ble/nordic_soc_observable.cc
+    ${PROJECT_ROOT}/ble/nordic_soc_stack_observer.cc
     ${PROJECT_ROOT}/ble/nordic_state_observable.cc
     ${PROJECT_ROOT}/ble/service/battery_service.cc
     ${PROJECT_ROOT}/ble/service/custom_uuid.cc

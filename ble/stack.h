@@ -22,7 +22,7 @@ struct stack
         {
         }
 
-        uint8_t att_mtu_maximum_length;
+        ble::att::length_t att_mtu_maximum_length;
     };
 
     struct version

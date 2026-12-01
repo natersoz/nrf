@@ -4,6 +4,7 @@
  */
 
 #include "ble/nordic_ble_stack.h"
+#include "ble/nordic_ble_stack_observer.h"
 #include "ble/att.h"
 #include "project_assert.h"
 #include "std_error.h"
@@ -156,11 +157,13 @@ std::errc ble_stack::enable()
         return nordic_to_system_error(error_code);
     }
 
+    nordic::ble_stack_observer_enable(true);
     return this->set_gatt_uuid_auto_add(true);
 }
 
 std::errc ble_stack::disable()
 {
+    nordic::ble_stack_observer_enable(false);
     uint32_t error_code = sd_softdevice_disable();
     return nordic_to_system_error(error_code);
 }
@@ -174,6 +177,17 @@ bool ble_stack::is_enabled() const
 
 std::errc ble_stack::set_mtu_max_size(ble::att::length_t mtu_max_size)
 {
+    // The BLE event buffer is sized for mtu_length_maximum.
+    if ((mtu_max_size < ble::att::mtu_length_minimum) ||
+        (mtu_max_size > ble::att::mtu_length_maximum))
+    {
+        logger::instance().error("set_mtu_max_size(%u): not in [%u, %u]",
+                                 mtu_max_size,
+                                 ble::att::mtu_length_minimum,
+                                 ble::att::mtu_length_maximum);
+        return std::errc::invalid_argument;
+    }
+
     ble_cfg_t ble_cfg;
     memset(&ble_cfg, 0, sizeof(ble_cfg));
 
