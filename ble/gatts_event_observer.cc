@@ -11,6 +11,8 @@
 #include "logger.h"
 #include "project_assert.h"
 
+#include <algorithm>
+
 namespace ble
 {
 namespace gatts
@@ -115,7 +117,6 @@ void event_observer::read_authorization_request(uint16_t      connection_handle,
                                                 uint16_t      attribute_handle,
                                                 att::length_t offset)
 {
-    (void)attribute_handle;
     (void)offset;
     ble::profile::connectable* connectable = this->get_connectable();
     if (not connectable)
@@ -130,7 +131,11 @@ void event_observer::read_authorization_request(uint16_t      connection_handle,
         return;
     }
 
-    /// @todo implementation
+    // The peer must be answered. By default deny the request.
+    connectable->gatts.operations->read_authorize_reply(
+        connection_handle, attribute_handle,
+        att::error_code::insufficient_authorization,
+        false, 0u, 0u, nullptr);
 }
 
 // BLE_GATTS_EVT_RW_AUTHORIZE_REQUEST
@@ -142,8 +147,6 @@ void event_observer::write_authorization_request(uint16_t      connection_handle
                                                  att::length_t length,
                                                  void const*   data)
 {
-    (void)attribute_handle;
-    (void)write_operation_type;
     (void)authorization_required;
     (void)offset;
     (void)length;
@@ -162,7 +165,17 @@ void event_observer::write_authorization_request(uint16_t      connection_handle
         return;
     }
 
-    /// @todo implementation
+    // The peer must be answered. By default deny the request.
+    // Prepared (long) writes are not supported.
+    bool const is_prepared =
+        (write_operation_type == att::op_code::write_prepare_request) ||
+        (write_operation_type == att::op_code::write_execute_request);
+
+    connectable->gatts.operations->write_authorize_reply(
+        connection_handle, attribute_handle,
+        is_prepared ? att::error_code::request_not_supported
+                    : att::error_code::insufficient_authorization,
+        false, 0u, 0u, nullptr);
 }
 
 // BLE_GATTS_EVT_SC_CONFIRM
@@ -184,7 +197,8 @@ void event_observer::handle_value_confirmation(uint16_t connection_handle,
  * Section 3.4.2.1 Exchange MTU Request
  * Table 3.4: Format of Exchange MTU Request
  *
- * By default, accept the central's MTU request.
+ * By default, accept the central's MTU request. If this device has requested an
+ * MTU as a client then the reply must be equal to it.
  */
 void event_observer::exchange_mtu_request(uint16_t      connection_handle,
                                           att::length_t client_rx_mtu_size)
@@ -202,14 +216,17 @@ void event_observer::exchange_mtu_request(uint16_t      connection_handle,
         return;
     }
 
-    ble::att::length_t const att_mtu_length_maximum =
-        connectable->stack.get_constraints().att_mtu_maximum_length;
+    ble::att::length_t const requested = connectable->gattc.operations
+        ? connectable->gattc.operations->mtu_size_requested() : 0u;
 
-    client_rx_mtu_size = std::min(client_rx_mtu_size, att_mtu_length_maximum);
-    client_rx_mtu_size = std::max(client_rx_mtu_size, att::mtu_length_minimum);
+    ble::att::length_t const server_rx_mtu_size = (requested != 0u)
+        ? requested
+        : std::clamp(client_rx_mtu_size,
+                     att::mtu_length_minimum,
+                     connectable->stack.get_constraints().att_mtu_maximum_length);
 
     connectable->gatts.operations->exchange_mtu_reply(connection_handle,
-                                                      client_rx_mtu_size);
+                                                      server_rx_mtu_size);
 }
 
 // BLE_GATTS_EVT_TIMEOUT, // always BLE_GATT_TIMEOUT_SRC_PROTOCOL (0)

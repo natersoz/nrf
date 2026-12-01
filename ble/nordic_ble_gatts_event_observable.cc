@@ -8,11 +8,13 @@
 
 #include "ble/nordic_ble_event_observer.h"
 #include "ble/gatts_event_observer.h"
+#include "ble/nordic_ble_peer.h"
 #include "ble/att.h"
 
 #include "ble_gatt.h"                       // Nordic softdevice header
 #include "logger.h"
-#include "project_assert.h"
+
+#include <cstring>
 
 namespace nordic
 {
@@ -37,16 +39,14 @@ ble::att::op_code nordic_write_type_opcode(uint8_t write_type)
 
 /**
  * BLE_GATTS_EVT_SYS_ATTR_MISSING
- * A persistent system attribute access is pending or missing.
+ * A system attribute, such as a CCCD, was accessed prior to its value being
+ * set for the connection. The values are those saved for a bonded peer, or
+ * none for any other.
  *
- * This call is only allowed for active connections, and is usually
- * made immediately after a connection is established
- * with an known bonded device.
- *
- * There is very little documentation related to what this message means or
- * how its response function sd_ble_gatts_sys_attr_set() is to be used.
- * The default usage of (null, 0, 0) appears to clear the persistent storage
- * for the connection.
+ * The Nordic peer manager also receives this event, prior to this function,
+ * and sets the values for both kinds of peer. Setting them again would clear
+ * those which it restored. Therefore only set them, to none, when the peer
+ * manager is not in use.
  *
  * @see github issue #7.
  */
@@ -54,13 +54,51 @@ static void handle_system_attribute_missing(uint16_t connection_handle,
                                             uint8_t  hint)
 {
     (void)hint;
-    uint8_t const error_code = sd_ble_gatts_sys_attr_set(connection_handle, nullptr, 0, 0);
+
+    if (ble_peer_is_initialized())
+    {
+        return;
+    }
+
+    uint32_t const error_code =
+        sd_ble_gatts_sys_attr_set(connection_handle, nullptr, 0u, 0u);
+
+    if (error_code != NRF_SUCCESS)
+    {
+        // This is not fatal. The connection may already have been lost.
+        logger::instance().error(
+            "GATTS system_attribute_missing: sd_ble_gatts_sys_attr_set(c: 0x%04x) "
+            "failed: 0x%04x", connection_handle, error_code);
+    }
+}
+
+/**
+ * Deny a read or write authorization request. The peer must be answered,
+ * otherwise its ATT request times out and the connection is lost.
+ */
+static void authorization_deny(uint16_t connection_handle, uint8_t type)
+{
+    ble_gatts_rw_authorize_reply_params_t reply;
+    memset(&reply, 0, sizeof(reply));
+
+    reply.type = type;
+    if (type == BLE_GATTS_AUTHORIZE_TYPE_READ)
+    {
+        reply.params.read.gatt_status = BLE_GATT_STATUS_ATTERR_INSUF_AUTHORIZATION;
+    }
+    else
+    {
+        reply.params.write.gatt_status = BLE_GATT_STATUS_ATTERR_INSUF_AUTHORIZATION;
+    }
+
+    uint32_t const error_code =
+        sd_ble_gatts_rw_authorize_reply(connection_handle, &reply);
 
     if (error_code != NRF_SUCCESS)
     {
         logger::instance().error(
-            "GATTS system_attribute_missing: sd_ble_gatts_sys_attr_set() failed: %u", error_code);
-        ASSERT(0);
+            "sd_ble_gatts_rw_authorize_reply(c: 0x%04x) failed: 0x%04x",
+            connection_handle, error_code);
     }
 }
 
@@ -96,6 +134,17 @@ void ble_gatts_event_notify(ble::gatts::event_observer&     observer,
                 event_data.params.write.len,
                 event_data.params.write.data);
         }
+        else if ((event_data.params.write.op == BLE_GATTS_OP_PREP_WRITE_REQ) ||
+                 (event_data.params.write.op == BLE_GATTS_OP_EXEC_WRITE_REQ_NOW))
+        {
+            // Prepared writes are not supported. Do not write the data: it must
+            // wait for the execute request, and may yet be cancelled.
+            logger::instance().warn(
+                "GATTS prepared write ignored: c: 0x%04x, h: 0x%04x, op: %u",
+                event_data.conn_handle,
+                event_data.params.write.handle,
+                event_data.params.write.op);
+        }
         else
         {
             observer.write(
@@ -116,9 +165,9 @@ void ble_gatts_event_notify(ble::gatts::event_observer&     observer,
             logger::instance().debug(
                 "GATTS rd_ar: c: 0x%04x, h: 0x%04x, u: 0x%04x, o: %u",
                 event_data.conn_handle,
-                event_data.params.write.handle,
-                event_data.params.write.uuid.uuid,
-                event_data.params.write.offset);
+                event_data.params.authorize_request.request.read.handle,
+                event_data.params.authorize_request.request.read.uuid.uuid,
+                event_data.params.authorize_request.request.read.offset);
 
             observer.read_authorization_request(
                 event_data.conn_handle,
@@ -130,12 +179,13 @@ void ble_gatts_event_notify(ble::gatts::event_observer&     observer,
             logger::instance().debug(
                 "GATTS wr_ar: c: 0x%04x, h: 0x%04x, u: 0x%04x, o: %u, ar: %u, off: %u, len: %u",
                 event_data.conn_handle,
-                event_data.params.write.handle,
-                event_data.params.write.uuid.uuid,
-                nordic_write_type_opcode(event_data.params.write.op),
-                bool(event_data.params.write.auth_required),
-                event_data.params.write.offset,
-                event_data.params.write.len);
+                event_data.params.authorize_request.request.write.handle,
+                event_data.params.authorize_request.request.write.uuid.uuid,
+                nordic_write_type_opcode(event_data.params.authorize_request.request.write.op),
+                bool(event_data.params.authorize_request.request.write.auth_required),
+                event_data.params.authorize_request.request.write.offset,
+                event_data.params.authorize_request.request.write.len);
+
             observer.write_authorization_request(
                 event_data.conn_handle,
                 event_data.params.authorize_request.request.write.handle,
@@ -278,6 +328,8 @@ void ble_gatts_event_default(ble::profile::connectable&     connectable,
         logger::instance().warn(
             "GATTS authorization request without a server: c: 0x%04x",
             event_data.conn_handle);
+        authorization_deny(event_data.conn_handle,
+                           event_data.params.authorize_request.type);
         break;
 
     default:

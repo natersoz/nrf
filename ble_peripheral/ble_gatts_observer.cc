@@ -48,33 +48,6 @@ void ble_gatts_observer::write_cancel(uint16_t             connection_handle,
                         data);
 }
 
-void ble_gatts_observer::read_authorization_request(uint16_t            connection_handle,
-                                                    uint16_t            attribute_handle,
-                                                    ble::att::length_t  offset)
-{
-    // reply with sd_ble_gatts_rw_authorize_reply
-    (void)connection_handle;
-    (void)attribute_handle;
-    (void)offset;
-}
-
-void ble_gatts_observer::write_authorization_request(uint16_t           connection_handle,
-                                                     uint16_t           attribute_handle,
-                                                     ble::att::op_code  write_type,
-                                                     bool               authorization_required,
-                                                     ble::att::length_t offset,
-                                                     ble::att::length_t length,
-                                                     void const*        data)
-{
-    (void)connection_handle;
-    (void)attribute_handle;
-    (void)write_type;
-    (void)authorization_required;
-    (void)offset;
-    (void)length;
-    (void)data;
-}
-
 void ble_gatts_observer::service_change_confirmation(uint16_t connection_handle)
 {
     super::service_change_confirmation(connection_handle);

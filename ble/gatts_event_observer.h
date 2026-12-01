@@ -49,6 +49,11 @@ public:
         att::length_t       length,
         void const*         data);
 
+    /**
+     * The peer must be answered: an override must call
+     * gatts::operations::read_authorize_reply(), or write_authorize_reply().
+     * By default requests are denied.
+     */
     virtual void read_authorization_request(
         uint16_t            connection_handle,
         uint16_t            attribute_handle,

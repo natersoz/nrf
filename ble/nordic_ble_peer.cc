@@ -108,11 +108,18 @@ static void pm_evt_handler(pm_evt_t const * p_evt)
     }
 }
 
+static bool volatile is_peer_manager_initialized = false;
+
+bool ble_peer_is_initialized()
+{
+    return is_peer_manager_initialized;
+}
+
 void ble_peer_init()
 {
     ret_code_t error_code = pm_init();
     ASSERT(error_code == NRF_SUCCESS);
-    (void)error_code;
+    is_peer_manager_initialized = (error_code == NRF_SUCCESS);
 
     ble_gap_sec_params_t sec_param;
     memset(&sec_param, 0, sizeof(ble_gap_sec_params_t));

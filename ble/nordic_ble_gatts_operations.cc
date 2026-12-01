@@ -111,7 +111,15 @@ std::errc ble_gatts_operations::read_authorize_reply(
     uint32_t const error_rw_auth_reply =
         sd_ble_gatts_rw_authorize_reply(connection_handle, &auth_reply);
 
-    ASSERT(error_rw_auth_reply == NRF_SUCCESS);
+    if (error_rw_auth_reply != NRF_SUCCESS)
+    {
+        // This is not fatal. The connection may already have been lost.
+        logger::instance().error(
+            "sd_ble_gatts_rw_authorize_reply(c: 0x%04x) failed: 0x%04x '%s'",
+            connection_handle, error_rw_auth_reply,
+            nordic_error_string(error_rw_auth_reply));
+    }
+
     return nordic_to_system_error(error_rw_auth_reply);
 }
 
@@ -143,7 +151,15 @@ std::errc ble_gatts_operations::write_authorize_reply(
     uint32_t const error_rw_auth_reply =
         sd_ble_gatts_rw_authorize_reply(connection_handle, &auth_reply);
 
-    ASSERT(error_rw_auth_reply == NRF_SUCCESS);
+    if (error_rw_auth_reply != NRF_SUCCESS)
+    {
+        // This is not fatal. The connection may already have been lost.
+        logger::instance().error(
+            "sd_ble_gatts_rw_authorize_reply(c: 0x%04x) failed: 0x%04x '%s'",
+            connection_handle, error_rw_auth_reply,
+            nordic_error_string(error_rw_auth_reply));
+    }
+
     return nordic_to_system_error(error_rw_auth_reply);
 }
 
@@ -154,7 +170,15 @@ std::errc ble_gatts_operations::exchange_mtu_reply(
     uint32_t const error_code =
         sd_ble_gatts_exchange_mtu_reply(connection_handle, att_mtu_length);
 
-    ASSERT(error_code == NRF_SUCCESS);
+    if (error_code != NRF_SUCCESS)
+    {
+        // This is not fatal. The connection may already have been lost.
+        logger::instance().error(
+            "sd_ble_gatts_exchange_mtu_reply(c: 0x%04x, mtu: %u) failed: 0x%04x '%s'",
+            connection_handle, att_mtu_length, error_code,
+            nordic_error_string(error_code));
+    }
+
     return nordic_to_system_error(error_code);
 }
 

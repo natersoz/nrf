@@ -118,6 +118,31 @@ add_gtest(test_gap_connection
     rtc_stubs.cc
 )
 
+add_gtest(test_gatts_event_observer
+    test_gatts_event_observer.cc
+    ${PROJECT_ROOT}/ble/gap_connection.cc
+    ${PROJECT_ROOT}/ble/gap_connection_negotiation_state.cc
+    ${PROJECT_ROOT}/ble/gatts_event_observer.cc
+    ${PROJECT_ROOT}/ble/gattc_service_builder.cc
+    ${PROJECT_ROOT}/ble/gatt_attribute.cc
+    ${PROJECT_ROOT}/ble/gatt_declaration.cc
+    ${PROJECT_ROOT}/ble/gatt_service.cc
+    ${PROJECT_ROOT}/ble/gatt_service_container.cc
+    ${PROJECT_ROOT}/ble/gatt_service_discovery_iterator.cc
+    ${PROJECT_ROOT}/ble/uuid.cc
+    ${PROJECT_ROOT}/ble/gatt_enum_types_strings.cc
+
+    ${PROJECT_ROOT}/utility/int_to_string.cc
+    ${PROJECT_ROOT}/utility/vwritef.cc
+    ${PROJECT_ROOT}/utility/format_conversion.cc
+    ${PROJECT_ROOT}/utility/write_data.cc
+
+    ${PROJECT_ROOT}/logger/logger.cc
+
+    assert_stubs.cc
+    rtc_stubs.cc
+)
+
 add_gtest(test_gattc_service_builder
     test_gattc_service_builder.cc
     ${PROJECT_ROOT}/ble/gattc_service_builder.cc
