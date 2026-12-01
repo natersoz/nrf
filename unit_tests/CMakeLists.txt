@@ -147,6 +147,10 @@ add_gtest(test_ble_service
     rtc_stubs.cc
 )
 
+add_gtest(test_intrusive_list_notify
+    test_intrusive_list_notify.cc
+)
+
 add_gtest(test_fixed_allocator
     test_fixed_allocator.cc
 )

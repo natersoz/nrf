@@ -153,6 +153,13 @@ public:
      */
     virtual std::errc exchange_mtu_request(uint16_t         connection_handle,
                                            att::length_t    mtu_size) = 0;
+
+    /**
+     * @return The MTU size most recently requested by exchange_mtu_request().
+     *         Zero if it has not been requested. A GATT server on the same
+     *         connection must reply with the same value.
+     */
+    virtual att::length_t mtu_size_requested() const { return 0u; }
 };
 
 } // namespace ble

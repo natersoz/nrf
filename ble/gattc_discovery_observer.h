@@ -105,7 +105,7 @@ public:
 
     /**
      * The outstanding discovery request on this connection has ended without
-     * a response, e.g. an ATT timeout. No further *_discovered() calls will be
+     * a response: an ATT timeout or a disconnect. No further *_discovered() calls will be
      * made for that request.
      */
     virtual void discovery_failed(

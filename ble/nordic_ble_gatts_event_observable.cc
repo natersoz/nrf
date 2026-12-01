@@ -232,4 +232,58 @@ void ble_gatts_event_notify(ble::gatts::event_observer&     observer,
     }
 }
 
+/**
+ * Reply to the peer's MTU exchange request. The reply must equal the MTU which
+ * this device has requested as a client. If it has not requested one then use
+ * the largest MTU that the stack supports.
+ */
+static void exchange_mtu_reply_default(ble::profile::connectable&  connectable,
+                                       uint16_t                    connection_handle)
+{
+    ble::att::length_t const requested = connectable.gattc.operations
+        ? connectable.gattc.operations->mtu_size_requested() : 0u;
+
+    ble::att::length_t const server_rx_mtu = (requested != 0u)
+        ? requested : connectable.stack.get_constraints().att_mtu_maximum_length;
+
+    uint32_t const error_code =
+        sd_ble_gatts_exchange_mtu_reply(connection_handle, server_rx_mtu);
+
+    if (error_code != NRF_SUCCESS)
+    {
+        logger::instance().error(
+            "sd_ble_gatts_exchange_mtu_reply(c: 0x%04x, mtu: %u) failed: %u",
+            connection_handle, server_rx_mtu, error_code);
+    }
+}
+
+void ble_gatts_event_default(ble::profile::connectable&     connectable,
+                             enum BLE_GATTS_EVTS            event_type,
+                             ble_gatts_evt_t const&         event_data)
+{
+    switch (event_type)
+    {
+    case BLE_GATTS_EVT_SYS_ATTR_MISSING:
+        handle_system_attribute_missing(
+            event_data.conn_handle,
+            event_data.params.sys_attr_missing.hint);
+        break;
+
+    case BLE_GATTS_EVT_EXCHANGE_MTU_REQUEST:
+        exchange_mtu_reply_default(connectable, event_data.conn_handle);
+        break;
+
+    case BLE_GATTS_EVT_RW_AUTHORIZE_REQUEST:
+        // Only attributes added by a GATT server may require authorization.
+        logger::instance().warn(
+            "GATTS authorization request without a server: c: 0x%04x",
+            event_data.conn_handle);
+        break;
+
+    default:
+        // These do not require a reply.
+        break;
+    }
+}
+
 } // namespace nordic

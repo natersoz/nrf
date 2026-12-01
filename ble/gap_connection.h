@@ -136,6 +136,9 @@ public:
     }
 
     uint16_t get_connection_handle() const { return this->handle_; }
+    /// @return The role of the local device; which connections this can accept.
+    virtual connection_role get_role() const { return connection_role::any; }
+
     bool is_connected() const { return (this->handle_ != gap::handle_invalid); }
 
     connection_parameters const& get_connection_parameters() const {

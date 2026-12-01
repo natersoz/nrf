@@ -253,6 +253,14 @@ enum class type : uint8_t
     manufacturer_specific_data = 0xFF,
 };
 
+/// The role of the local device within a connection.
+enum class connection_role : uint8_t
+{
+    any,            ///< The role is not specified.
+    peripheral,
+    central
+};
+
 /// Use to initialize BLE connection handles which have yet to be assigned and
 /// to test handles for being valid.
 static constexpr uint16_t const handle_invalid = UINT16_MAX;

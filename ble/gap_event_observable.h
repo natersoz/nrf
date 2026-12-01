@@ -10,6 +10,7 @@
 #pragma once
 
 #include "ble/gap_event_observer.h"
+#include "intrusive_list_notify.h"
 
 #include <boost/intrusive/list.hpp>
 
@@ -55,19 +56,17 @@ public:
 
     /**
      * Call @p notify_func(event_observer&) for each attached observer.
-     * The iterator is advanced before the call so that an observer may
-     * detach itself from within the callback.
+     * Observers may be attached and detached from within the callback.
+     * @see intrusive_list_notify()
      */
     template <typename notify_func_type>
     void for_each(notify_func_type&& notify_func)
     {
-        for (auto iter  = this->observer_list.begin();
-                  iter != this->observer_list.end(); )
-        {
-            event_observer& observer = *iter;
-            ++iter;
-            notify_func(observer);
-        }
+        intrusive_list_notify(this->observer_list,
+            [&notify_func](event_observer& observer) {
+                notify_func(observer);
+                return true;
+            });
     }
 
 private:

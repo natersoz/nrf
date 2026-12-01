@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include "intrusive_list_notify.h"
 #include "ble/stack.h"
 #include "ble/gap_connection.h"
 #include "ble/gatts_event_observer.h"
@@ -219,6 +220,17 @@ public:
             if (not connectable.is_linked()) { return false; }
             connectable.unlink();
             return true;
+        }
+
+        /**
+         * Call @p notify_func(connectable&) for each connectable in order,
+         * until it returns false. Connectables may be attached and detached
+         * from within the callback. @see intrusive_list_notify()
+         */
+        template <typename notify_func_type>
+        void notify(notify_func_type&& notify_func)
+        {
+            intrusive_list_notify(static_cast<list_type&>(*this), notify_func);
         }
     };
 };

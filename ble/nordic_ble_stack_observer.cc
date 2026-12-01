@@ -40,9 +40,8 @@ static void event_notify(ble_evt_t const* ble_event_ptr)
 {
     /// Locate the start and stop of the linker section .sdh_ble_observers.
     /// The observers registered in this section are notified of BLE events.
-    /// @note __stop_sdh_ble_observers is inclusive of the last node in the
-    /// section data and therefore needs to be included in the comparison.
-    /// i.e. <=, not < .
+    /// @note __stop_sdh_ble_observers is one past the last node in the section.
+    /// It is the address of whatever follows; it must not be dereferenced.
     extern uint32_t __start_sdh_ble_observers;
     extern uint32_t __stop_sdh_ble_observers;
 
@@ -52,7 +51,7 @@ static void event_notify(ble_evt_t const* ble_event_ptr)
         reinterpret_cast<nrf_sdh_ble_evt_observer_t *>(&__stop_sdh_ble_observers);
 
     for (nrf_sdh_ble_evt_observer_t *observer = observers_begin;
-         observer <= observers_end; ++observer)
+         observer < observers_end; ++observer)
     {
         // No need to check for all-FF's as uninitialized FLASH.
         // The section is only as long as the number of nodes placed in it.
@@ -81,10 +80,13 @@ static void nordic_stack_event_handler(void* context)
     event_buffer_type_t ble_event_buffer[event_buffer_size];
 
     ble_evt_t const* ble_event_ptr = reinterpret_cast<ble_evt_t const*>(ble_event_buffer);
-    uint16_t         ble_event_len = static_cast<uint16_t>(sizeof(ble_event_buffer));
 
     for (;;)
     {
+        // sd_ble_evt_get() replaces the buffer length with the event length,
+        // so it must be set for each event.
+        uint16_t ble_event_len = static_cast<uint16_t>(sizeof(ble_event_buffer));
+
         uint32_t const event_result = sd_ble_evt_get(
             reinterpret_cast<uint8_t *>(ble_event_buffer), &ble_event_len);
 

@@ -60,150 +60,237 @@ void deregister_gap_event_observer(ble::gap::event_observer& observer)
     }
 }
 
+/**
+ * @return true if an event on the connection is meant for the connectable.
+ * Events which do not belong to a connection, such as advertising reports,
+ * are meant for all connectables.
+ */
+static bool is_recipient(ble::profile::connectable const&   connectable,
+                         uint16_t                           connection_handle)
+{
+    return (connection_handle == ble::gap::handle_invalid) ||
+           (connection_handle == connectable.gap.get_connection_handle());
+}
+
+/// @return true if the connectable can accept a new connection with the role.
+static bool is_acceptor(ble::profile::connectable const&    connectable,
+                        ble::gap::connection_role           role)
+{
+    ble::gap::connection_role const connectable_role = connectable.gap.get_role();
+
+    return (not connectable.gap.is_connected()) &&
+           ((connectable_role == ble::gap::connection_role::any) ||
+            (connectable_role == role));
+}
+
 /// Inform the service builders that discovery on the connection has failed.
 static void discovery_failed_notify(uint16_t connection_handle)
 {
-    for (auto iter  = ble_connectable_container.begin();
-              iter != ble_connectable_container.end(); )
-    {
-        // Increment the iterator prior to using it.
-        ble::profile::connectable& connectable = *iter;
-        ++iter;
+    ble_connectable_container.notify(
+        [connection_handle](ble::profile::connectable& connectable) {
+            if (connectable.gattc.service_builder)
+            {
+                connectable.gattc.service_builder->discovery_failed(
+                    connection_handle, ble::att::error_code::unknown);
+            }
+            return true;
+        });
+}
 
-        if (connectable.gattc.service_builder)
-        {
-            connectable.gattc.service_builder->discovery_failed(
-                connection_handle, ble::att::error_code::unknown);
-        }
+/**
+ * Once an ATT transaction has timed out no further ATT requests may be made on
+ * the connection, so disconnect. If the observer has already disconnected then
+ * this does nothing.
+ *
+ * @see BLUETOOTH SPECIFICATION Version 5.0 | Vol 3, Part F
+ * 3.3.3 Transaction
+ */
+static void att_timeout_disconnect(uint16_t connection_handle)
+{
+    ble_connectable_container.notify(
+        [connection_handle](ble::profile::connectable& connectable) {
+            if (connectable.gap.get_connection_handle() != connection_handle)
+            {
+                return true;
+            }
+
+            logger::instance().warn("ATT timeout: c: 0x%04x: disconnecting",
+                                    connection_handle);
+            connectable.gap.operations().disconnect(
+                connection_handle,
+                ble::hci::error_code::remote_user_terminated_connection);
+            return false;
+        });
+}
+
+static void gap_connected_notify(ble_gap_evt_t const& event_data)
+{
+    ble::gap::connection_role const role =
+        (event_data.params.connected.role == BLE_GAP_ROLE_CENTRAL)
+        ? ble::gap::connection_role::central
+        : ble::gap::connection_role::peripheral;
+
+    bool accepted = false;
+    ble_connectable_container.notify(
+        [&event_data, &accepted, role](ble::profile::connectable& connectable) {
+            accepted = is_acceptor(connectable, role);
+            if (accepted)
+            {
+                nordic::ble_gap_event_notify(
+                    connectable.gap, BLE_GAP_EVT_CONNECTED, event_data);
+            }
+            return not accepted;
+        });
+
+    if (not accepted)
+    {
+        logger::instance().warn("GAP connect: h: 0x%04x: no connectable",
+                                event_data.conn_handle);
     }
 }
 
-static void nordic_ble_event_handler(ble_evt_t const *ble_event, void *context)
+static void gap_event_dispatch(enum BLE_GAP_EVTS    event_type,
+                               ble_gap_evt_t const& event_data)
 {
-    ble::profile::connectable::container* container =
-        static_cast<ble::profile::connectable::container*>(context);
-    ASSERT(container == &ble_connectable_container);
+    // Notify the additional GAP observers (e.g. loggers) first so that
+    // the event is reported prior to the connectable acting upon it.
+    gap_event_observable.for_each(
+        [event_type, &event_data](ble::gap::event_observer& observer) {
+            nordic::ble_gap_event_notify(observer, event_type, event_data);
+        });
 
-    if ((ble_event->header.evt_id >= BLE_EVT_BASE) &&   // Common BLE events.
-        (ble_event->header.evt_id <= BLE_EVT_LAST))
+    if (event_type == BLE_GAP_EVT_CONNECTED)
     {
-        nordic::ble_common_event_notify(
-            nordic_common_event_observer,
-            static_cast<enum BLE_COMMON_EVTS>(ble_event->header.evt_id),
-            ble_event->evt.common_evt);
+        gap_connected_notify(event_data);
+        return;
     }
-    else if ((ble_event->header.evt_id >= BLE_GAP_EVT_BASE) &&
-             (ble_event->header.evt_id <= BLE_GAP_EVT_LAST))
+
+    if (event_type == BLE_GAP_EVT_DISCONNECTED)
     {
-        enum BLE_GAP_EVTS const gap_event =
-            static_cast<enum BLE_GAP_EVTS>(ble_event->header.evt_id);
-
-        // Notify the additional GAP observers (e.g. loggers) first so that
-        // the event is reported prior to the connectable acting upon it.
-        gap_event_observable.for_each(
-            [gap_event, ble_event](ble::gap::event_observer& observer) {
-                nordic::ble_gap_event_notify(
-                    observer, gap_event, ble_event->evt.gap_evt);
-            });
-
-        for (auto iter  = ble_connectable_container.begin();
-                  iter != ble_connectable_container.end(); )
-        {
-            // Increment the iterator prior to using it.
-            // If the client removes itself during the notification callback
-            // then the iterator will remain valid and can continue.
-            ble::profile::connectable& connectable = *iter;
-            ++iter;
-
-            /// @todo Check connection handle and only notify the connectable
-            /// object for which the connection handle matches. (?)
-            /// If the connection handle of the connectable is invalid then
-            /// notify since it is not yet connected and this might be its
-            /// connection notification.
-            nordic::ble_gap_event_notify(
-                connectable.gap, gap_event, ble_event->evt.gap_evt);
-        }
+        // There will be no response to a discovery request. Notify prior to
+        // the connectable, which may release the service builder.
+        discovery_failed_notify(event_data.conn_handle);
     }
-    else if ((ble_event->header.evt_id >= BLE_GATTC_EVT_BASE) &&
-             (ble_event->header.evt_id <= BLE_GATTC_EVT_LAST))
-    {
-        enum BLE_GATTC_EVTS const gattc_event =
-            static_cast<enum BLE_GATTC_EVTS>(ble_event->header.evt_id);
 
-        ble_gattc_evt_t const& gattc_data = ble_event->evt.gattc_evt;
-
-        if (gattc_event == BLE_GATTC_EVT_TIMEOUT)
-        {
-            // After an ATT timeout there are no further GATTC responses.
-            discovery_failed_notify(gattc_data.conn_handle);
-        }
-
-        for (auto iter  = ble_connectable_container.begin();
-                  iter != ble_connectable_container.end(); )
-        {
-            // Increment the iterator prior to using it.
-            // If the client removes itself during the notification callback
-            // then the iterator will remain valid and can continue.
-            ble::profile::connectable& connectable = *iter;
-            ++iter;
-
-            // Note that GATTC events are broken up into 2 parts:
-            // gattc responses and discovery responses.
-            // They are demultiplexed here into separate observers.
-            // The Nordic response for reading by UUID marks the beginning
-            // of the non-discovery responses.
-            if (gattc_event >= BLE_GATTC_EVT_CHAR_VAL_BY_UUID_READ_RSP)
+    ble_connectable_container.notify(
+        [event_type, &event_data](ble::profile::connectable& connectable) {
+            if (is_recipient(connectable, event_data.conn_handle))
             {
-                if (connectable.gattc.event_observer)
-                {
-                    ble_gattc_event_notify(*connectable.gattc.event_observer,
-                                           gattc_event,
-                                           ble_event->evt.gattc_evt);
-                }
+                nordic::ble_gap_event_notify(
+                    connectable.gap, event_type, event_data);
             }
-            else
+            return true;
+        });
+}
+
+static void gattc_event_dispatch(enum BLE_GATTC_EVTS    event_type,
+                                 ble_gattc_evt_t const& event_data)
+{
+    if (event_type == BLE_GATTC_EVT_TIMEOUT)
+    {
+        // After an ATT timeout there are no further GATTC responses.
+        discovery_failed_notify(event_data.conn_handle);
+    }
+
+    // Note that GATTC events are broken up into 2 parts:
+    // gattc responses and discovery responses.
+    // They are demultiplexed here into separate observers.
+    // The Nordic response for reading by UUID marks the beginning
+    // of the non-discovery responses.
+    bool const is_discovery =
+        (event_type < BLE_GATTC_EVT_CHAR_VAL_BY_UUID_READ_RSP);
+
+    ble_connectable_container.notify(
+        [event_type, &event_data, is_discovery](
+            ble::profile::connectable& connectable) {
+            if (is_discovery)
             {
                 // Only the discovery which made the request receives the
                 // response.
                 if (connectable.gattc.service_builder &&
                     connectable.gattc.service_builder->is_discovering(
-                        gattc_data.conn_handle))
+                        event_data.conn_handle))
                 {
                     ble_discovery_response(*connectable.gattc.service_builder,
-                                           gattc_event,
-                                           ble_event->evt.gattc_evt);
-                    break;
+                                           event_type, event_data);
+                    return false;
                 }
             }
-        }
-    }
-    else if ((ble_event->header.evt_id >= BLE_GATTS_EVT_BASE) &&
-             (ble_event->header.evt_id <= BLE_GATTS_EVT_LAST))
-    {
-        enum BLE_GATTS_EVTS const gatts_event =
-            static_cast<enum BLE_GATTS_EVTS>(ble_event->header.evt_id);
-
-        for (auto iter  = ble_connectable_container.begin();
-                  iter != ble_connectable_container.end(); )
-        {
-            // Increment the iterator prior to using it.
-            // If the client removes itself during the notification callback
-            // then the iterator will remain valid and can continue.
-            ble::profile::connectable& connectable = *iter;
-            ++iter;
-
-            if (connectable.gatts.event_observer)
+            else if (connectable.gattc.event_observer &&
+                     is_recipient(connectable, event_data.conn_handle))
             {
-                ble_gatts_event_notify(*connectable.gatts.event_observer,
-                                       gatts_event,
-                                       ble_event->evt.gatts_evt);
+                ble_gattc_event_notify(*connectable.gattc.event_observer,
+                                       event_type, event_data);
             }
-        }
+            return true;
+        });
+
+    if (event_type == BLE_GATTC_EVT_TIMEOUT)
+    {
+        att_timeout_disconnect(event_data.conn_handle);
+    }
+}
+
+static void gatts_event_dispatch(enum BLE_GATTS_EVTS    event_type,
+                                 ble_gatts_evt_t const& event_data)
+{
+    ble_connectable_container.notify(
+        [event_type, &event_data](ble::profile::connectable& connectable) {
+            if (is_recipient(connectable, event_data.conn_handle))
+            {
+                if (connectable.gatts.event_observer)
+                {
+                    ble_gatts_event_notify(*connectable.gatts.event_observer,
+                                           event_type, event_data);
+                }
+                else
+                {
+                    ble_gatts_event_default(connectable,
+                                            event_type, event_data);
+                }
+            }
+            return true;
+        });
+
+    if (event_type == BLE_GATTS_EVT_TIMEOUT)
+    {
+        att_timeout_disconnect(event_data.conn_handle);
+    }
+}
+
+static void nordic_ble_event_handler(ble_evt_t const *ble_event, void *context)
+{
+    ASSERT(context == &ble_connectable_container);
+    (void)context;
+
+    uint16_t const event_id = ble_event->header.evt_id;
+
+    if ((event_id >= BLE_EVT_BASE) &&       // Common BLE events.
+        (event_id <= BLE_EVT_LAST))
+    {
+        nordic::ble_common_event_notify(
+            nordic_common_event_observer,
+            static_cast<enum BLE_COMMON_EVTS>(event_id),
+            ble_event->evt.common_evt);
+    }
+    else if ((event_id >= BLE_GAP_EVT_BASE) && (event_id <= BLE_GAP_EVT_LAST))
+    {
+        gap_event_dispatch(static_cast<enum BLE_GAP_EVTS>(event_id),
+                           ble_event->evt.gap_evt);
+    }
+    else if ((event_id >= BLE_GATTC_EVT_BASE) && (event_id <= BLE_GATTC_EVT_LAST))
+    {
+        gattc_event_dispatch(static_cast<enum BLE_GATTC_EVTS>(event_id),
+                             ble_event->evt.gattc_evt);
+    }
+    else if ((event_id >= BLE_GATTS_EVT_BASE) && (event_id <= BLE_GATTS_EVT_LAST))
+    {
+        gatts_event_dispatch(static_cast<enum BLE_GATTS_EVTS>(event_id),
+                             ble_event->evt.gatts_evt);
     }
     else
     {
-        logger::instance().warn("Unknown nordic BLE event: 0x%02x",
-                              ble_event->header.evt_id);
+        logger::instance().warn("Unknown nordic BLE event: 0x%02x", event_id);
     }
 }
 

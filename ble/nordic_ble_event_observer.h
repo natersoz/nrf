@@ -33,6 +33,15 @@ void ble_gatts_event_notify(ble::gatts::event_observer&     observer,
                             enum BLE_GATTS_EVTS             gatts_event_type,
                             ble_gatts_evt_t const&          gatts_event_data);
 
+/**
+ * Reply to the GATTS events which require a reply when the connectable has no
+ * GATTS event observer; i.e. it is a GATT client only. The softdevice always
+ * contains a GATT server, so the peer may send it requests.
+ */
+void ble_gatts_event_default(ble::profile::connectable&     connectable,
+                             enum BLE_GATTS_EVTS            gatts_event_type,
+                             ble_gatts_evt_t const&         gatts_event_data);
+
 void ble_gattc_event_notify(ble::gattc::event_observer&     observer,
                             enum BLE_GATTC_EVTS             event_type,
                             ble_gattc_evt_t const&          event_data);

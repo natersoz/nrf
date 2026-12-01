@@ -423,7 +423,11 @@ std::errc ble_gattc_operations::exchange_mtu_request(
 
     uint32_t error_code = sd_ble_gattc_exchange_mtu_request(connection_handle,
                                                             mtu_size);
-    if (error_code != NRF_SUCCESS)
+    if (error_code == NRF_SUCCESS)
+    {
+        this->mtu_size_requested_ = mtu_size;
+    }
+    else
     {
         logger.error("sd_ble_gattc_exchange_mtu_request(c: 0x%04x, mtu: %u): "
                      "failed: 0x%04x '%s'", connection_handle, mtu_size,

@@ -139,6 +139,10 @@ public:
     virtual std::errc exchange_mtu_request(uint16_t connection_handle,
                                            ble::att::length_t mtu_size) override;
 
+    virtual ble::att::length_t mtu_size_requested() const override {
+        return this->mtu_size_requested_;
+    }
+
     /**
      * At this point it appears that 128-bit UUIDs cannot be handled by the
      * Nordic softdevice unless they are pre-loaded into the softdevice UUID
@@ -153,6 +157,9 @@ public:
      * @return std::errc The result of this operation.
      */
     std::errc preload_custom_uuid(ble::att::uuid const &uuid);
+
+private:
+    ble::att::length_t mtu_size_requested_ = 0u;
 };
 
 } // namespace nordic

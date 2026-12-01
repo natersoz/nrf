@@ -55,6 +55,10 @@ public:
 
     ble::gap::advertising& advertising() { return this->advertising_; }
 
+    connection_role get_role() const override {
+        return connection_role::peripheral;
+    }
+
 protected:
     void connect(uint16_t                   connection_handle,
                  ble::gap::address const&   peer_address,

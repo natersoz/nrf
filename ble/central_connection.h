@@ -44,6 +44,10 @@ public:
     ble::gap::scanning const& scanning() const { return this->scanning_; }
     ble::gap::scanning&       scanning()       { return this->scanning_; }
 
+    connection_role get_role() const override {
+        return connection_role::central;
+    }
+
 protected:
     void connect(uint16_t                   connection_handle,
                  ble::gap::address const&   peer_address,
