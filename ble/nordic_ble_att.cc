@@ -125,7 +125,8 @@ ble::gatt::properties to_att_properties(ble_gatt_char_props_t     props,
     return properties;
 }
 
-ble::gatt::properties to_att_properties(ble_gatt_char_props_t props)
+ble::gatt::properties to_att_properties(ble_gatt_char_props_t props,
+                                        bool                  has_extended)
 {
     uint16_t const prop_bits =
         (props.broadcast       ? ble::gatt::properties::broadcast              : ble::gatt::properties::none) |
@@ -134,7 +135,8 @@ ble::gatt::properties to_att_properties(ble_gatt_char_props_t props)
         (props.write           ? ble::gatt::properties::write                  : ble::gatt::properties::none) |
         (props.notify          ? ble::gatt::properties::notify                 : ble::gatt::properties::none) |
         (props.indicate        ? ble::gatt::properties::indicate               : ble::gatt::properties::none) |
-        (props.auth_signed_wr  ? ble::gatt::properties::write_with_signature   : ble::gatt::properties::none) ;
+        (props.auth_signed_wr  ? ble::gatt::properties::write_with_signature   : ble::gatt::properties::none) |
+        (has_extended          ? ble::gatt::properties::extended               : ble::gatt::properties::none) ;
 
     ble::gatt::properties const properties(prop_bits);
     return properties;

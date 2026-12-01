@@ -141,8 +141,7 @@ void service_builder::service_discovered(
     uint16_t                    connection_handle,
     ble::att::error_code        gatt_error,
     uint16_t                    gatt_handle_error,
-    uint16_t                    gatt_handle_first,
-    uint16_t                    gatt_handle_last,
+    ble::att::handle_range      gatt_handle_range,
     ble::att::uuid const&       uuid,
     bool                        response_end)
 {
@@ -155,14 +154,14 @@ void service_builder::service_discovered(
     {
         // No discovery is in progress on this connection; ignore it.
         logger.warn("service discovered: 0x%04x: %s: not discovering",
-                    gatt_handle_first, uuid_char_buffer);
+                    gatt_handle_range.first, uuid_char_buffer);
         return;
     }
 
     if (gatt_error == ble::att::error_code::success)
     {
         logger.debug("service discovered: h: [0x%04x, 0x%04x]: %s",
-                     gatt_handle_first, gatt_handle_last, uuid_char_buffer);
+                     gatt_handle_range.first, gatt_handle_range.second, uuid_char_buffer);
 
         if (this->free_list.services.empty())
         {
@@ -170,7 +169,7 @@ void service_builder::service_discovered(
             // within any service since the service end handles are stored.
             logger.error(
                 "service discovered: h: [0x%04x, 0x%04x]: %s, free list empty",
-                gatt_handle_first, gatt_handle_last, uuid_char_buffer);
+                gatt_handle_range.first, gatt_handle_range.second, uuid_char_buffer);
         }
         else
         {
@@ -179,8 +178,8 @@ void service_builder::service_discovered(
             service.uuid = uuid;
             service.decl.attribute_type =
                 ble::gatt::attribute_type::primary_service;
-            service.decl.handle = gatt_handle_first;
-            service.end_handle  = gatt_handle_last;
+            service.decl.handle = gatt_handle_range.first;
+            service.end_handle  = gatt_handle_range.second;
             this->service_container->push_back(service);
         }
     }
@@ -188,15 +187,15 @@ void service_builder::service_discovered(
     {
         // This error indicates that there are no more services
         // to be found in the range requested. Set response_end and
-        // gatt_handle_last to complete service discovery below.
+        // gatt_handle_range.second to complete service discovery below.
         response_end = true;
-        gatt_handle_last = ble::att::handle_maximum;
+        gatt_handle_range.second = ble::att::handle_maximum;
     }
     else
     {
         logger.warn("service_builder::service_discovered: [0x%04x, 0x%04x]: "
                     "%s: error: %u, gatt_handle: 0x%04x",
-                    gatt_handle_first, gatt_handle_last, uuid_char_buffer,
+                    gatt_handle_range.first, gatt_handle_range.second, uuid_char_buffer,
                     gatt_error, gatt_handle_error);
 
         this->discovery_complete(gatt_error);
@@ -205,8 +204,8 @@ void service_builder::service_discovered(
 
     if (response_end)
     {
-        uint16_t const gatt_handle_next = gatt_handle_last + 1u;
-        if ((gatt_handle_last == ble::att::handle_maximum) ||
+        uint16_t const gatt_handle_next = gatt_handle_range.second + 1u;
+        if ((gatt_handle_range.second == ble::att::handle_maximum) ||
             (gatt_handle_next > this->discovery_handle_range.second))
         {
             // Service discovery complete. Begin characteristics discovery.
@@ -253,18 +252,16 @@ void service_builder::relationship_discovered(
     uint16_t                    connection_handle,
     ble::att::error_code        gatt_error,
     uint16_t                    gatt_handle_error,
-    uint16_t                    gatt_handle_first,
-    uint16_t                    gatt_handle_last,
-    uint16_t                    service_handle,
+    ble::att::handle_range      gatt_handle_range,
+    uint16_t                    gatt_handle_include,
     ble::att::uuid const&       uuid,
     bool                        response_end)
 {
     (void)connection_handle;
     (void)gatt_error;
     (void)gatt_handle_error;
-    (void)gatt_handle_first;
-    (void)gatt_handle_last;
-    (void)service_handle;
+    (void)gatt_handle_range;
+    (void)gatt_handle_include;
     (void)uuid;
     (void)response_end;
 }

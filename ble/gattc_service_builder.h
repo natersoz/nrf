@@ -139,8 +139,7 @@ public:
         uint16_t                    connection_handle,
         ble::att::error_code        gatt_error,
         uint16_t                    gatt_handle_error,
-        uint16_t                    gatt_handle_first,
-        uint16_t                    gatt_handle_last,
+        ble::att::handle_range      gatt_handle_range,
         ble::att::uuid const&       uuid,
         bool                        response_end) override;
 
@@ -148,9 +147,8 @@ public:
         uint16_t                    connection_handle,
         ble::att::error_code        gatt_error,
         uint16_t                    gatt_handle_error,
-        uint16_t                    gatt_handle_first,
-        uint16_t                    gatt_handle_last,
-        uint16_t                    service_handle,
+        ble::att::handle_range      gatt_handle_range,
+        uint16_t                    gatt_handle_include,
         ble::att::uuid const&       uuid,
         bool                        response_end) override;
 

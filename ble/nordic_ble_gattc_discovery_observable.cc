@@ -65,8 +65,8 @@ void ble_discovery_response(ble::gattc::discovery_observer& observer,
                 event_data.conn_handle,
                 empty_response_error(event_data),
                 event_data.error_handle,
-                ble::att::handle_maximum,
-                ble::att::handle_maximum,
+                ble::att::handle_range(ble::att::handle_invalid,
+                                       ble::att::handle_invalid),
                 ble::att::uuid(),
                 true);
         }
@@ -90,8 +90,8 @@ void ble_discovery_response(ble::gattc::discovery_observer& observer,
                 event_data.conn_handle,
                 nordic::to_att_error_code(event_data.gatt_status),
                 event_data.error_handle,
-                service->handle_range.start_handle,
-                service->handle_range.end_handle,
+                ble::att::handle_range(service->handle_range.start_handle,
+                                       service->handle_range.end_handle),
                 uuid,
                 iter + 1u >= count);
         }
@@ -111,9 +111,9 @@ void ble_discovery_response(ble::gattc::discovery_observer& observer,
                 event_data.conn_handle,
                 empty_response_error(event_data),
                 event_data.error_handle,
-                ble::att::handle_maximum,
-                ble::att::handle_maximum,
-                ble::att::handle_maximum,
+                ble::att::handle_range(ble::att::handle_invalid,
+                                       ble::att::handle_invalid),
+                ble::att::handle_invalid,
                 ble::att::uuid(),
                 true);
         }
@@ -140,8 +140,8 @@ void ble_discovery_response(ble::gattc::discovery_observer& observer,
                 event_data.conn_handle,
                 nordic::to_att_error_code(event_data.gatt_status),
                 event_data.error_handle,
-                service->handle_range.start_handle,
-                service->handle_range.end_handle,
+                ble::att::handle_range(service->handle_range.start_handle,
+                                       service->handle_range.end_handle),
                 include_disc_rsp->handle,
                 uuid,
                 iter + 1u >= count);
@@ -165,8 +165,8 @@ void ble_discovery_response(ble::gattc::discovery_observer& observer,
                 event_data.conn_handle,
                 empty_response_error(event_data),
                 event_data.error_handle,
-                ble::att::handle_maximum,
-                ble::att::handle_maximum,
+                ble::att::handle_invalid,
+                ble::att::handle_invalid,
                 uuid,
                 properties,
                 true);
@@ -183,7 +183,8 @@ void ble_discovery_response(ble::gattc::discovery_observer& observer,
             uuid.to_chars(std::begin(uuid_char_buffer), std::end(uuid_char_buffer));
 
             ble::gatt::properties const properties = nordic::to_att_properties(
-                char_disc_rsp->char_props);
+                char_disc_rsp->char_props,
+                char_disc_rsp->char_ext_props != 0u);
 
             logger.debug("BLE_GATTC_EVT_CHAR_DISC_RSP: "
                          "decl: 0x%04x, value: 0x%04x, props: 0x%04x, %s",
@@ -223,7 +224,7 @@ void ble_discovery_response(ble::gattc::discovery_observer& observer,
                 event_data.conn_handle,
                 empty_response_error(event_data),
                 event_data.error_handle,
-                ble::att::handle_maximum,
+                ble::att::handle_invalid,
                 uuid,
                 true);
         }
@@ -267,7 +268,7 @@ void ble_discovery_response(ble::gattc::discovery_observer& observer,
                 event_data.conn_handle,
                 empty_response_error(event_data),
                 event_data.error_handle,
-                ble::att::handle_maximum,
+                ble::att::handle_invalid,
                 ble::att::uuid(),
                 true);
             break;

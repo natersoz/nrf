@@ -148,9 +148,9 @@ protected:
                   std::errc(0));
 
         builder.service_discovered(connection_handle, success, 0u,
-                                   0x0001u, 0x0005u, ble::att::uuid(0x1800u), false);
+                                   {0x0001u, 0x0005u}, ble::att::uuid(0x1800u), false);
         builder.service_discovered(connection_handle, success, 0u,
-                                   0x0006u, 0xffffu, ble::att::uuid(0x180du), true);
+                                   {0x0006u, 0xffffu}, ble::att::uuid(0x180du), true);
     }
 
     void discover_characteristics()
@@ -169,7 +169,7 @@ protected:
 
         // The server has no more characteristics after 0x000d.
         builder.characteristic_discovered(connection_handle, not_found, 0x000eu,
-            ble::att::handle_maximum, ble::att::handle_maximum,
+            ble::att::handle_invalid, ble::att::handle_invalid,
             ble::att::uuid(), ble::gatt::properties(), true);
     }
 
@@ -227,7 +227,7 @@ TEST_F(ServiceBuilderTest, FullDiscovery)
     EXPECT_EQ(completion.count, 0u);
 
     builder.descriptor_discovered(connection_handle, not_found, 0x000eu,
-        ble::att::handle_maximum, ble::att::uuid(), true);
+        ble::att::handle_invalid, ble::att::uuid(), true);
 
     EXPECT_EQ(completion.count, 1u);
     EXPECT_EQ(completion.error, success);
@@ -296,7 +296,7 @@ TEST_F(ServiceBuilderTest, AttributeNotFoundEndingCompletesWithSuccess)
     builder.characteristic_discovered(connection_handle, success, 0u,
         0x0002u, 0x0003u, ble::att::uuid(0x2a00u), read, true);
     builder.characteristic_discovered(connection_handle, not_found, 0x0004u,
-        ble::att::handle_maximum, ble::att::handle_maximum,
+        ble::att::handle_invalid, ble::att::handle_invalid,
         ble::att::uuid(), ble::gatt::properties(), true);
 
     // Characteristic 0x0002 is the only one; its range runs to 0x0005 (the
@@ -304,7 +304,7 @@ TEST_F(ServiceBuilderTest, AttributeNotFoundEndingCompletesWithSuccess)
     EXPECT_EQ(operations.requests.back(),
               (request{request_type::descriptors, 0x0004u, 0x0005u}));
     builder.descriptor_discovered(connection_handle, not_found, 0x0004u,
-        ble::att::handle_maximum, ble::att::uuid(), true);
+        ble::att::handle_invalid, ble::att::uuid(), true);
 
     EXPECT_EQ(completion.count, 1u);
     EXPECT_EQ(completion.error, success);
@@ -421,7 +421,7 @@ TEST_F(ServiceBuilderTest, ResponseBeforeRequestReturns)
     operations.on_primary_services = [this]() {
         operations.on_primary_services = nullptr;
         builder.service_discovered(connection_handle, success, 0u,
-                                   0x0001u, 0xffffu, ble::att::uuid(0x1800u), true);
+                                   {0x0001u, 0xffffu}, ble::att::uuid(0x1800u), true);
     };
 
     ASSERT_EQ(builder.discover_services(connection_handle, container,
@@ -450,9 +450,9 @@ TEST_F(ServiceBuilderTest, NonEmptyContainerIsRejected)
 
     // Complete descriptor discovery for characteristics C and D.
     builder.descriptor_discovered(connection_handle, not_found, 0x0009u,
-        ble::att::handle_maximum, ble::att::uuid(), true);
+        ble::att::handle_invalid, ble::att::uuid(), true);
     builder.descriptor_discovered(connection_handle, not_found, 0x000eu,
-        ble::att::handle_maximum, ble::att::uuid(), true);
+        ble::att::handle_invalid, ble::att::uuid(), true);
     ASSERT_EQ(completion.count, 1u);
     size_t const request_count = operations.requests.size();
 
@@ -492,7 +492,7 @@ TEST_F(ServiceBuilderTest, FailedStartRestoresState)
 
     // No discovery is in progress: a stray response is ignored.
     builder.service_discovered(connection_handle, success, 0u,
-                               0x0001u, 0xffffu, ble::att::uuid(0x1800u), true);
+                               {0x0001u, 0xffffu}, ble::att::uuid(0x1800u), true);
     EXPECT_TRUE(container.empty());
     EXPECT_EQ(completion.count, 0u);
 
@@ -508,12 +508,12 @@ TEST_F(ServiceBuilderTest, ResponsesAfterCompletionAreIgnored)
 {
     discover_services();
     builder.characteristic_discovered(connection_handle, not_found, 0x0001u,
-        ble::att::handle_maximum, ble::att::handle_maximum,
+        ble::att::handle_invalid, ble::att::handle_invalid,
         ble::att::uuid(), ble::gatt::properties(), true);
     ASSERT_EQ(completion.count, 1u);
 
     builder.service_discovered(connection_handle, success, 0u,
-                               0x0010u, 0xffffu, ble::att::uuid(0x1801u), true);
+                               {0x0010u, 0xffffu}, ble::att::uuid(0x1801u), true);
     builder.characteristic_discovered(connection_handle, success, 0u,
         0x0002u, 0x0003u, ble::att::uuid(0x2a00u), ble::gatt::properties(), true);
 
@@ -534,12 +534,12 @@ TEST_F(ServiceBuilderTest, EmptyServiceResponseStartsCharacteristics)
 
     // The last service ends below 0xffff: the next request finds nothing.
     builder.service_discovered(connection_handle, success, 0u,
-                               0x0001u, 0x0005u, ble::att::uuid(0x1800u), true);
+                               {0x0001u, 0x0005u}, ble::att::uuid(0x1800u), true);
     ASSERT_EQ(operations.requests.back(),
               (request{request_type::services, 0x0006u, 0xffffu}));
 
     builder.service_discovered(connection_handle, not_found, 0x0006u,
-        ble::att::handle_maximum, ble::att::handle_maximum,
+        {ble::att::handle_invalid, ble::att::handle_invalid},
         ble::att::uuid(), true);
 
     EXPECT_EQ(operations.requests.back(),
@@ -583,12 +583,12 @@ TEST_F(ServiceBuilderTest, OtherConnectionsAreIgnored)
     EXPECT_FALSE(builder.is_discovering(other));
 
     size_t const requests = operations.requests.size();
-    builder.service_discovered(other, success, 0u, 0x0020u, 0x0030u,
+    builder.service_discovered(other, success, 0u, {0x0020u, 0x0030u},
                                ble::att::uuid(0x1801u), true);
     builder.characteristic_discovered(other, success, 0u, 0x0002u, 0x0003u,
                                       ble::att::uuid(0x2a00u), read, true);
     builder.attribute_discovered(other, not_found, 0x0001u,
-        ble::att::handle_maximum, ble::att::uuid(), true);
+        ble::att::handle_invalid, ble::att::uuid(), true);
     builder.discovery_failed(other, ble::att::error_code::unknown);
 
     EXPECT_EQ(operations.requests.size(), requests);
@@ -619,8 +619,20 @@ TEST_F(ServiceBuilderTest, AttributeDiscoveryCompletes)
     EXPECT_EQ(completion.count, 0u);
 
     builder.attribute_discovered(connection_handle, not_found, 0x0005u,
-        ble::att::handle_maximum, ble::att::uuid(), true);
+        ble::att::handle_invalid, ble::att::uuid(), true);
     EXPECT_EQ(completion.count, 1u);
     EXPECT_EQ(completion.error, success);
     EXPECT_FALSE(builder.is_discovering(connection_handle));
+}
+
+TEST_F(ServiceBuilderTest, ExtendedPropertiesBitIsStored)
+{
+    uint16_t const props = ble::gatt::properties::write |
+                           ble::gatt::properties::extended;
+    discover_services();
+    builder.characteristic_discovered(connection_handle, success, 0u,
+        0x0007u, 0x0008u, ble::att::uuid(0x2a37u),
+        ble::gatt::properties(props), true);
+
+    EXPECT_EQ(characteristic_at(1u, 0u).decl.properties.get(), props);
 }

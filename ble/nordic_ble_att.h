@@ -69,7 +69,16 @@ ble::att::error_code to_att_error_code(uint16_t nordic_error_code);
 ble::gatt::properties to_att_properties(ble_gatt_char_props_t     props,
                                         ble_gatt_char_ext_props_t props_ext);
 
-ble::gatt::properties to_att_properties(ble_gatt_char_props_t props);
+/**
+ * Convert the properties found by characteristic discovery.
+ *
+ * @param props        The Nordic characteristic properties.
+ * @param has_extended true if the characteristic has an extended properties
+ *                     descriptor. Sets ble::gatt::properties::extended.
+ *                     The values of the extended properties are not known.
+ */
+ble::gatt::properties to_att_properties(ble_gatt_char_props_t props,
+                                        bool                  has_extended);
 
 /**
  * Convert from Nordic BLE_GATT_WRITE_OPS GATT Write operation type to
