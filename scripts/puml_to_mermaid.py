@@ -6,7 +6,6 @@ diagram docs/uml/ble_class_diagram.puml.
 The PlantUML file is the source of truth. This script writes one Markdown file
 per view (a heading, a conventions paragraph and a ```mermaid block):
 
-    ble_class_diagram.md    every namespace
     ble_att.md              ble::att, ble::hci, ble::common
     ble_gap.md              ble::gap, ble::gap::security
     ble_gatt.md             ble::gatt
@@ -15,7 +14,7 @@ per view (a heading, a conventions paragraph and a ```mermaid block):
     ble_nordic.md           nordic
 
 A view holds the elements of its namespaces plus any external types they link
-to; relationships whose ends fall in different views appear only in the full
+to; relationships whose ends fall in different views appear only in the PlantUML
 diagram. docs/mermaid/README.md is hand-written.
 
 Usage:
@@ -34,9 +33,9 @@ Mermaid gives some characters special meaning, so the output substitutes:
     ( ) in enum values -> [ ]  (parentheses would make a member a method)
     ble::gap    -> ble_gap (namespace names cannot contain '::')
 
-Mermaid, and GitHub, refuse diagrams over 50,000 characters. The full diagram
-is therefore written without indentation; the script warns when any diagram
-exceeds the limit.
+Mermaid, and GitHub, refuse diagrams over 50,000 characters. A diagram of every
+namespace would exceed this and so is not written; the script warns when any
+view exceeds the limit.
 
 Only the Python standard library is required.
 """
@@ -58,12 +57,6 @@ RELATION_RE = re.compile(
 IGNORED_PREFIXES = ("'", "@", "skinparam", "set ", "hide ",
                     "BackgroundColor", "BorderColor", "FontColor")
 
-ALL_PACKAGES = [
-    "external", "ble::att", "ble::hci", "ble::common", "ble", "ble::gap",
-    "ble::gap::security", "ble::gatt", "ble::profile", "ble::gatts",
-    "ble::gattc", "ble::service", "ble::service::custom", "nordic",
-]
-
 CONVENTIONS = (
     "Conventions: deleted copy/move constructors and assignment operators are "
     "omitted (unless tagged `copyable`, every class is non-copyable); long "
@@ -71,23 +64,19 @@ CONVENTIONS = (
     "values plus a count; `‹ ›` stands for C++ template angle brackets and `∗` "
     "for a trailing pointer; grey boxes are types from outside `ble/`.")
 
-# (file stem, title, packages, introduction)
+# (file stem, title, packages)
 VIEWS = [
-    ("ble_class_diagram", "ble/ class diagram (all namespaces)", ALL_PACKAGES,
-     "Every class and data type under `ble/` and `ble/service/`. "
-     "This diagram is large; the per-area views listed in README.md are "
-     "easier to read."),
     ("ble_att", "ble::att, ble::hci and ble::common",
-     ["ble::att", "ble::hci", "ble::common"], ""),
+     ["ble::att", "ble::hci", "ble::common"]),
     ("ble_gap", "ble::gap and ble::gap::security",
-     ["ble::gap", "ble::gap::security"], ""),
-    ("ble_gatt", "ble::gatt", ["ble::gatt"], ""),
+     ["ble::gap", "ble::gap::security"]),
+    ("ble_gatt", "ble::gatt", ["ble::gatt"]),
     ("ble_profile", "ble::stack, ble::profile, ble::gatts and ble::gattc",
-     ["ble", "ble::profile", "ble::gatts", "ble::gattc"], ""),
+     ["ble", "ble::profile", "ble::gatts", "ble::gattc"]),
     ("ble_service", "ble::service and ble::service::custom",
-     ["ble::service", "ble::service::custom"], ""),
+     ["ble::service", "ble::service::custom"]),
     ("ble_nordic", "nordic (Nordic SoftDevice implementations)",
-     ["nordic"], ""),
+     ["nordic"]),
 ]
 
 
@@ -217,7 +206,7 @@ def namespace_name(package):
     return package.replace("::", "_")
 
 
-def render_view(diagram, title, packages, intro, compact):
+def render_view(diagram, title, packages):
     elements = diagram.elements
     keep = {a for a in diagram.order if elements[a]["pkg"] in packages}
     if "external" not in packages:
@@ -278,16 +267,13 @@ def render_view(diagram, title, packages, intro, compact):
         out.append("classDef external fill:#eeeeee,stroke:#999999,color:#666666")
         out.append('cssClass "' + ",".join(external) + '" external')
 
-    if compact:
-        out = [line.strip() for line in out]
-
     body = "\n".join(out) + "\n"
     if len(body) > MERMAID_MAX_TEXT_SIZE:
         print(f"warning: {title}: {len(body)} characters exceeds Mermaid's "
               f"{MERMAID_MAX_TEXT_SIZE} limit and will not render on GitHub",
               file=sys.stderr)
 
-    return "\n".join([f"# {title}", "", intro, "", "```mermaid", body + "```", ""])
+    return "\n".join([f"# {title}", "", CONVENTIONS, "", "```mermaid", body + "```", ""])
 
 
 def main():
@@ -303,10 +289,8 @@ def main():
     diagram = parse_puml(args.input.read_text().splitlines())
     args.output_dir.mkdir(parents=True, exist_ok=True)
 
-    for stem, title, packages, intro in VIEWS:
-        intro = (intro + " " if intro else "") + CONVENTIONS
-        text = render_view(diagram, title, packages, intro,
-                           compact=packages is ALL_PACKAGES)
+    for stem, title, packages in VIEWS:
+        text = render_view(diagram, title, packages)
         (args.output_dir / f"{stem}.md").write_text(text)
 
     print(f"{len(diagram.elements)} elements, {len(diagram.relations)} relations, "

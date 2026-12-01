@@ -27,7 +27,7 @@ namespace ble_att {
         readable = 0x01
         writeable = 0x02
         read_write = 0x03
-        excryption_required = 0x04
+        encryption_required = 0x04
         authentication_required = 0x08
         authorization_required = 0x10
     }
@@ -51,6 +51,12 @@ namespace ble_att {
         insufficient_encryption = 0x0f
         unsupported_group_type = 0x10
         insufficient_resources = 0x11
+        application_begin = 0x80
+        application_end = 0x9f
+        write_request_rejected = 0xfc
+        cccd_improperly_configured = 0xfd
+        procedure_already_in_progress = 0xfe
+        out_of_range = 0xff
         vendor_extension_begin = 0x200
         unknown = 0xffff
     }
