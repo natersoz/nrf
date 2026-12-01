@@ -96,19 +96,6 @@ protected:
         ) override;
 
     /**
-     * The peer is requesting a PHY layer change.
-     *
-     * @param conection_handle The connection handle identifying the peer.
-     * @param phy_tx_preferred The preferred PHY for our Tx link.
-     * @param phy_rx_preferred The preferred PHY for out Rx link.
-     */
-    void phy_update_request(
-        uint16_t                        conection_handle,
-        ble::gap::phy_layer_parameters  phy_tx_preferred,
-        ble::gap::phy_layer_parameters  phy_rx_preferred
-        ) override;
-
-    /**
      * The PHY layer has changed.
      *
      * @param conection_handle The connection handle identifying the peer.
@@ -119,27 +106,8 @@ protected:
     void phy_update(
         uint16_t                        conection_handle,
         ble::hci::error_code            status,
-        ble::gap::phy_layer_parameters  phy_tx,
-        ble::gap::phy_layer_parameters  phy_rx
-        ) override;
-
-    /**
-     * The peer has requested a link layer update.
-     *
-     * @param conection_handle The connection handle identifying the peer.
-     * @param tx_length_max The maximum link layer Tx PDU in bytes.
-     * @param rx_length_max The maximum link layer Rx PDU in bytes.
-     * @param tx_interval_usec_max The maximum time required for one
-     *                             link later PDU to be sent.
-     * @param rx_interval_usec_max The maximum time required for one
-     *                             link later PDU to be received.
-     */
-    void link_layer_update_request(
-        uint16_t    conection_handle,
-        uint16_t    tx_length_max,
-        uint16_t    rx_length_max,
-        uint16_t    tx_interval_usec_max,
-        uint16_t    rx_interval_usec_max
+        ble::gap::phy_layer_parameters  phy_rx,
+        ble::gap::phy_layer_parameters  phy_tx
         ) override;
 
     /**
@@ -155,10 +123,10 @@ protected:
      */
     void link_layer_update(
         uint16_t    conection_handle,
-        uint16_t    tx_length_max,
         uint16_t    rx_length_max,
-        uint16_t    tx_interval_usec_max,
-        uint16_t    rx_interval_usec_max
+        uint16_t    rx_interval_usec_max,
+        uint16_t    tx_length_max,
+        uint16_t    tx_interval_usec_max
         ) override;
 
     /**

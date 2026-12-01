@@ -80,7 +80,7 @@ public:
 
     /**
      * BLUETOOTH SPECIFICATION Version 5.0 | Vol 6, Part B
-     * 2.4.2.22 LL_PHY_REQ and LL_PHY_RSP
+     * 2.4.2.21 LL_LENGTH_REQ and LL_LENGTH_RSP
      * Figure 2.40: CtrData field of the LL_LENGTH_REQ and LL_LENGTH_RSP PDUs
      * Table 4.3: Valid ranges for data PDU length management parameters
      *
@@ -88,7 +88,18 @@ public:
      * Central or Peripheral can initiate the Data Length update procedure
      * once connected.
      *
-     * @todo How is this different than an MTU length request ?
+     * @note This differs from the ATT MTU exchange; each is negotiated
+     * separately and neither changes the other.
+     * - The data length is the link layer payload of one radio packet:
+     *   27 octets by default, up to 251. It is set for each direction.
+     * - The ATT MTU is the largest ATT PDU: 23 octets by default. It is one
+     *   value for both directions, requested by the GATT client.
+     * An ATT PDU is sent with a 4 octet L2CAP header and is split into as many
+     * link layer packets as are needed. A PDU of (data length - 4) octets fits
+     * within one packet: 23 for a data length of 27, 247 for 251.
+     *
+     * A value of zero lets the BLE stack choose. This also replies to
+     * gap::event_observer::link_layer_update_request().
      */
     virtual status link_layer_length_update_request(
         uint16_t connection_handle,
@@ -99,8 +110,10 @@ public:
 
     /**
      * BLUETOOTH SPECIFICATION Version 5.0 | Vol 6, Part B
-     * Section 2.4.2.21 LL_LENGTH_REQ and LL_LENGTH_RSP
+     * 2.4.2.22 LL_PHY_REQ and LL_PHY_RSP
      * Figure 2.41: CtrData field of the LL_PHY_REQ and LL_PHY_RSP PDUs
+     *
+     * This also replies to gap::event_observer::phy_update_request().
      */
     virtual status phy_update_request(
         uint16_t                connection_handle,

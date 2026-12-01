@@ -1,0 +1,128 @@
+/**
+ * @file test_gap_connection.cc
+ * @copyright (c) 2026, natersoz. Distributed under the Apache 2.0 license.
+ */
+
+#include "gtest/gtest.h"
+
+#include "ble/gap_connection.h"
+
+#include <set>
+#include <vector>
+
+namespace
+{
+
+/// Records the replies made to the peer's requests.
+struct fake_gap_operations: public ble::gap::operations
+{
+    struct phy_reply    { uint16_t handle; ble::gap::phy_layer_parameters rx, tx; };
+    struct length_reply { uint16_t handle, rx, rx_usec, tx, tx_usec; };
+
+    std::vector<phy_reply>      phy_replies;
+    std::vector<length_reply>   length_replies;
+
+    status connect(ble::gap::address const&,
+                   ble::gap::connection_parameters const&) override {
+        return status::success;
+    }
+    status connect_cancel() override { return status::success; }
+    status disconnect(uint16_t, ble::hci::error_code) override {
+        return status::success;
+    }
+    status connection_parameter_update_request(
+        uint16_t, ble::gap::connection_parameters const&) override {
+        return status::success;
+    }
+    status link_layer_length_update_request(uint16_t handle,
+                                            uint16_t rx, uint16_t rx_usec,
+                                            uint16_t tx, uint16_t tx_usec) override {
+        length_replies.push_back(length_reply{handle, rx, rx_usec, tx, tx_usec});
+        return status::success;
+    }
+    status phy_update_request(uint16_t handle,
+                              ble::gap::phy_layer_parameters rx,
+                              ble::gap::phy_layer_parameters tx) override {
+        phy_replies.push_back(phy_reply{handle, rx, tx});
+        return status::success;
+    }
+    status pairing_request(uint16_t, bool,
+                           ble::gap::security::pairing_request const&) override {
+        return status::success;
+    }
+    status pairing_response(uint16_t, bool,
+                            ble::gap::security::pairing_response const&) override {
+        return status::success;
+    }
+    status security_authentication_key_response(uint16_t, uint8_t, uint8_t*) override {
+        return status::success;
+    }
+    status pairing_dhkey_response(uint16_t,
+                                  ble::gap::security::dhkey const&) override {
+        return status::success;
+    }
+};
+
+using phy = ble::gap::phy_layer_parameters;
+
+} // anonymous namespace
+
+TEST(GapConnection, RepliesToPhyUpdateRequest)
+{
+    fake_gap_operations  operations;
+    ble::gap::connection connection(operations);
+
+    // Events are delivered by way of the observer interface.
+    ble::gap::event_observer& observer = connection;
+    observer.phy_update_request(0x0007u, phy::rate_2_Mbps, phy::rate_1_Mbps);
+
+    ASSERT_EQ(operations.phy_replies.size(), 1u);
+    EXPECT_EQ(operations.phy_replies[0].handle, 0x0007u);
+    EXPECT_EQ(operations.phy_replies[0].rx, phy::automatic);
+    EXPECT_EQ(operations.phy_replies[0].tx, phy::automatic);
+    EXPECT_TRUE(operations.length_replies.empty());
+}
+
+TEST(GapConnection, RepliesToLinkLayerUpdateRequest)
+{
+    fake_gap_operations  operations;
+    ble::gap::connection connection(operations);
+
+    ble::gap::event_observer& observer = connection;
+    observer.link_layer_update_request(0x0008u, 251u, 2120u, 251u, 2120u);
+
+    ASSERT_EQ(operations.length_replies.size(), 1u);
+    fake_gap_operations::length_reply const& reply = operations.length_replies[0];
+    EXPECT_EQ(reply.handle,  0x0008u);
+    EXPECT_EQ(reply.rx,      0u);
+    EXPECT_EQ(reply.rx_usec, 0u);
+    EXPECT_EQ(reply.tx,      0u);
+    EXPECT_EQ(reply.tx_usec, 0u);
+    EXPECT_TRUE(operations.phy_replies.empty());
+}
+
+TEST(GapSecurity, PairingFailureValuesAreUnique)
+{
+    using failure = ble::gap::security::pairing_failure;
+    std::set<failure> const values {
+        failure::success,
+        failure::passkey_entry_failed,
+        failure::oob_not_available,
+        failure::authentication_requirements,
+        failure::confirm_value_failed,
+        failure::pairing_not_supported,
+        failure::encryption_key_size,
+        failure::command_not_supported,
+        failure::unspecified_reason,
+        failure::repeated_attempts,
+        failure::invalid_parameters,
+        failure::dhkey_check_failed,
+        failure::numeric_comparison,
+        failure::br_edr_pairing_in_progress,
+        failure::br_edr_key_deriv_denied,
+        failure::timeout,
+        failure::pdu_invalid,
+        failure::failure_unknown
+    };
+    EXPECT_EQ(values.size(), 18u);
+}

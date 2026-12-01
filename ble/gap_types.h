@@ -267,6 +267,7 @@ static constexpr uint16_t const handle_invalid = UINT16_MAX;
 
 enum class phy_layer_parameters
 {
+    automatic   = 0,    ///< Let the BLE stack choose.
     rate_1_Mbps = 1,
     rate_2_Mbps = 2,
     coded       = 4
@@ -324,7 +325,7 @@ enum class pairing_failure : uint8_t
     /// Vendor specific error conditions:
     vendor_specific_begin       = 0x80,
     timeout                     = 0x81,
-    pdu_invalid                 = 0x02,
+    pdu_invalid                 = 0x82,
 
     /// A unknown/unrecognized pairing failure occurred.
     failure_unknown             = 0xff

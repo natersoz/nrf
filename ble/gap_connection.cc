@@ -29,5 +29,34 @@ namespace gap
         this->get_connectable()->gap.get_negotiation_state().clear_all_pending();
     }
 
+    void connection::phy_update_request(
+        uint16_t                connection_handle,
+        phy_layer_parameters    phy_rx_preferred,
+        phy_layer_parameters    phy_tx_preferred)
+    {
+        (void)phy_rx_preferred;
+        (void)phy_tx_preferred;
+        this->operations().phy_update_request(connection_handle,
+                                              phy_layer_parameters::automatic,
+                                              phy_layer_parameters::automatic);
+    }
+
+    void connection::link_layer_update_request(
+        uint16_t connection_handle,
+        uint16_t rx_length_max,
+        uint16_t rx_interval_usec_max,
+        uint16_t tx_length_max,
+        uint16_t tx_interval_usec_max)
+    {
+        (void)rx_length_max;
+        (void)rx_interval_usec_max;
+        (void)tx_length_max;
+        (void)tx_interval_usec_max;
+
+        // Zero lengths and intervals let the BLE stack choose.
+        this->operations().link_layer_length_update_request(connection_handle,
+                                                            0u, 0u, 0u, 0u);
+    }
+
 } // namespace gap
 } // namespace ble

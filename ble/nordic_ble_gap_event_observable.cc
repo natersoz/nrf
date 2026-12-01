@@ -10,6 +10,7 @@
 #include "ble/nordic_ble_gap_logger.h"
 
 #include "ble_gap.h"                    // Nordic softdevice header
+#include <ble_conn_state.h>
 #include "make_array.h"
 #include "logger.h"
 #include <cstring>
@@ -32,6 +33,8 @@ static ble::gap::security::pairing_failure auth_status_to_pairing_failure(
 
     switch (auth_status)
     {
+    case BLE_GAP_SEC_STATUS_SUCCESS:
+        return ble::gap::security::pairing_failure::success;
     case BLE_GAP_SEC_STATUS_TIMEOUT:
         return ble::gap::security::pairing_failure::timeout;
     case BLE_GAP_SEC_STATUS_PDU_INVALID:
@@ -43,6 +46,17 @@ static ble::gap::security::pairing_failure auth_status_to_pairing_failure(
     logger::instance().warn(
         "unhandled nordic::auth_status_to_pairing_failure(%u)", auth_status);
     return ble::gap::security::pairing_failure::failure_unknown;
+}
+
+static ble::gap::security::key_distribution to_key_distribution(
+    ble_gap_sec_kdist_t const& kdist)
+{
+    return ble::gap::security::key_distribution {
+        .enc_key    = bool(kdist.enc),
+        .id_key     = bool(kdist.id),
+        .sign_key   = bool(kdist.sign),
+        .link_key   = bool(kdist.link)
+    };
 }
 
 void ble_gap_event_notify(
@@ -115,6 +129,13 @@ void ble_gap_event_notify(
         {
             ble_gap_sec_params_t const &sec_params =
                 event_data.params.sec_params_request.peer_params;
+
+            // The central always initiates pairing. The peer is the initiator
+            // when this device is the peripheral, and the responder when this
+            // device is the central.
+            bool const is_initiator =
+                (ble_conn_state_role(event_data.conn_handle) == BLE_GAP_ROLE_CENTRAL);
+
             ble::gap::security::pairing_request const pairing_request = {
                 .io_caps = static_cast<ble::gap::security::io_capabilities>(sec_params.io_caps),
                 .oob     = static_cast<ble::gap::security::oob_data_flags>(sec_params.oob),
@@ -127,20 +148,10 @@ void ble_gap_event_notify(
 
                 .encryption_key_size_min = sec_params.min_key_size,
                 .encryption_key_size_max = sec_params.max_key_size,
-                // The peer is making the request,
-                // therefore the peer is the initiator.
-                .initiator_key_distribution = {
-                    .enc_key    = bool(sec_params.kdist_peer.enc),
-                    .id_key     = bool(sec_params.kdist_peer.id),
-                    .sign_key   = bool(sec_params.kdist_peer.sign),
-                    .link_key   = bool(sec_params.kdist_peer.link)
-                },
-                .responder_key_distribution = {
-                    .enc_key    = bool(sec_params.kdist_own.enc),
-                    .id_key     = bool(sec_params.kdist_own.id),
-                    .sign_key   = bool(sec_params.kdist_own.sign),
-                    .link_key   = bool(sec_params.kdist_own.link)
-                },
+                .initiator_key_distribution = to_key_distribution(
+                    is_initiator ? sec_params.kdist_own : sec_params.kdist_peer),
+                .responder_key_distribution = to_key_distribution(
+                    is_initiator ? sec_params.kdist_peer : sec_params.kdist_own),
             };
 
             logger::instance().debug("GAP security pairing request: h: 0x%04x",
@@ -353,6 +364,21 @@ void ble_gap_event_notify(
         }
         break;
 
+    case BLE_GAP_EVT_ADV_SET_TERMINATED:
+        // Advertising has ended without a connection: either the duration
+        // expired or the number of advertising events was reached.
+        {
+            logger::instance().debug(
+                "GAP advertising terminated: h: 0x%04x, reason: %u",
+                event_data.conn_handle,
+                event_data.params.adv_set_terminated.reason);
+
+            observer.timeout_expiration(
+                event_data.conn_handle,
+                ble::gap::timeout_reason::advertising);
+        }
+        break;
+
     case BLE_GAP_EVT_RSSI_CHANGED:
         {
             logger::instance().debug("GAP rssi changed: h: 0x%04x, rssi: %d",
@@ -393,7 +419,7 @@ void ble_gap_event_notify(
                 peer_address,
                 direct_address,
                 event_data.params.adv_report.rssi,
-                false,
+                bool(event_data.params.adv_report.type.scan_response),
                 event_data.params.adv_report.data.p_data,
                 event_data.params.adv_report.data.len);
         }
@@ -462,7 +488,7 @@ void ble_gap_event_notify(
         break;
 
     case BLE_GAP_EVT_PHY_UPDATE_REQUEST:
-        /// @todo Nordic Specific: Reply with sd_ble_gap_phy_update.
+        // ble::gap::connection replies; sd_ble_gap_phy_update().
         {
             logger::instance().debug(
                 "GAP phy update request: h: 0x%04x, rx: %u, tx: %u",
@@ -493,7 +519,7 @@ void ble_gap_event_notify(
         break;
 
     case BLE_GAP_EVT_DATA_LENGTH_UPDATE_REQUEST:
-        /// @todo Nordic specific: reply with sd_ble_gap_data_length_update
+        // ble::gap::connection replies; sd_ble_gap_data_length_update().
         {
             logger::instance().debug(
                 "GAP phy update request: h: 0x%04x, rx: (%u, %u), tx: (%u, %u)",

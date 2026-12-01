@@ -186,6 +186,28 @@ protected:
     void disconnect(uint16_t                connection_handle,
                     ble::hci::error_code    error_code) override;
 
+    /**
+     * The peer's request must be answered, otherwise the link layer procedure
+     * times out and the connection is lost. By default reply with the PHY
+     * which the BLE stack chooses. An override must reply by calling
+     * operations().phy_update_request().
+     */
+    void phy_update_request(uint16_t                connection_handle,
+                            phy_layer_parameters    phy_rx_preferred,
+                            phy_layer_parameters    phy_tx_preferred) override;
+
+    /**
+     * The peer's request must be answered, as for phy_update_request().
+     * By default reply with the lengths which the BLE stack chooses. An
+     * override must reply by calling
+     * operations().link_layer_length_update_request().
+     */
+    void link_layer_update_request(uint16_t connection_handle,
+                                   uint16_t rx_length_max,
+                                   uint16_t rx_interval_usec_max,
+                                   uint16_t tx_length_max,
+                                   uint16_t tx_interval_usec_max) override;
+
 private:
     using super = ble::gap::event_observer;
 

@@ -102,6 +102,22 @@ add_gtest(test_ble_service_container
     rtc_stubs.cc
 )
 
+add_gtest(test_gap_connection
+    test_gap_connection.cc
+    ${PROJECT_ROOT}/ble/gap_connection.cc
+    ${PROJECT_ROOT}/ble/gap_connection_negotiation_state.cc
+
+    ${PROJECT_ROOT}/utility/int_to_string.cc
+    ${PROJECT_ROOT}/utility/vwritef.cc
+    ${PROJECT_ROOT}/utility/format_conversion.cc
+    ${PROJECT_ROOT}/utility/write_data.cc
+
+    ${PROJECT_ROOT}/logger/logger.cc
+
+    assert_stubs.cc
+    rtc_stubs.cc
+)
+
 add_gtest(test_gattc_service_builder
     test_gattc_service_builder.cc
     ${PROJECT_ROOT}/ble/gattc_service_builder.cc

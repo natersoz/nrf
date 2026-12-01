@@ -25,6 +25,7 @@ static status status_code(uint32_t nordic_error_code)
     case NRF_SUCCESS:                       return status::success;
     case BLE_ERROR_INVALID_CONN_HANDLE:     return status::invalid_connection;
     case NRF_ERROR_INVALID_PARAM:           return status::invalid_parameter;
+    case NRF_ERROR_NOT_SUPPORTED:           return status::invalid_parameter;
     case NRF_ERROR_INVALID_STATE:           return status::invalid_state;
     case NRF_ERROR_TIMEOUT:                 return status::smp_timeout;
     case NRF_ERROR_NO_MEM:                  return status::no_authentication_resource;
@@ -95,12 +96,26 @@ status ble_gap_operations::link_layer_length_update_request(
     uint16_t tx_length_max,
     uint16_t tx_interval_usec_max)
 {
-    /// @todo This appears to be a Nordic specific means for negotiating MTU?
-    /// See softdevice documentation file:///Users/natersoz/src/nRF/SDK/nRF5_SDK_14.2.0_documentation/s132/group___b_l_e___g_a_p___d_a_t_a___l_e_n_g_t_h___u_p_d_a_t_e___p_r_o_c_e_d_u_r_e___m_s_c.html
-    /// Confusing as hell Nordic.
-
-    /// BLUETOOTH SPECIFICATION Version 5.0 | Vol 6, Part B, Section 2.4.2.21
-    /// LL_LENGTH_REQ and LL_LENGTH_RSP, the following rules apply:
+    // This is not Nordic specific and it does not negotiate the ATT MTU; for
+    // how they differ @see ble::gap::operations. It is the link layer Data
+    // Length Update procedure, which sets how large the payload of one radio
+    // packet may be and how long the packet may take to send.
+    //
+    // sd_ble_gap_data_length_update() has two uses:
+    // - To start the procedure: an LL_LENGTH_REQ is sent to the peer.
+    // - To reply to the peer's request, BLE_GAP_EVT_DATA_LENGTH_UPDATE_REQUEST:
+    //   an LL_LENGTH_RSP is sent. The softdevice does not reply by itself.
+    // In either case the result arrives as BLE_GAP_EVT_DATA_LENGTH_UPDATE.
+    //
+    // A value of zero, BLE_GAP_DATA_LENGTH_AUTO, lets the softdevice choose the
+    // highest value that its configuration supports. The lengths which are
+    // possible are limited by the connection event length; see
+    // ble_stack::set_link_count(). If a requested length is too long the call
+    // fails with NRF_ERROR_RESOURCES.
+    //
+    // BLUETOOTH SPECIFICATION Version 5.0 | Vol 6, Part B
+    // 2.4.2.21 LL_LENGTH_REQ and LL_LENGTH_RSP
+    // 5.1.9 Data Length Update Procedure
     ble_gap_data_length_params_t const gap_data_length = {
         .max_tx_octets     = tx_length_max,
         .max_rx_octets     = rx_length_max,

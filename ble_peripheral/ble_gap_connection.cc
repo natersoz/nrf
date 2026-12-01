@@ -91,21 +91,11 @@ void ble_gap_connection::connection_parameter_update_request(
     (void)connection_parameters;
 }
 
-void ble_gap_connection::phy_update_request(
-    uint16_t                        connection_handle,
-    ble::gap::phy_layer_parameters  phy_tx_preferred,
-    ble::gap::phy_layer_parameters  phy_rx_preferred)
-{
-    (void)connection_handle;
-    (void)phy_tx_preferred;
-    (void)phy_rx_preferred;
-}
-
 void ble_gap_connection::phy_update(
     uint16_t                        connection_handle,
     ble::hci::error_code            status,
-    ble::gap::phy_layer_parameters  phy_tx,
-    ble::gap::phy_layer_parameters  phy_rx)
+    ble::gap::phy_layer_parameters  phy_rx,
+    ble::gap::phy_layer_parameters  phy_tx)
 {
     (void)connection_handle;
     (void)status;
@@ -113,25 +103,11 @@ void ble_gap_connection::phy_update(
     (void)phy_rx;
 }
 
-void ble_gap_connection::link_layer_update_request(
-    uint16_t    connection_handle,
-    uint16_t    tx_length_max,
-    uint16_t    rx_length_max,
-    uint16_t    tx_interval_usec_max,
-    uint16_t    rx_interval_usec_max)
-{
-    (void)connection_handle;
-    (void)tx_length_max;
-    (void)rx_length_max;
-    (void)tx_interval_usec_max;
-    (void)rx_interval_usec_max;
-}
-
 void ble_gap_connection::link_layer_update(uint16_t    connection_handle,
-                                           uint16_t    tx_length_max,
                                            uint16_t    rx_length_max,
-                                           uint16_t    tx_interval_usec_max,
-                                           uint16_t    rx_interval_usec_max)
+                                           uint16_t    rx_interval_usec_max,
+                                           uint16_t    tx_length_max,
+                                           uint16_t    tx_interval_usec_max)
 {
     (void)connection_handle;
     (void)tx_length_max;
