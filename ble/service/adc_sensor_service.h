@@ -13,6 +13,7 @@
 #include "logger.h"
 
 #include <array>
+#include <system_error>
 
 namespace ble
 {
@@ -178,7 +179,7 @@ public:
                         adc_samples,
                         adc_samples_length * sizeof(sample_type));
 
-                    att::length_t const length =
+                    std::errc const error =
                         connectable->gatts.operations->notify(
                             connectable->gap.get_connection_handle(),
                             this->value_handle,
@@ -186,7 +187,12 @@ public:
                             adc_samples_length * sizeof(sample_type),
                             adc_samples);
 
-                    logger::instance().debug("notified length: %u", length);
+                    if (error == std::errc::resource_unavailable_try_again)
+                    {
+                        // The prior notification has yet to be sent.
+                        // Drop these samples; the next will be more recent.
+                        logger::instance().warn("notify: samples dropped");
+                    }
                 }
             }
         }

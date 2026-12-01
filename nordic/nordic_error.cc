@@ -8,6 +8,7 @@
 
 #include <nrf_error.h>
 #include <ble_err.h>
+#include <ble_gatts.h>
 
 std::errc nordic_to_system_error(uint32_t nordic_error)
 {
@@ -74,15 +75,25 @@ std::errc nordic_to_system_error(uint32_t nordic_error)
     case NRF_ERROR_CONN_COUNT:
         error_code = std::errc::too_many_links;
         break;
+    case NRF_ERROR_RESOURCES:
+        error_code = std::errc::resource_unavailable_try_again;
+        break;
     case BLE_ERROR_INVALID_CONN_HANDLE:
         error_code = std::errc::not_connected;
+        break;
+    case BLE_ERROR_INVALID_ATTR_HANDLE:
+        error_code = std::errc::invalid_argument;
+        break;
+    case BLE_ERROR_GATTS_SYS_ATTR_MISSING:
+        error_code = std::errc::permission_denied;
         break;
     default:
         error_code = static_cast<std::errc>(-1);
         break;
     }
 
-    if (nordic_error != NRF_SUCCESS)
+    // A lack of resources, such as a full queue, is not an error.
+    if ((nordic_error != NRF_SUCCESS) && (nordic_error != NRF_ERROR_RESOURCES))
     {
         logger.error("Nordic error: 0x%04x '%s'",
                      nordic_error, nordic_error_string(nordic_error));

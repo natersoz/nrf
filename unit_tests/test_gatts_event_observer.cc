@@ -69,10 +69,10 @@ struct fake_gatts_operations: public ble::gatts::operations
     std::vector<authorize_reply>    authorize_replies;
     std::vector<ble::att::length_t> mtu_replies;
 
-    ble::att::length_t notify(uint16_t, uint16_t, ble::att::length_t,
-                              ble::att::length_t, void const*) override { return 0u; }
-    ble::att::length_t indicate(uint16_t, uint16_t, ble::att::length_t,
-                                ble::att::length_t, void const*) override { return 0u; }
+    std::errc notify(uint16_t, uint16_t, ble::att::length_t,
+                              ble::att::length_t, void const*) override { return std::errc(0); }
+    std::errc indicate(uint16_t, uint16_t, ble::att::length_t,
+                                ble::att::length_t, void const*) override { return std::errc(0); }
     std::errc read_authorize_reply(uint16_t connection, uint16_t attribute,
                                    ble::att::error_code error, bool,
                                    ble::att::length_t, ble::att::length_t,

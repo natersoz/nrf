@@ -296,13 +296,13 @@ struct stub_gap_operations: public ble::gap::operations
 
 struct stub_gatts_operations: public ble::gatts::operations
 {
-    ble::att::length_t notify(uint16_t, uint16_t, ble::att::length_t,
+    std::errc notify(uint16_t, uint16_t, ble::att::length_t,
                               ble::att::length_t, void const*) override
-    { return 0u; }
+    { return std::errc(0); }
 
-    ble::att::length_t indicate(uint16_t, uint16_t, ble::att::length_t,
+    std::errc indicate(uint16_t, uint16_t, ble::att::length_t,
                                 ble::att::length_t, void const*) override
-    { return 0u; }
+    { return std::errc(0); }
 
     std::errc read_authorize_reply(uint16_t, uint16_t, ble::att::error_code,
                                    bool, ble::att::length_t,

@@ -27,16 +27,16 @@ public:
     /**
      * Nordic specific:
      * BLE_GATTS_EVT_HVN_TX_COMPLETE    Transmission complete.
-     * BLE_GATTS_EVT_HVC                Notification received from peer.
+     * BLE_GATTS_EVT_HVC                Indication confirmed by the peer.
      */
-    virtual ble::att::length_t notify(
+    virtual std::errc notify(
         uint16_t                connection_handle,
         uint16_t                attribute_handle,
         ble::att::length_t      offset,
         ble::att::length_t      length,
         void const*             data) override;
 
-    virtual ble::att::length_t indicate(
+    virtual std::errc indicate(
         uint16_t                connection_handle,
         uint16_t                attribute_handle,
         ble::att::length_t      offset,

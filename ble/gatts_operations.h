@@ -32,33 +32,42 @@ public:
     operations& operator=(operations&&)         = delete;
 
     /**
-     * Send GATT characteristic notifications for a specific attribute.
+     * Send a GATT characteristic notification.
      *
-     * @param connection_handle
-     * @param attribute_handle
-     * @param offset
-     * @param length
-     * @param data
+     * @param connection_handle The connection to notify.
+     * @param attribute_handle  The characteristic value handle.
+     * @param offset            The offset within the characteristic value.
+     * @param length            The length of the data in octets. At most the
+     *                          ATT MTU - 3 octets of the value are sent.
+     * @param data              The characteristic value, which is updated prior
+     *                          to being sent. If nullptr then the current value
+     *                          is sent.
      *
-     * @return att::length_t The number of bytes sent.
-     * @todo Need to return an error code as well.
+     * @return std::errc        Whether the notification was queued for sending.
+     * @retval std::errc::resource_unavailable_try_again The queue is full. Retry
+     *         after event_observer::handle_value_notifications_tx_completed().
+     * @retval std::errc::state_not_recoverable The client has not enabled
+     *         notifications, or an MTU exchange is in progress.
+     * @retval std::errc::permission_denied The CCCD of the client is not known.
+     * @retval std::errc::not_connected The connection handle is not valid.
      *
-     * Failures modes:
-     *      No such attribute.
-     *      Invalid attribute offset
-     *      Invalid connection handle
-     *      System attribute missing - see sd_ble_gatts_sys_attr_set()
-     *      Resources in use, wait for BLE_GATTS_EVT_HVN_TX_COMPLETE to continue
-     *      Busy, wait for BLE_GATTS_EVT_HVC to continue
+     * @note The characteristic value may be updated even when an error occurs.
      */
-    virtual att::length_t notify(
+    virtual std::errc notify(
         uint16_t            connection_handle,
         uint16_t            attribute_handle,
         att::length_t       offset,
         att::length_t       length,
         void const*         data) = 0;
 
-    virtual att::length_t indicate(
+    /**
+     * Send a GATT characteristic indication, which the client confirms.
+     * The parameters and errors are those of notify(). In addition:
+     *
+     * @retval std::errc::device_or_resource_busy An indication has yet to be
+     *         confirmed. Retry after event_observer::handle_value_confirmation().
+     */
+    virtual std::errc indicate(
         uint16_t            connection_handle,
         uint16_t            attribute_handle,
         att::length_t       offset,
@@ -72,10 +81,12 @@ public:
      *
      * @param connection_handle
      * @param attribute_handle
-     * @param error_code
-     * @param attribute_update If true, then the offset, data, length
-     *                          parameters are used to update the attribute value.
-     * @todo Why is this needed? We can just update the characteristic ourselves.
+     * @param error_code        success to allow the read, otherwise the error
+     *                          which is sent to the client.
+     * @param attribute_update  If true, then the offset, length and data are
+     *                          used to update the attribute value prior to it
+     *                          being read. If false, the current attribute value
+     *                          is read.
      */
     virtual std::errc read_authorize_reply(
         uint16_t            connection_handle,
@@ -86,6 +97,21 @@ public:
         att::length_t       length,
         void const*         data) = 0;
 
+    /**
+     * Respond to a write authorization request.
+     * This call should only be made in response to a GATTS event
+     * write_authorization_request().
+     *
+     * @param connection_handle
+     * @param attribute_handle
+     * @param error_code        success to allow the write, otherwise the error
+     *                          which is sent to the client.
+     * @param attribute_update  If true, then the offset, length and data are
+     *                          written to the attribute value.
+     * @note  The BLE stack may require that the data be provided in order to
+     *        allow a write; the Nordic softdevice does. Then attribute_update is
+     *        taken to be true.
+     */
     virtual std::errc write_authorize_reply(
         uint16_t            connection_handle,
         uint16_t            attribute_handle,
