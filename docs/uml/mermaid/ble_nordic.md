@@ -24,6 +24,7 @@ namespace nordic {
         +set_link_count(uint8_t peripheral, uint8_t central, uint16_t event_length) std::errc
         +set_link_count(uint8_t peripheral, uint8_t central) std::errc
         +set_gatt_custom_uuid_count(uint8_t) std::errc
+        +set_gatt_uuid_auto_add(bool) std::errc
         +set_gatt_table_size(size_t) std::errc
         +set_service_changed_characteristic(bool) std::errc
     }
@@ -121,11 +122,6 @@ namespace nordic {
         +detach(state_observer&)
         +notify(nrf_sdh_state_evt_t)
     }
-    class nrd_uuid128_read_pending_t["uuid128_read_pending_t"] {
-        <<struct · file-local>>
-        +connection_handle : uint16_t
-        +gattc_handle : uint16_t
-    }
     class nrd_saadc_aliases["SAADC aliases"] {
         <<typedef>>
         saadc_input_channel_count : uint8_t = 8$
@@ -144,7 +140,6 @@ ext_ble_gap_addr_t <|-- nrd_ble_gap_address
 nrd_req_observable o-- "*" nrd_req_observer
 nrd_soc_observable o-- "*" nrd_soc_observer
 nrd_state_observable o-- "*" nrd_state_observer
-note for nrd_uuid128_read_pending_t "Defined in nordic_ble_gattc_event_observable.cc"
 
 classDef external fill:#eeeeee,stroke:#999999,color:#666666
 cssClass "ext_ble_gap_addr_t,ext_ble_gap_scan_params_t,ext_ble_gap_adv_params_t" external

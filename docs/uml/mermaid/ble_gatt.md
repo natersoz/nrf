@@ -151,7 +151,7 @@ namespace ble_gatt {
         +service() service∗
         +descriptor_add(descriptor_base&)
         +find_attribute(uint16_t handle) attribute∗
-        +hande_range() att::handle_range
+        +handle_range() att::handle_range
     }
     class gatt_descriptor_base["descriptor_base"] {
         <<struct>>
@@ -207,6 +207,7 @@ namespace ble_gatt {
     class gatt_service["service"] {
         +decl : declaration
         +uuid : att::uuid
+        +end_handle : uint16_t
         +characteristic_list : attribute::list_type
         +hook : list_hook_type
         -connectable_ : profile::connectable∗
@@ -232,11 +233,12 @@ namespace ble_gatt {
         boost::intrusive::list‹service, member_hook‹&service::hook»
     }
     class gatt_service_container["service_container"] {
-        -charateristic_sentinel : attribute::list_type
+        -characteristic_sentinel : attribute::list_type
         +find_service(att::uuid const&) service∗
         +find_service(service_type) service∗
         +find_service_by_handle(uint16_t) service∗
         +service_handle_range(service const&) att::handle_range
+        +find_attribute(uint16_t handle) attribute∗
         +find_characteristic(uint16_t handle) characteristic∗
         +find_characteristic(att::uuid const&) characteristic∗
         +find_characteristic(characteristic_type) characteristic∗
@@ -252,10 +254,16 @@ namespace ble_gatt {
         +operator++() / operator--()
         +operator==() / operator!=()
         +operator*() : iterator_node
+        +operator-›() : arrow_proxy
         +print(logger::level)
         +increment()
         +decrement()
         +handle_range() att::handle_range
+    }
+    class gatt_arrow_proxy["discovery_iterator::arrow_proxy"] {
+        <<struct>>
+        +node : iterator_node
+        +operator-›() : iterator_node const∗
     }
     class gatt_iterator_node["discovery_iterator::iterator_node"] {
         <<struct>>
@@ -293,6 +301,8 @@ gatt_service_list_type <|-- gatt_service_container
 gatt_service_container o-- "*" gatt_service
 gatt_service_container -- gatt_discovery_iterator : nested
 gatt_discovery_iterator -- gatt_iterator_node : nested
+gatt_discovery_iterator -- gatt_arrow_proxy : nested
+gatt_arrow_proxy *-- gatt_iterator_node
 gatt_discovery_iterator --> gatt_service_container
 gatt_iterator_node --> gatt_service
 gatt_iterator_node --> gatt_characteristic

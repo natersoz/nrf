@@ -860,7 +860,7 @@ class gatt_characteristic["characteristic"] {
 +service() service∗
 +descriptor_add(descriptor_base&)
 +find_attribute(uint16_t handle) attribute∗
-+hande_range() att::handle_range
++handle_range() att::handle_range
 }
 class gatt_descriptor_base["descriptor_base"] {
 <<struct>>
@@ -916,6 +916,7 @@ server_characteristic_configuration_descriptor = sccd
 class gatt_service["service"] {
 +decl : declaration
 +uuid : att::uuid
++end_handle : uint16_t
 +characteristic_list : attribute::list_type
 +hook : list_hook_type
 -connectable_ : profile::connectable∗
@@ -941,11 +942,12 @@ class gatt_service_list_type["service_list_type"] {
 boost::intrusive::list‹service, member_hook‹&service::hook»
 }
 class gatt_service_container["service_container"] {
--charateristic_sentinel : attribute::list_type
+-characteristic_sentinel : attribute::list_type
 +find_service(att::uuid const&) service∗
 +find_service(service_type) service∗
 +find_service_by_handle(uint16_t) service∗
 +service_handle_range(service const&) att::handle_range
++find_attribute(uint16_t handle) attribute∗
 +find_characteristic(uint16_t handle) characteristic∗
 +find_characteristic(att::uuid const&) characteristic∗
 +find_characteristic(characteristic_type) characteristic∗
@@ -961,10 +963,16 @@ class gatt_discovery_iterator["service_container::discovery_iterator"] {
 +operator++() / operator--()
 +operator==() / operator!=()
 +operator*() : iterator_node
++operator-›() : arrow_proxy
 +print(logger::level)
 +increment()
 +decrement()
 +handle_range() att::handle_range
+}
+class gatt_arrow_proxy["discovery_iterator::arrow_proxy"] {
+<<struct>>
++node : iterator_node
++operator-›() : iterator_node const∗
 }
 class gatt_iterator_node["discovery_iterator::iterator_node"] {
 <<struct>>
@@ -1082,19 +1090,27 @@ class gattc_discovery_observer["discovery_observer"] {
 +characteristic_discovered(..., gatt::properties, ...)*
 +descriptor_discovered(...)*
 +attribute_discovered(...)*
++discovery_failed(conn_handle, att::error_code)*
 }
 class gattc_service_builder["service_builder"] {
 +free_list : gatt_free_list
 -service_discovery : discovery_operations&
 -service_container : gatt::service_container∗
+-discovery_connection : uint16_t
 -discovery_handle_range : std::pair‹uint16_t, uint16_t›
 -discovery_iterator : gatt::service_container::discovery_iterator
+-descriptor_handle_range : att::handle_range
 -completion_notification : completion_notify∗
+-discovery_in_progress : bool
 +service_builder(discovery_operations&)
 +discover_services(conn_handle, gatt::service_container&, first, last, completion_notify*) std::errc
 +discover_attributes(conn_handle, gatt::service_container&, first, last, completion_notify*) std::errc
 +release_services()
++is_discovering(uint16_t conn_handle) bool
 ‥ discovery_observer overrides ‥
+-discovery_start(...) std::errc
+-descriptors_discover_next(...)
+-discovery_complete(att::error_code)
 -trim_discovery_handle_range()
 }
 class gattc_builder_completion_notify["service_builder::completion_notify"] {
@@ -1313,6 +1329,7 @@ class nrd_ble_stack["ble_stack"] {
 +set_link_count(uint8_t peripheral, uint8_t central, uint16_t event_length) std::errc
 +set_link_count(uint8_t peripheral, uint8_t central) std::errc
 +set_gatt_custom_uuid_count(uint8_t) std::errc
++set_gatt_uuid_auto_add(bool) std::errc
 +set_gatt_table_size(size_t) std::errc
 +set_service_changed_characteristic(bool) std::errc
 }
@@ -1410,11 +1427,6 @@ class nrd_state_observable["state_observable"] {
 +detach(state_observer&)
 +notify(nrf_sdh_state_evt_t)
 }
-class nrd_uuid128_read_pending_t["uuid128_read_pending_t"] {
-<<struct · file-local>>
-+connection_handle : uint16_t
-+gattc_handle : uint16_t
-}
 class nrd_saadc_aliases["SAADC aliases"] {
 <<typedef>>
 saadc_input_channel_count : uint8_t = 8$
@@ -1498,6 +1510,8 @@ gatt_service_list_type <|-- gatt_service_container
 gatt_service_container o-- "*" gatt_service
 gatt_service_container -- gatt_discovery_iterator : nested
 gatt_discovery_iterator -- gatt_iterator_node : nested
+gatt_discovery_iterator -- gatt_arrow_proxy : nested
+gatt_arrow_proxy *-- gatt_iterator_node
 gatt_discovery_iterator --> gatt_service_container
 gatt_iterator_node --> gatt_service
 gatt_iterator_node --> gatt_characteristic
@@ -1603,7 +1617,6 @@ nrd_saadc_aliases ..> cust_adc_sensor_acquisition : «bind»
 nrd_saadc_aliases ..> cust_adc_samples_characteristic : «bind»
 nrd_saadc_aliases ..> cust_adc_enable_characteristic : «bind»
 nrd_saadc_aliases ..> cust_adc_sensor_service
-note for nrd_uuid128_read_pending_t "Defined in nordic_ble_gattc_event_observable.cc"
 
 classDef external fill:#eeeeee,stroke:#999999,color:#666666
 cssClass "ext_boost_uuid,ext_intrusive_list,ext_less_than_comparable,ext_gregorian,ext_ble_gap_addr_t,ext_ble_gap_scan_params_t,ext_ble_gap_adv_params_t" external

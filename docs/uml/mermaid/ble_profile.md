@@ -142,19 +142,27 @@ namespace ble_gattc {
         +characteristic_discovered(..., gatt::properties, ...)*
         +descriptor_discovered(...)*
         +attribute_discovered(...)*
+        +discovery_failed(conn_handle, att::error_code)*
     }
     class gattc_service_builder["service_builder"] {
         +free_list : gatt_free_list
         -service_discovery : discovery_operations&
         -service_container : gatt::service_container∗
+        -discovery_connection : uint16_t
         -discovery_handle_range : std::pair‹uint16_t, uint16_t›
         -discovery_iterator : gatt::service_container::discovery_iterator
+        -descriptor_handle_range : att::handle_range
         -completion_notification : completion_notify∗
+        -discovery_in_progress : bool
         +service_builder(discovery_operations&)
         +discover_services(conn_handle, gatt::service_container&, first, last, completion_notify*) std::errc
         +discover_attributes(conn_handle, gatt::service_container&, first, last, completion_notify*) std::errc
         +release_services()
+        +is_discovering(uint16_t conn_handle) bool
         ‥ discovery_observer overrides ‥
+        -discovery_start(...) std::errc
+        -descriptors_discover_next(...)
+        -discovery_complete(att::error_code)
         -trim_discovery_handle_range()
     }
     class gattc_builder_completion_notify["service_builder::completion_notify"] {

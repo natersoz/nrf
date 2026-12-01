@@ -17,17 +17,29 @@ Nordic nRF5x Criticism
 As time goes on and I get more familiar with their hardware,
 I will add more here.
 
-## 1. GATT Clients need prior knowledge of UUIDs.
-   GATT Clients can only discover services (and characteristics) by informing
-   the softdevice ahead of time by calling the softdevice function
-   sd_ble_uuid_vs_add().
+## 1. GATT Clients need prior knowledge of UUIDs by default.
+   Unless told otherwise, the softdevice reports a 128-bit UUID during discovery
+   only if its base was added ahead of time by calling sd_ble_uuid_vs_add().
+   All others are reported as BLE_UUID_TYPE_UNKNOWN, without the UUID.
 
-   This is by far the worst kink in Nordic's software. What good is service
+   This was by far the worst kink in Nordic's software. What good is service
    discovery when you have to know the services ahead of time?
    In fact, it serves its purpose for many applications. But for a generic
-   application which could be used as a competing too to something Cypress
+   application which could be used as a competing tool to something like Cypress
    Semiconductor's [CySmart](http://www.cypress.com/documentation/software-and-drivers/cysmart-bluetooth-le-test-and-debug-tool)
-   it is completely useless.
+   it was completely useless.
+
+   The softdevices in SDK 17.1.0 (S132 7.3, S140 7.2) largely resolve this with
+   the option BLE_GATTC_OPT_UUID_DISC, which adds the 128-bit UUIDs that discovery
+   finds to the softdevice table. nordic::ble_stack::enable() turns it on. See
+   [Nordic Softdevice Service Discovery](NORDIC.md#nordic-softdevice-service-discovery).
+
+   What remains to criticize:
+   + The option is off by default.
+   + The table has a fixed size, set before BLE is enabled, and it uses softdevice
+     RAM. Once it is full any additional UUIDs are unknown again.
+   + Entries are not removed upon disconnect, and sd_ble_uuid_vs_remove() can only
+     remove the most recently added entry.
 
 ## 2. Overloading peripherals in the ARM vector table.
 
@@ -140,7 +152,7 @@ The code now becomes:
 And that is it: Many macros, many files, obfuscated expansions all come down to
 that simple implementation.
 
-### Examples of how this section based observer code can be are found here:
+### Examples of how this section based observer code are found here:
 
 [ble/nordic_ble_stack_observer.cc](https://github.com/natersoz/nrf/blob/master/ble/nordic_ble_stack_observer.cc)
 This forms the root of Nordic BLE event notifications. This is my version of
@@ -177,5 +189,3 @@ what is going on.
 
 So how would a modern software implementation avoid *macro hell* and aggregate
 interfaces into something meaningful? That is called [dependency injection](https://en.wikipedia.org/wiki/Dependency_injection).
-
-
