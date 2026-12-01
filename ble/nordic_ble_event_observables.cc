@@ -83,6 +83,57 @@ static bool is_acceptor(ble::profile::connectable const&    connectable,
             (connectable_role == role));
 }
 
+/// The connection whose CCCDs were restored before its connectable connected.
+static uint16_t cccd_sync_pending = ble::gap::handle_invalid;
+
+/// @return true if a connectable with a GATT server has the connection.
+static bool cccd_sync(uint16_t connection_handle)
+{
+    bool found = false;
+    ble_connectable_container.notify(
+        [connection_handle, &found](ble::profile::connectable& connectable) {
+            if (connectable.gap.get_connection_handle() != connection_handle)
+            {
+                return true;
+            }
+
+            found = true;
+            if (connectable.gatts.event_observer)
+            {
+                connectable.service_container.cccd_for_each(
+                    [connection_handle](ble::gatt::attribute& cccd) {
+                        uint16_t          bits  = 0u;
+                        ble_gatts_value_t value = {
+                            .len     = sizeof(bits),
+                            .offset  = 0u,
+                            .p_value = reinterpret_cast<uint8_t*>(&bits)
+                        };
+
+                        uint32_t const error = sd_ble_gatts_value_get(
+                            connection_handle, cccd.decl.handle, &value);
+
+                        if ((error == NRF_SUCCESS) && (value.len == sizeof(bits)))
+                        {
+                            ble::gatt::service_container::cccd_set(cccd, bits);
+                        }
+                    });
+            }
+            return false;
+        });
+
+    return found;
+}
+
+void gatts_cccd_sync(uint16_t connection_handle)
+{
+    // The Nordic peer manager receives events before the connectable. It may
+    // restore the CCCDs upon the event by which the connectable is connected.
+    if (not cccd_sync(connection_handle))
+    {
+        cccd_sync_pending = connection_handle;
+    }
+}
+
 /// Inform the service builders that discovery on the connection has failed.
 static void discovery_failed_notify(uint16_t connection_handle)
 {
@@ -147,6 +198,12 @@ static void gap_connected_notify(ble_gap_evt_t const& event_data)
         logger::instance().warn("GAP connect: h: 0x%04x: no connectable",
                                 event_data.conn_handle);
     }
+    else if (cccd_sync_pending == event_data.conn_handle)
+    {
+        cccd_sync(event_data.conn_handle);
+    }
+
+    cccd_sync_pending = ble::gap::handle_invalid;
 }
 
 static void gap_event_dispatch(enum BLE_GAP_EVTS    event_type,

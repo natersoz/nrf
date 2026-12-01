@@ -51,6 +51,14 @@ void ble_discovery_response(ble::gattc::discovery_observer& observer,
                             ble_gattc_evt_t const&          event_data);
 
 /**
+ * Set the CCCDs of the connectable's GATT server to the values which the
+ * softdevice holds for the connection. Call this when they have been restored
+ * for a bonded peer, since the peer does not write them.
+ * If the connectable is not yet connected this is done once it is.
+ */
+void gatts_cccd_sync(uint16_t connection_handle);
+
+/**
  * Enable the Nordic softdevice events to be observed by the
  * ble::profile::connectable class.
  *

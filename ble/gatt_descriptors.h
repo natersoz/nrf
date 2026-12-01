@@ -202,8 +202,9 @@ struct cccd: public descriptor_base
     /**
      * @todo @bug There needs to be a set of configuration bits for each
      * client connection made to the server.
-     * @todo @bug For each bonded client connection the configuration bits
-     * need to be persisted via non-volatile memory.
+     * @note There is one set for the connectable. It is cleared upon disconnect,
+     * and set again if the BLE stack restores it for a bonded client;
+     * @see service_container::cccd_reset(), service_container::cccd_set().
      */
     uint16_t configuration_bits;
 };

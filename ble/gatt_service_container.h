@@ -7,6 +7,7 @@
 
 #include "ble/uuid.h"
 #include "ble/att.h"
+#include "ble/gatt_characteristic.h"
 #include "ble/gatt_service.h"
 #include "logger.h"
 
@@ -75,6 +76,44 @@ public:
 
     ble::gatt::characteristic const* find_characteristic(ble::gatt::characteristic_type const uuid_16) const;
     ble::gatt::characteristic*       find_characteristic(ble::gatt::characteristic_type const uuid_16);
+
+    /**
+     * Call cccd_func(ble::gatt::attribute&) for each client characteristic
+     * configuration descriptor (CCCD) within the container.
+     */
+    template <typename cccd_func_type>
+    void cccd_for_each(cccd_func_type&& cccd_func)
+    {
+        for (ble::gatt::service& service : *this)
+        {
+            for (ble::gatt::attribute& chr : service.characteristic_list)
+            {
+                ble::gatt::characteristic& characteristic =
+                    static_cast<ble::gatt::characteristic&>(chr);
+
+                for (ble::gatt::attribute& descriptor : characteristic.descriptor_list)
+                {
+                    if (descriptor.decl.attribute_type ==
+                        ble::gatt::attribute_type::cccd)
+                    {
+                        cccd_func(descriptor);
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Set the value of a CCCD, as though it were written by the client, so that
+     * the characteristic acts upon it. If the value is unchanged do nothing.
+     */
+    static void cccd_set(ble::gatt::attribute& cccd, uint16_t configuration_bits);
+
+    /**
+     * Clear all of the CCCDs of a GATT server. The client which set them has
+     * disconnected; they do not apply to the next client.
+     */
+    void cccd_reset();
 
     class discovery_iterator
     {

@@ -4,6 +4,7 @@
  */
 
 #include "ble/nordic_ble_peer.h"
+#include "ble/nordic_ble_event_observer.h"
 #include "logger.h"
 #include "nrf_cmsis.h"
 
@@ -71,8 +72,17 @@ static void pm_evt_handler(pm_evt_t const * p_evt)
 //            advertising_start(false);
         } break;
 
+        case PM_EVT_LOCAL_DB_CACHE_APPLIED:
+        {
+            // The CCCDs of the peer have been set by the peer manager.
+            nordic::gatts_cccd_sync(p_evt->conn_handle);
+        } break;
+
         case PM_EVT_LOCAL_DB_CACHE_APPLY_FAILED:
         {
+            // Some of the CCCDs may have been set.
+            nordic::gatts_cccd_sync(p_evt->conn_handle);
+
             // The local database has likely changed, send service changed indications.
             pm_local_database_has_changed();
         } break;
@@ -100,7 +110,6 @@ static void pm_evt_handler(pm_evt_t const * p_evt)
         case PM_EVT_CONN_SEC_START:
         case PM_EVT_PEER_DATA_UPDATE_SUCCEEDED:
         case PM_EVT_PEER_DELETE_SUCCEEDED:
-        case PM_EVT_LOCAL_DB_CACHE_APPLIED:
         case PM_EVT_SERVICE_CHANGED_IND_SENT:
         case PM_EVT_SERVICE_CHANGED_IND_CONFIRMED:
         default:

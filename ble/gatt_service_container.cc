@@ -7,6 +7,7 @@
 #include "project_assert.h"
 
 #include <algorithm>
+#include <cstring>
 #include <utility>
 
 namespace ble
@@ -214,6 +215,31 @@ ble::gatt::characteristic* service_container::find_characteristic(
     return const_cast<ble::gatt::characteristic*>(
         std::as_const(*this).find_characteristic(uuid_16)
         );
+}
+
+void service_container::cccd_set(ble::gatt::attribute&    cccd,
+                                 uint16_t                 configuration_bits)
+{
+    ble::gatt::attribute const& cccd_const = cccd;
+    void const* const           data       = cccd_const.data_pointer();
+
+    uint16_t current_bits = 0u;
+    if ((data == nullptr) || (cccd_const.data_length() != sizeof(current_bits)))
+    {
+        return;
+    }
+
+    memcpy(&current_bits, data, sizeof(current_bits));
+    if (current_bits != configuration_bits)
+    {
+        cccd.write(ble::att::op_code::write_request,
+                   0u, sizeof(configuration_bits), &configuration_bits);
+    }
+}
+
+void service_container::cccd_reset()
+{
+    this->cccd_for_each([](ble::gatt::attribute& cccd) { cccd_set(cccd, 0u); });
 }
 
 /**

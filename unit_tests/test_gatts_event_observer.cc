@@ -12,6 +12,7 @@
 #include "ble/gatts_event_observer.h"
 #include "ble/gatts_operations.h"
 #include "ble/profile_connectable.h"
+#include "ble/gatt_descriptors.h"
 
 #include <vector>
 
@@ -248,6 +249,111 @@ TEST_F(GattsDualTest, IndicationIsConfirmed)
                                      0u, 0x0021u, data, sizeof(data));
     EXPECT_EQ(gattc_operations.confirmed,
               (std::vector<std::pair<uint16_t, uint16_t>>{{connection_handle, 0x0021u}}));
+}
+
+/// Records the values written to the CCCD.
+struct recording_cccd: public ble::gatt::cccd
+{
+    using ble::gatt::cccd::cccd;
+    std::vector<uint16_t> written;
+
+    ble::att::length_t write(ble::att::op_code op, ble::att::length_t offset,
+                             ble::att::length_t length, void const* data) override
+    {
+        ble::att::length_t const result =
+            ble::gatt::cccd::write(op, offset, length, data);
+        written.push_back(configuration_bits);
+        return result;
+    }
+};
+
+class CccdTest: public GattsServerTest
+{
+protected:
+    void SetUp() override
+    {
+        GattsServerTest::SetUp();
+        characteristic_1.descriptor_add(cccd_1);
+        characteristic_2.descriptor_add(cccd_2);
+        service.characteristic_add(characteristic_1);
+        service.characteristic_add(characteristic_2);
+        connectable.service_add(service);
+    }
+
+    void TearDown() override { connectable.service_container.clear(); }
+
+    static constexpr uint16_t props = ble::gatt::properties::notify;
+    ble::gatt::service          service{0x180fu, ble::gatt::attribute_type::primary_service};
+    ble::gatt::characteristic   characteristic_1{0x2a19u, props};
+    ble::gatt::characteristic   characteristic_2{0x2a1au, props};
+    recording_cccd              cccd_1{characteristic_1};
+    recording_cccd              cccd_2{characteristic_2};
+};
+
+using bits = std::vector<uint16_t>;
+
+TEST_F(CccdTest, SetWritesOnlyWhenChanged)
+{
+    using ble::gatt::service_container;
+    service_container::cccd_set(cccd_1, 0u);
+    EXPECT_EQ(cccd_1.written, bits{});
+
+    service_container::cccd_set(cccd_1, ble::gatt::cccd::notification_enable);
+    service_container::cccd_set(cccd_1, ble::gatt::cccd::notification_enable);
+    EXPECT_EQ(cccd_1.written, (bits{1u}));
+    EXPECT_TRUE(cccd_1.notifications_enabled());
+    EXPECT_FALSE(cccd_2.notifications_enabled());
+}
+
+TEST_F(CccdTest, ForEachVisitsEachCccd)
+{
+    std::vector<ble::gatt::attribute*> visited;
+    connectable.service_container.cccd_for_each(
+        [&visited](ble::gatt::attribute& cccd) { visited.push_back(&cccd); });
+    EXPECT_EQ(visited, (std::vector<ble::gatt::attribute*>{&cccd_1, &cccd_2}));
+}
+
+TEST_F(CccdTest, DisconnectClearsCccds)
+{
+    uint16_t const enable = ble::gatt::cccd::notification_enable;
+    cccd_1.write(op_code::write_request, 0u, sizeof(enable), &enable);
+    ASSERT_TRUE(cccd_1.notifications_enabled());
+
+    static_cast<ble::gap::event_observer&>(connection).disconnect(
+        connection_handle, ble::hci::error_code::remote_user_terminated_connection);
+
+    // Cleared by a write, so that the characteristic acts upon it.
+    EXPECT_FALSE(cccd_1.notifications_enabled());
+    EXPECT_EQ(cccd_1.written, (bits{1u, 0u}));
+    EXPECT_EQ(cccd_2.written, bits{});
+}
+
+/// A GATT client only.
+class GattcClientTest: public GattsEventObserverTest
+{
+protected:
+    void SetUp() override { connect(); }
+    ble::profile::connectable connectable{
+        stack, connection, gattc_observer, gattc_operations, service_builder};
+};
+
+TEST_F(GattcClientTest, DisconnectLeavesDiscoveredServices)
+{
+    // A discovered CCCD is a descriptor_base; it holds no value.
+    ble::gatt::service         service{0x180fu, ble::gatt::attribute_type::primary_service};
+    ble::gatt::characteristic  characteristic{0x2a19u, ble::gatt::properties::notify};
+    ble::gatt::descriptor_base descriptor(
+        characteristic, ble::gatt::attribute_type::cccd, 0u);
+    characteristic.descriptor_add(descriptor);
+    service.characteristic_add(characteristic);
+    connectable.service_container.push_back(service);
+
+    static_cast<ble::gap::event_observer&>(connection).disconnect(
+        connection_handle, ble::hci::error_code::remote_user_terminated_connection);
+
+    EXPECT_FALSE(connection.is_connected());
+    EXPECT_FALSE(connectable.service_container.empty());
+    connectable.service_container.clear();
 }
 
 } // anonymous namespace

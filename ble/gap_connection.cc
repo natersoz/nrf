@@ -27,6 +27,13 @@ namespace gap
         (void)error_code;
         this->set_handle(ble::gap::handle_invalid);
         this->get_connectable()->gap.get_negotiation_state().clear_all_pending();
+
+        // The service container of a GATT server holds its own services. That
+        // of a client holds services discovered on the peer.
+        if (this->get_connectable()->gatts.event_observer)
+        {
+            this->get_connectable()->service_container.cccd_reset();
+        }
     }
 
     void connection::phy_update_request(
