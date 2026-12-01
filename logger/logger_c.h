@@ -13,9 +13,11 @@
 extern "C" {
 #endif
 
+/// The values must match logger::level; logger_c.cc checks that they do.
 enum logger_level
 {
-    logger_level_error = 0,
+    logger_level_always = 0,
+    logger_level_error,
     logger_level_warning,
     logger_level_info,
     logger_level_debug

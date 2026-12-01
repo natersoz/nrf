@@ -9,6 +9,13 @@
 #include "logger.h"
 #include "rtt_output_stream.h"
 
+// The C levels are cast to logger::level; the values must match.
+static_assert(static_cast<int>(logger::level::always)  == logger_level_always);
+static_assert(static_cast<int>(logger::level::error)   == logger_level_error);
+static_assert(static_cast<int>(logger::level::warning) == logger_level_warning);
+static_assert(static_cast<int>(logger::level::info)    == logger_level_info);
+static_assert(static_cast<int>(logger::level::debug)   == logger_level_debug);
+
 // static char rtt_os_buffer[4096u];
 // static rtt_output_stream rtt_os(rtt_os_buffer, sizeof(rtt_os_buffer));
 
