@@ -12,6 +12,8 @@
 
 #include <ble_gatts.h>
 
+#include <cstring>
+
 namespace nordic
 {
 
@@ -81,6 +83,57 @@ std::errc ble_gatts_operations::indicate(
                              offset, length, data);
 }
 
+/**
+ * Reply to an authorization request.
+ *
+ * @param type BLE_GATTS_AUTHORIZE_TYPE_READ or BLE_GATTS_AUTHORIZE_TYPE_WRITE.
+ */
+static std::errc authorize_reply(uint8_t                type,
+                                 uint16_t               connection_handle,
+                                 ble::att::error_code   error_code,
+                                 bool                   attribute_update,
+                                 ble::att::length_t     offset,
+                                 ble::att::length_t     length,
+                                 void const*            data)
+{
+    // The client must be sent an ATT error. Anything which is not, such as
+    // ble::att::error_code::unknown, could be refused by the softdevice.
+    bool const is_att_error =
+        (error_code <= ble::att::error_code::out_of_range);
+
+    ble_gatts_authorize_params_t const params = {
+        .gatt_status    = from_att_error_code(
+            is_att_error ? error_code : ble::att::error_code::unlikely_error),
+        .update         = attribute_update,
+        .offset         = offset,
+        .len            = length,
+        .p_data         = static_cast<uint8_t const*>(data)
+    };
+
+    ble_gatts_rw_authorize_reply_params_t reply;
+    memset(&reply, 0, sizeof(reply));
+    reply.type = type;
+    if (type == BLE_GATTS_AUTHORIZE_TYPE_READ)
+    {
+        reply.params.read = params;
+    }
+    else
+    {
+        reply.params.write = params;
+    }
+
+    uint32_t const error = sd_ble_gatts_rw_authorize_reply(connection_handle, &reply);
+    if (error != NRF_SUCCESS)
+    {
+        // This is not fatal. The connection may already have been lost.
+        logger::instance().error(
+            "sd_ble_gatts_rw_authorize_reply(c: 0x%04x) failed: 0x%04x '%s'",
+            connection_handle, error, nordic_error_string(error));
+    }
+
+    return nordic_to_system_error(error);
+}
+
 std::errc ble_gatts_operations::read_authorize_reply(
     uint16_t                connection_handle,
     uint16_t                attribute_handle,
@@ -91,33 +144,8 @@ std::errc ble_gatts_operations::read_authorize_reply(
     void const*             data)
 {
     (void)attribute_handle;
-    ble_gatts_rw_authorize_reply_params_t const auth_reply = {
-        .type = BLE_GATTS_AUTHORIZE_TYPE_READ,
-        .params =
-        {
-            .read = {
-                .gatt_status    = from_att_error_code(error_code),
-                .update         = attribute_update,
-                .offset         = offset,
-                .len            = length,
-                .p_data         = static_cast<uint8_t const*>(data)
-            }
-        }
-    };
-
-    uint32_t const error_rw_auth_reply =
-        sd_ble_gatts_rw_authorize_reply(connection_handle, &auth_reply);
-
-    if (error_rw_auth_reply != NRF_SUCCESS)
-    {
-        // This is not fatal. The connection may already have been lost.
-        logger::instance().error(
-            "sd_ble_gatts_rw_authorize_reply(c: 0x%04x) failed: 0x%04x '%s'",
-            connection_handle, error_rw_auth_reply,
-            nordic_error_string(error_rw_auth_reply));
-    }
-
-    return nordic_to_system_error(error_rw_auth_reply);
+    return authorize_reply(BLE_GATTS_AUTHORIZE_TYPE_READ, connection_handle,
+                           error_code, attribute_update, offset, length, data);
 }
 
 std::errc ble_gatts_operations::write_authorize_reply(
@@ -135,33 +163,8 @@ std::errc ble_gatts_operations::write_authorize_reply(
     bool const update =
         attribute_update || (error_code == ble::att::error_code::success);
 
-    ble_gatts_rw_authorize_reply_params_t const auth_reply = {
-        .type = BLE_GATTS_AUTHORIZE_TYPE_WRITE,
-        .params =
-        {
-            .write = {
-                .gatt_status    = from_att_error_code(error_code),
-                .update         = update,
-                .offset         = offset,
-                .len            = length,
-                .p_data         = static_cast<uint8_t const*>(data)
-            }
-        }
-    };
-
-    uint32_t const error_rw_auth_reply =
-        sd_ble_gatts_rw_authorize_reply(connection_handle, &auth_reply);
-
-    if (error_rw_auth_reply != NRF_SUCCESS)
-    {
-        // This is not fatal. The connection may already have been lost.
-        logger::instance().error(
-            "sd_ble_gatts_rw_authorize_reply(c: 0x%04x) failed: 0x%04x '%s'",
-            connection_handle, error_rw_auth_reply,
-            nordic_error_string(error_rw_auth_reply));
-    }
-
-    return nordic_to_system_error(error_rw_auth_reply);
+    return authorize_reply(BLE_GATTS_AUTHORIZE_TYPE_WRITE, connection_handle,
+                           error_code, update, offset, length, data);
 }
 
 std::errc ble_gatts_operations::exchange_mtu_reply(

@@ -9,6 +9,7 @@
 #include "ble/profile_connectable.h"
 #include "ble/gatt_descriptors.h"
 #include "ble/gatt_enum_types.h"
+#include "ble/gatts_value_notify.h"
 #include "ble/service/custom_uuid.h"
 #include "logger.h"
 
@@ -125,7 +126,9 @@ public:
         gatt::characteristic(
             uuid_characteristic(custom::services::adc_sensor,
                                 custom::characteristics::adc_samples),
-            gatt::properties::read | gatt::properties::notify),
+            gatt::properties::read   |
+            gatt::properties::notify |
+            gatt::properties::indicate),
         cccd(*this),
         adc_sensor_acq_(nullptr)
     {
@@ -164,38 +167,17 @@ public:
     void sample_conversion_complete(sample_type const*  adc_samples,
                                     uint16_t            adc_samples_length)
     {
-        ble::gatt::service* service = this->service();
-        if (service)
+        std::errc const error = ble::gatts::value_notify(
+            *this, this->cccd, adc_samples,
+            adc_samples_length * sizeof(sample_type));
+
+        if (ble::gatts::is_send_pending(error))
         {
-            ble::profile::connectable* connectable = service->connectable();
-            if (connectable)
-            {
-                if (this->cccd.notifications_enabled())
-                {
-                    logger::instance().debug(
-                        "notify: c: 0x%04x, h: 0x%04x, data: 0x%p, len: %u",
-                        connectable->gap.get_connection_handle(),
-                        this->value_handle,
-                        adc_samples,
-                        adc_samples_length * sizeof(sample_type));
-
-                    std::errc const error =
-                        connectable->gatts.operations->notify(
-                            connectable->gap.get_connection_handle(),
-                            this->value_handle,
-                            0u,
-                            adc_samples_length * sizeof(sample_type),
-                            adc_samples);
-
-                    if (error == std::errc::resource_unavailable_try_again)
-                    {
-                        // The prior notification has yet to be sent.
-                        // Drop these samples; the next will be more recent.
-                        logger::instance().warn("notify: samples dropped");
-                    }
-                }
-            }
+            // The prior samples have yet to be sent, or confirmed.
+            // Drop these samples; the next will be more recent.
+            logger::instance().warn("ADC samples dropped");
         }
+
         /// @todo When the notification data format is complete the RTC would
         /// provide a decent timestamp. It can be read asynchronously.
         /// (The TIMER cannot be read asynchronously).

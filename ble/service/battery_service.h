@@ -59,6 +59,7 @@ public:
 
     gatt::client_characteristic_configuration_descriptor cccd;
 
+    /// Set the battery level. If it has changed, notify the client.
     void write_battery_percentage(uint8_t battery_percentage);
     uint8_t read_battery_percentage() const;
 
@@ -132,6 +133,7 @@ public:
         return sizeof(this->battery_power_state_);
     }
 
+    /// Set the battery power state. If it has changed, notify the client.
     void write_battery_power_state(presence     present_state,
                                    discharging  discharging_state,
                                    charging     charging_state,

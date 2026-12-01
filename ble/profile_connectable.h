@@ -159,15 +159,28 @@ public:
     ble::gattc::service_builder::completion_notify* service_builder_completion;
     ble::gatt::service_container                    service_container;
 
-    void service_add(ble::gatt::service &service_to_add)
+    /**
+     * Add a service to the connectable, and to its GATT server if it has one.
+     *
+     * @return std::errc Whether the service was added. If the GATT server does
+     *                   not accept the service it is not added to the connectable.
+     */
+    std::errc service_add(ble::gatt::service &service_to_add)
     {
-        service_to_add.connectable_ = this;
-        this->service_container.push_back(service_to_add);
-
         if (this->gatts.operations)
         {
-            this->gatts.operations->service_add(service_to_add);
+            std::errc const error =
+                this->gatts.operations->service_add(service_to_add);
+
+            if (error != std::errc(0))
+            {
+                return error;
+            }
         }
+
+        service_to_add.connectable_ = this;
+        this->service_container.push_back(service_to_add);
+        return std::errc(0);
     }
 
     bool is_linked() const { return this->priv_hook_.is_linked(); }

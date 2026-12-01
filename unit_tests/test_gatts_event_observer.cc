@@ -11,6 +11,8 @@
 #include "ble/gap_connection.h"
 #include "ble/gatts_event_observer.h"
 #include "ble/gatts_operations.h"
+#include "ble/gatts_value_notify.h"
+#include "ble/service/battery_service.h"
 #include "ble/profile_connectable.h"
 #include "ble/gatt_descriptors.h"
 
@@ -69,10 +71,35 @@ struct fake_gatts_operations: public ble::gatts::operations
     std::vector<authorize_reply>    authorize_replies;
     std::vector<ble::att::length_t> mtu_replies;
 
-    std::errc notify(uint16_t, uint16_t, ble::att::length_t,
-                              ble::att::length_t, void const*) override { return std::errc(0); }
-    std::errc indicate(uint16_t, uint16_t, ble::att::length_t,
-                                ble::att::length_t, void const*) override { return std::errc(0); }
+    struct value_sent
+    {
+        bool                    is_notify;
+        uint16_t                connection_handle;
+        uint16_t                attribute_handle;
+        std::vector<uint8_t>    data;
+    };
+
+    std::vector<value_sent> values_sent;
+    std::errc               send_result = std::errc(0);
+    std::errc               add_result  = std::errc(0);
+
+    std::errc send(bool is_notify, uint16_t connection, uint16_t attribute,
+                   ble::att::length_t length, void const* data)
+    {
+        uint8_t const* const bytes = static_cast<uint8_t const*>(data);
+        values_sent.push_back({is_notify, connection, attribute,
+                               std::vector<uint8_t>(bytes, bytes + length)});
+        return send_result;
+    }
+
+    std::errc notify(uint16_t connection, uint16_t attribute, ble::att::length_t,
+                     ble::att::length_t length, void const* data) override {
+        return send(true, connection, attribute, length, data);
+    }
+    std::errc indicate(uint16_t connection, uint16_t attribute, ble::att::length_t,
+                       ble::att::length_t length, void const* data) override {
+        return send(false, connection, attribute, length, data);
+    }
     std::errc read_authorize_reply(uint16_t connection, uint16_t attribute,
                                    ble::att::error_code error, bool,
                                    ble::att::length_t, ble::att::length_t,
@@ -91,7 +118,7 @@ struct fake_gatts_operations: public ble::gatts::operations
         mtu_replies.push_back(mtu);
         return std::errc(0);
     }
-    std::errc service_add(ble::gatt::service&) override { return std::errc(0); }
+    std::errc service_add(ble::gatt::service&) override { return add_result; }
 };
 
 struct fake_gattc_operations: public ble::gattc::operations
@@ -353,6 +380,146 @@ TEST_F(GattcClientTest, DisconnectLeavesDiscoveredServices)
 
     EXPECT_FALSE(connection.is_connected());
     EXPECT_FALSE(connectable.service_container.empty());
+    connectable.service_container.clear();
+}
+
+class ValueNotifyTest: public CccdTest
+{
+protected:
+    void SetUp() override
+    {
+        CccdTest::SetUp();
+        characteristic_1.value_handle = 0x0030u;
+    }
+
+    void enable(uint16_t configuration_bits) {
+        ble::gatt::service_container::cccd_set(cccd_1, configuration_bits);
+    }
+
+    std::errc send() {
+        return ble::gatts::value_notify(characteristic_1, cccd_1, data, sizeof(data));
+    }
+
+    static constexpr uint16_t notifications = ble::gatt::cccd::notification_enable;
+    static constexpr uint16_t indications   = ble::gatt::cccd::indication_enable;
+    uint8_t const data[3] = {1u, 2u, 3u};
+};
+
+TEST_F(ValueNotifyTest, NothingSentUnlessEnabled)
+{
+    EXPECT_EQ(send(), std::errc::operation_not_permitted);
+    EXPECT_TRUE(gatts_operations.values_sent.empty());
+}
+
+TEST_F(ValueNotifyTest, NotifiesOrIndicates)
+{
+    // When the client has enabled both a notification is sent.
+    for (auto const& [bits, is_notify] : {
+             std::pair{notifications, true},
+             std::pair{indications, false},
+             std::pair{uint16_t(notifications | indications), true}})
+    {
+        gatts_operations.values_sent.clear();
+        enable(bits);
+        EXPECT_EQ(send(), std::errc(0));
+
+        ASSERT_EQ(gatts_operations.values_sent.size(), 1u);
+        auto const& sent = gatts_operations.values_sent[0];
+        EXPECT_EQ(sent.is_notify, is_notify);
+        EXPECT_EQ(sent.connection_handle, connection_handle);
+        EXPECT_EQ(sent.attribute_handle, 0x0030u);
+        EXPECT_EQ(sent.data, (std::vector<uint8_t>{1u, 2u, 3u}));
+    }
+}
+
+TEST_F(ValueNotifyTest, ReportsErrors)
+{
+    enable(notifications);
+    gatts_operations.send_result = std::errc::resource_unavailable_try_again;
+    EXPECT_TRUE(ble::gatts::is_send_pending(send()));
+    gatts_operations.send_result = std::errc::device_or_resource_busy;
+    EXPECT_TRUE(ble::gatts::is_send_pending(send()));
+    gatts_operations.send_result = std::errc::not_connected;
+    EXPECT_FALSE(ble::gatts::is_send_pending(send()));
+    EXPECT_FALSE(ble::gatts::is_send_pending(std::errc(0)));
+}
+
+TEST_F(ValueNotifyTest, NothingSentWhenDisconnected)
+{
+    enable(notifications);
+    static_cast<ble::gap::event_observer&>(connection).disconnect(
+        connection_handle, ble::hci::error_code::remote_user_terminated_connection);
+    enable(notifications);
+
+    EXPECT_EQ(send(), std::errc::not_connected);
+    EXPECT_TRUE(gatts_operations.values_sent.empty());
+}
+
+TEST_F(ValueNotifyTest, NotPartOfAService)
+{
+    ble::gatt::characteristic characteristic(0x2a19u, props);
+    ble::gatt::cccd           cccd(characteristic);
+    EXPECT_EQ(ble::gatts::value_notify(characteristic, cccd, data, sizeof(data)),
+              std::errc::not_connected);
+}
+
+TEST_F(GattsServerTest, BatteryNotifiesWhenChanged)
+{
+    ble::service::battery_service     battery_service;
+    ble::service::battery_level       level;
+    ble::service::battery_power_state state;
+    battery_service.characteristic_add(level);
+    battery_service.characteristic_add(state);
+    EXPECT_EQ(connectable.service_add(battery_service), std::errc(0));
+    level.value_handle = 0x0040u;
+    state.value_handle = 0x0043u;
+
+    using power = ble::service::battery_power_state;
+    auto const set_state = [&state] {
+        state.write_battery_power_state(power::presence::present,
+                                        power::discharging::discharging,
+                                        power::charging::not_charging,
+                                        power::level::good);
+    };
+
+    // Not enabled: the value is set but is not sent.
+    level.write_battery_percentage(50u);
+    EXPECT_EQ(level.read_battery_percentage(), 50u);
+    EXPECT_TRUE(gatts_operations.values_sent.empty());
+
+    uint16_t const enable = ble::gatt::cccd::notification_enable;
+    ble::gatt::service_container::cccd_set(level.cccd, enable);
+    ble::gatt::service_container::cccd_set(state.cccd, enable);
+
+    level.write_battery_percentage(50u);        // Unchanged.
+    EXPECT_TRUE(gatts_operations.values_sent.empty());
+
+    level.write_battery_percentage(49u);
+    set_state();
+    set_state();                                // Unchanged.
+
+    ASSERT_EQ(gatts_operations.values_sent.size(), 2u);
+    EXPECT_EQ(gatts_operations.values_sent[0].attribute_handle, 0x0040u);
+    EXPECT_EQ(gatts_operations.values_sent[0].data, (std::vector<uint8_t>{49u}));
+    EXPECT_EQ(gatts_operations.values_sent[1].attribute_handle, 0x0043u);
+    EXPECT_EQ(gatts_operations.values_sent[1].data.size(), 1u);
+    EXPECT_EQ(state.read_battery_power_presence(), power::presence::present);
+
+    connectable.service_container.clear();
+}
+
+TEST_F(GattsServerTest, RejectedServiceIsNotAdded)
+{
+    ble::gatt::service service(0x180fu, ble::gatt::attribute_type::primary_service);
+    gatts_operations.add_result = std::errc::not_enough_memory;
+
+    EXPECT_EQ(connectable.service_add(service), std::errc::not_enough_memory);
+    EXPECT_TRUE(connectable.service_container.empty());
+    EXPECT_EQ(service.connectable(), nullptr);
+
+    gatts_operations.add_result = std::errc(0);
+    EXPECT_EQ(connectable.service_add(service), std::errc(0));
+    EXPECT_EQ(service.connectable(), &connectable);
     connectable.service_container.clear();
 }
 

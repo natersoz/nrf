@@ -90,6 +90,7 @@ target_sources(ble_central PRIVATE
     ${PROJECT_ROOT}/ble/gattc_event_observer.cc
     ${PROJECT_ROOT}/ble/gattc_service_builder.cc
     ${PROJECT_ROOT}/ble/gatts_event_observer.cc
+    ${PROJECT_ROOT}/ble/gatts_value_notify.cc
 
     ${PROJECT_ROOT}/ble/nordic_ble_att.cc
     ${PROJECT_ROOT}/ble/nordic_ble_common_event_observable.cc
