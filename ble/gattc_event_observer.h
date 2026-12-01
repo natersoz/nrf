@@ -17,6 +17,11 @@ namespace gattc
 /**
  * @class ble::gattc::event_observer
  * The Generic Attribute (GATT) Client observer.
+ *
+ * When error_code is not ble::att::error_code::success a response carries no
+ * value: data is nullptr, length is zero and the attribute handle is
+ * ble::att::handle_invalid. The error_handle is the attribute handle which
+ * caused the error.
  */
 class event_observer: public ble::profile::connectable_accessor
 {
@@ -118,6 +123,11 @@ public:
             (void)length;
         }
 
+    /**
+     * The peer must receive a confirmation, otherwise its ATT transaction times
+     * out. By default the indication is confirmed. An override must confirm it,
+     * by calling this method or gattc::operations::handle_value_confirm().
+     */
     virtual void handle_indication(
         uint16_t                    connection_handle,
         ble::att::error_code        error_code,
@@ -125,15 +135,7 @@ public:
         uint16_t                    attribute_handle,
         void const*                 data,
         ble::att::length_t          length
-        )
-        {
-            (void)connection_handle;
-            (void)error_code;
-            (void)error_handle;
-            (void)attribute_handle;
-            (void)data;
-            (void)length;
-        }
+        );
 
     virtual void exchange_mtu_response(
         uint16_t                    connection_handle,

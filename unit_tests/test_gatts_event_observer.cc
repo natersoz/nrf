@@ -2,7 +2,8 @@
  * @file test_gatts_event_observer.cc
  * @copyright (c) 2026, natersoz. Distributed under the Apache 2.0 license.
  *
- * Test the default replies made by ble::gatts::event_observer.
+ * Test the default replies made by ble::gatts::event_observer and by
+ * ble::gattc::event_observer.
  */
 
 #include "gtest/gtest.h"
@@ -95,6 +96,7 @@ struct fake_gatts_operations: public ble::gatts::operations
 struct fake_gattc_operations: public ble::gattc::operations
 {
     ble::att::length_t requested = 0u;
+    std::vector<std::pair<uint16_t, uint16_t>> confirmed;
 
     using length_t = ble::att::length_t;
     std::errc read(uint16_t, uint16_t, length_t) override { return std::errc(0); }
@@ -104,7 +106,10 @@ struct fake_gattc_operations: public ble::gattc::operations
     std::errc write_prepare(uint16_t, uint16_t, void const*, length_t, length_t) override { return std::errc(0); }
     std::errc write_execute(uint16_t, uint16_t, void const*, length_t, length_t) override { return std::errc(0); }
     std::errc write_cancel(uint16_t, uint16_t, void const*, length_t, length_t) override { return std::errc(0); }
-    std::errc handle_value_confirm(uint16_t, uint16_t) override { return std::errc(0); }
+    std::errc handle_value_confirm(uint16_t connection, uint16_t attribute) override {
+        confirmed.push_back({connection, attribute});
+        return std::errc(0);
+    }
     std::errc exchange_mtu_request(uint16_t, length_t) override { return std::errc(0); }
     length_t mtu_size_requested() const override { return requested; }
 };
@@ -230,6 +235,19 @@ TEST_F(GattsDualTest, MtuReplyMatchesClientRequest)
 
     EXPECT_EQ(gatts_operations.mtu_replies,
               (std::vector<ble::att::length_t>{100u, 240u, 240u}));
+}
+
+TEST_F(GattsDualTest, IndicationIsConfirmed)
+{
+    uint8_t const data[] = {1u, 2u};
+    gattc_observer.handle_notification(connection_handle, error_code::success,
+                                       0u, 0x0020u, data, sizeof(data));
+    EXPECT_TRUE(gattc_operations.confirmed.empty());
+
+    gattc_observer.handle_indication(connection_handle, error_code::success,
+                                     0u, 0x0021u, data, sizeof(data));
+    EXPECT_EQ(gattc_operations.confirmed,
+              (std::vector<std::pair<uint16_t, uint16_t>>{{connection_handle, 0x0021u}}));
 }
 
 } // anonymous namespace

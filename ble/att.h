@@ -136,6 +136,18 @@ enum class error_code : uint16_t
     /// Insufficient Resources to complete the request.
     insufficient_resources              = 0x11,
 
+    /// Application errors, defined by a higher layer specification, are in the
+    /// range [application_begin, application_end].
+    application_begin                   = 0x80,
+    application_end                     = 0x9f,
+
+    /// Common profile and service errors. See the Core Specification Supplement,
+    /// Part B.
+    write_request_rejected              = 0xfc,
+    cccd_improperly_configured          = 0xfd,
+    procedure_already_in_progress       = 0xfe,
+    out_of_range                        = 0xff,
+
     /// Vendor extensions are not part of the Core specification.
     /// Vendors extend things and their extended values go here
     vendor_extension_begin              = 0x200,

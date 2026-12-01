@@ -15,7 +15,6 @@
 #include "logger.h"
 
 #include <ble_gatt.h>
-#include <cmsis_gcc.h>
 
 namespace nordic
 {
@@ -26,6 +25,11 @@ void ble_gattc_event_notify(ble::gattc::event_observer&     observer,
 {
     logger &logger = logger::instance();
 
+    // The event parameters are valid only upon success.
+    ble::att::error_code const error_code =
+        nordic::to_att_error_code(event_data.gatt_status);
+    bool const is_success = (error_code == ble::att::error_code::success);
+
     switch (event_type)
     {
     case BLE_GATTC_EVT_CHAR_VAL_BY_UUID_READ_RSP:
@@ -35,28 +39,39 @@ void ble_gattc_event_notify(ble::gattc::event_observer&     observer,
             ble_gattc_evt_char_val_by_uuid_read_rsp_t const &read_rsp =
                 event_data.params.char_val_by_uuid_read_rsp;
 
-            // Data is held in (handle, value) pairs. The length in bytes
-            // of the value is value_length.
-            uint32_t const  value_length = read_rsp.value_len;
-            uint8_t  const* hv_pair_ptr  = read_rsp.handle_value;
-
-            for (uint16_t iter = 0u;
-                 iter < event_data.params.char_val_by_uuid_read_rsp.count; ++iter)
+            uint16_t const count = is_success ? read_rsp.count : 0u;
+            if (count == 0u)
             {
-                uint16_t handle = *hv_pair_ptr++;
-                handle <<= 8u;
-                handle |= *hv_pair_ptr++;
-                handle = __REV16(handle);   // 16-bit endian swap.
+                // The observer must be told that the read has completed.
+                observer.read_characteristic_by_uuid_response(
+                    event_data.conn_handle,
+                    is_success ? ble::att::error_code::attribute_not_found
+                               : error_code,
+                    event_data.error_handle,
+                    ble::att::handle_invalid,
+                    nullptr,
+                    0u);
+            }
+
+            // Data is held in (handle, value) pairs. The length in bytes
+            // of the value is value_len. The handle is little endian.
+            uint8_t const* hv_pair_ptr = read_rsp.handle_value;
+
+            for (uint16_t iter = 0u; iter < count; ++iter)
+            {
+                uint16_t const handle = static_cast<uint16_t>(
+                    hv_pair_ptr[0] | (hv_pair_ptr[1] << 8u));
+                hv_pair_ptr += sizeof(handle);
 
                 observer.read_characteristic_by_uuid_response(
                     event_data.conn_handle,
-                    nordic::to_att_error_code(event_data.gatt_status),
+                    error_code,
                     event_data.error_handle,
                     handle,
-                    &hv_pair_ptr,
-                    value_length);
+                    hv_pair_ptr,
+                    read_rsp.value_len);
 
-                hv_pair_ptr += value_length;
+                hv_pair_ptr += read_rsp.value_len;
             }
         }
         break;
@@ -64,51 +79,71 @@ void ble_gattc_event_notify(ble::gattc::event_observer&     observer,
     case BLE_GATTC_EVT_READ_RSP:
         // Read Response event.
         // See ble_gattc_evt_read_rsp_t.
-        observer.read_response(
-            event_data.conn_handle,
-            nordic::to_att_error_code(event_data.gatt_status),
-            event_data.error_handle,
-            event_data.params.read_rsp.handle,
-            event_data.params.read_rsp.data,
-            event_data.params.read_rsp.offset,
-            event_data.params.read_rsp.len);
+        {
+            ble_gattc_evt_read_rsp_t const& read_rsp = event_data.params.read_rsp;
+
+            observer.read_response(
+                event_data.conn_handle,
+                error_code,
+                event_data.error_handle,
+                is_success ? read_rsp.handle : ble::att::handle_invalid,
+                is_success ? read_rsp.data   : nullptr,
+                is_success ? read_rsp.offset : 0u,
+                is_success ? read_rsp.len    : 0u);
+        }
         break;
 
     case BLE_GATTC_EVT_CHAR_VALS_READ_RSP:
         // Read multiple Response event.
         // See ble_gattc_evt_char_vals_read_rsp_t.
-        observer.read_multi_response(
-            event_data.conn_handle,
-            nordic::to_att_error_code(event_data.gatt_status),
-            event_data.error_handle,
-            event_data.params.char_vals_read_rsp.values,
-            event_data.params.char_vals_read_rsp.len);
+        {
+            ble_gattc_evt_char_vals_read_rsp_t const& read_rsp =
+                event_data.params.char_vals_read_rsp;
+
+            observer.read_multi_response(
+                event_data.conn_handle,
+                error_code,
+                event_data.error_handle,
+                is_success ? read_rsp.values : nullptr,
+                is_success ? read_rsp.len    : 0u);
+        }
         break;
 
     case BLE_GATTC_EVT_WRITE_RSP:
         // Write Response event.
         // See ble_gattc_evt_write_rsp_t.
-        observer.write_response(
-            event_data.conn_handle,
-            nordic::to_att_error_code(event_data.gatt_status),
-            event_data.error_handle,
-            nordic::to_att_write_op_code(event_data.params.write_rsp.write_op),
-            event_data.params.write_rsp.handle,
-            event_data.params.write_rsp.data,
-            event_data.params.write_rsp.offset,
-            event_data.params.write_rsp.len);
+        {
+            ble_gattc_evt_write_rsp_t const& write_rsp = event_data.params.write_rsp;
+
+            observer.write_response(
+                event_data.conn_handle,
+                error_code,
+                event_data.error_handle,
+                is_success ? nordic::to_att_write_op_code(write_rsp.write_op)
+                           : ble::att::op_code::invalid,
+                is_success ? write_rsp.handle : ble::att::handle_invalid,
+                is_success ? write_rsp.data   : nullptr,
+                is_success ? write_rsp.offset : 0u,
+                is_success ? write_rsp.len    : 0u);
+        }
         break;
 
     case BLE_GATTC_EVT_HVX:
         // Handle Value Notification or Indication event.
-        // Confirm indication with sd_ble_gattc_hv_confirm.
         // See ble_gattc_evt_hvx_t.
+        if (not is_success)
+        {
+            logger.error("BLE_GATTC_EVT_HVX: status: 0x%04x",
+                         event_data.gatt_status);
+            break;
+        }
+
         switch (event_data.params.hvx.type)
         {
         case BLE_GATT_HVX_NOTIFICATION:
             observer.handle_notification(
                 event_data.conn_handle,
-                nordic::to_att_error_code(event_data.gatt_status),
+                error_code,
                 event_data.error_handle,
                 event_data.params.hvx.handle,
                 event_data.params.hvx.data,
@@ -116,9 +151,10 @@ void ble_gattc_event_notify(ble::gattc::event_observer&     observer,
             break;
 
         case BLE_GATT_HVX_INDICATION:
+            // The observer confirms; sd_ble_gattc_hv_confirm().
             observer.handle_indication(
                 event_data.conn_handle,
-                nordic::to_att_error_code(event_data.gatt_status),
+                error_code,
                 event_data.error_handle,
                 event_data.params.hvx.handle,
                 event_data.params.hvx.data,
@@ -135,19 +171,21 @@ void ble_gattc_event_notify(ble::gattc::event_observer&     observer,
     case BLE_GATTC_EVT_EXCHANGE_MTU_RSP:
         // Exchange MTU Response event.
         // See ble_gattc_evt_exchange_mtu_rsp_t.
+        // Upon failure the MTU remains the minimum.
         observer.exchange_mtu_response(
             event_data.conn_handle,
-            nordic::to_att_error_code(event_data.gatt_status),
+            error_code,
             event_data.error_handle,
-            event_data.params.exchange_mtu_rsp.server_rx_mtu);
+            is_success ? event_data.params.exchange_mtu_rsp.server_rx_mtu
+                       : ble::att::mtu_length_minimum);
         break;
 
     case BLE_GATTC_EVT_TIMEOUT:
         // Timeout event.
-        // See ble_gattc_evt_timeout_t.
+        // See ble_gattc_evt_timeout_t. The status is not that of a response.
         observer.timeout(
             event_data.conn_handle,
-            nordic::to_att_error_code(event_data.gatt_status),
+            ble::att::error_code::unknown,
             event_data.error_handle);
         break;
 
@@ -156,9 +194,9 @@ void ble_gattc_event_notify(ble::gattc::event_observer&     observer,
         // See ble_gattc_evt_write_cmd_tx_complete_t.
         observer.write_command_tx_completed(
             event_data.conn_handle,
-            nordic::to_att_error_code(event_data.gatt_status),
+            error_code,
             event_data.error_handle,
-            event_data.params.write_cmd_tx_complete.count);
+            is_success ? event_data.params.write_cmd_tx_complete.count : 0u);
         break;
 
     default:

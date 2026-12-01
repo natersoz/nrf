@@ -123,6 +123,7 @@ add_gtest(test_gatts_event_observer
     ${PROJECT_ROOT}/ble/gap_connection.cc
     ${PROJECT_ROOT}/ble/gap_connection_negotiation_state.cc
     ${PROJECT_ROOT}/ble/gatts_event_observer.cc
+    ${PROJECT_ROOT}/ble/gattc_event_observer.cc
     ${PROJECT_ROOT}/ble/gattc_service_builder.cc
     ${PROJECT_ROOT}/ble/gatt_attribute.cc
     ${PROJECT_ROOT}/ble/gatt_declaration.cc

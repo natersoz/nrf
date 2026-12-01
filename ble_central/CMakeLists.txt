@@ -87,6 +87,7 @@ target_sources(ble_central PRIVATE
     ${PROJECT_ROOT}/ble/gatt_service_discovery_iterator.cc
     ${PROJECT_ROOT}/ble/gatt_write_ostream.cc
     ${PROJECT_ROOT}/ble/gatt_enum_types_strings.cc
+    ${PROJECT_ROOT}/ble/gattc_event_observer.cc
     ${PROJECT_ROOT}/ble/gattc_service_builder.cc
     ${PROJECT_ROOT}/ble/gatts_event_observer.cc
 

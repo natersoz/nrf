@@ -79,6 +79,16 @@ uint16_t from_att_error_code(ble::att::error_code error_code)
         return BLE_GATT_STATUS_SUCCESS;
     }
 
+    if (error_code == ble::att::error_code::unknown)
+    {
+        return BLE_GATT_STATUS_UNKNOWN;
+    }
+
+    if (error_code >= ble::att::error_code::vendor_extension_begin)
+    {
+        return static_cast<uint16_t>(error_code);
+    }
+
     return static_cast<uint16_t>(error_code) + BLE_GATT_STATUS_ATTERR_INVALID;
 }
 
@@ -89,23 +99,26 @@ ble::att::error_code to_att_error_code(uint16_t nordic_error_code)
         return ble::att::error_code::success;
     }
 
-    if ((nordic_error_code > BLE_GATT_STATUS_ATTERR_INVALID) &&
-        (nordic_error_code < BLE_GATT_STATUS_ATTERR_RFU_RANGE1_BEGIN))
+    // ATT error codes, [0x01, 0xff], are offset by BLE_GATT_STATUS_ATTERR_INVALID.
+    // These include the application errors and the common profile errors.
+    if ((nordic_error_code >  BLE_GATT_STATUS_ATTERR_INVALID) &&
+        (nordic_error_code <= BLE_GATT_STATUS_ATTERR_CPS_OUT_OF_RANGE))
     {
         return static_cast<ble::att::error_code>(
             nordic_error_code - BLE_GATT_STATUS_ATTERR_INVALID);
     }
 
-    if (nordic_error_code >= BLE_GATT_STATUS_ATTERR_RFU_RANGE1_BEGIN)
+    // Any other code is not an ATT error.
+    if (nordic_error_code > BLE_GATT_STATUS_ATTERR_CPS_OUT_OF_RANGE)
     {
-        uint16_t const error_code =
-            static_cast<uint16_t>(ble::att::error_code::vendor_extension_begin) +
-            (nordic_error_code - BLE_GATT_STATUS_ATTERR_RFU_RANGE1_BEGIN);
-        return static_cast<ble::att::error_code>(error_code);
+        return static_cast<ble::att::error_code>(nordic_error_code);
     }
 
     return ble::att::error_code::unknown;
 }
+
+static_assert((BLE_GATT_STATUS_ATTERR_CPS_OUT_OF_RANGE + 1u) ==
+              static_cast<uint16_t>(ble::att::error_code::vendor_extension_begin));
 
 ble::gatt::properties to_att_properties(ble_gatt_char_props_t     props,
                                         ble_gatt_char_ext_props_t props_ext)
