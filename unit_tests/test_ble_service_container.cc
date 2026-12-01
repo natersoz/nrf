@@ -302,3 +302,78 @@ TEST_F(ServiceContainerHandlesTest, ServiceEndHandleBoundsLookups)
 
     service_b.end_handle = ble::att::handle_invalid;
 }
+
+TEST_F(ServiceContainerHandlesTest, IncrementSkipsConsecutiveEmptyServices)
+{
+    // Empty services between B and C, and at the end of the container.
+    ble::gatt::service empty_1{0x1810u, primary};
+    ble::gatt::service empty_2{0x1811u, primary};
+    ble::gatt::service empty_3{0x1812u, primary};
+    ble::gatt::service empty_4{0x1813u, primary};
+    container.insert(container.iterator_to(service_c), empty_1);
+    container.insert(container.iterator_to(service_c), empty_2);
+    container.push_back(empty_3);
+    container.push_back(empty_4);
+
+    auto iter = container.discovery_begin();
+    EXPECT_EQ(&iter->characteristic, &chr_b1);
+    EXPECT_EQ(&(iter++)->characteristic, &chr_b1);
+    EXPECT_EQ(&iter->characteristic, &chr_b2);
+    EXPECT_EQ(&iter->service,        &service_b);
+    ++iter;
+    EXPECT_EQ(&iter->characteristic, &chr_c1);
+    EXPECT_EQ(&iter->service,        &service_c);
+    ++iter;
+    EXPECT_EQ(iter, container.discovery_end());
+
+    EXPECT_EQ(std::distance(container.discovery_begin(),
+                            container.discovery_end()), 3);
+
+    for (ble::gatt::service* service : {&empty_1, &empty_2, &empty_3, &empty_4})
+    {
+        container.erase(container.iterator_to(*service));
+    }
+}
+
+TEST_F(ServiceContainerHandlesTest, HandleRangeNextCharacteristicUnassigned)
+{
+    // The next characteristic in the service has no handle assigned; the range
+    // end must not wrap. It ends with the service.
+    chr_b2.decl.handle = ble::att::handle_invalid;
+    EXPECT_EQ(container.discovery_begin().handle_range(),
+              ble::att::handle_range(0x0003u, 0x0007u));
+
+    // An unassigned characteristic between assigned ones is ignored.
+    ble::gatt::characteristic chr_unassigned{0x2a05u, props};
+    chr_b2.decl.handle = 0x0005u;
+    service_b.characteristic_list.insert(
+        service_b.characteristic_list.iterator_to(chr_b2), chr_unassigned);
+    EXPECT_EQ(container.discovery_begin().handle_range(),
+              ble::att::handle_range(0x0003u, 0x0004u));
+}
+
+TEST_F(ServiceContainerHandlesTest, HandleRangeUnassignedIsInvalid)
+{
+    // Before handles are assigned there is no range, and nothing is 'open'.
+    for (ble::gatt::characteristic* chr : {&chr_b1, &chr_b2, &chr_c1})
+    {
+        chr->decl.handle = ble::att::handle_invalid;
+    }
+
+    ble::att::handle_range const invalid(ble::att::handle_invalid,
+                                         ble::att::handle_invalid);
+    for (auto iter = container.discovery_begin();
+         iter != container.discovery_end(); ++iter)
+    {
+        EXPECT_EQ(iter.handle_range(), invalid);
+    }
+    EXPECT_EQ(container.next_open_characteristic(container.discovery_begin()),
+              container.discovery_end());
+}
+
+TEST_F(ServiceContainerHandlesTest, HandleRangeAtEndIsInvalid)
+{
+    EXPECT_EQ(container.discovery_end().handle_range(),
+              ble::att::handle_range(ble::att::handle_invalid,
+                                     ble::att::handle_invalid));
+}

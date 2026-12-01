@@ -46,9 +46,12 @@ void service_container::discovery_iterator::increment()
         return;
     }
 
-    ble::gatt::service& service = *this->service_iterator;
     ++this->characteristic_iterator;
-    if (this->characteristic_iterator == service.characteristic_list.end())
+
+    // At the end of a service move to the first characteristic of the next
+    // service which contains characteristics, skipping empty services.
+    while (this->characteristic_iterator ==
+           this->service_iterator->characteristic_list.end())
     {
         ++this->service_iterator;
         if (this->service_iterator == this->service_container->end())
@@ -57,19 +60,11 @@ void service_container::discovery_iterator::increment()
             // to point at the sentinel.
             this->characteristic_iterator =
                 this->service_container->discovery_end().characteristic_iterator;
+            return;
         }
-        else
-        {
-            ble::gatt::service& service_2 = *this->service_iterator;
-            this->characteristic_iterator = service_2.characteristic_list.begin();
 
-            if (this->characteristic_iterator == service_2.characteristic_list.end())
-            {
-                // This service contains no characteristics; skip to the next.
-                // Note: This is a recursive call.
-                this->increment();
-            }
-        }
+        this->characteristic_iterator =
+            this->service_iterator->characteristic_list.begin();
     }
 }
 
@@ -115,37 +110,50 @@ void service_container::discovery_iterator::decrement()
  * The last handle may be the characteristic value handle if the
  * characteristic has no descriptors, or the last descriptor handle.
  *
+ * Characteristics whose handles are unassigned (ble::att::handle_invalid) do
+ * not end the range.
+ *
  * @return ble::att::handle_range The handle range associated with
  *                                the current characteristic.
+ * @retval [handle_invalid, handle_invalid] The iterator is at the end, or the
+ *         handle of the current characteristic is unassigned.
  */
 ble::att::handle_range service_container::discovery_iterator::handle_range() const
 {
+    ble::att::handle_range const range_invalid(ble::att::handle_invalid,
+                                               ble::att::handle_invalid);
+
     if (this->service_iterator == this->service_container->end())
     {
-        /// @todo check logic:
-        return ble::att::handle_range(ble::att::handle_maximum,
-                                      ble::att::handle_maximum);
+        return range_invalid;
     }
-    else
+
+    uint16_t const handle_first = this->characteristic_iterator->decl.handle;
+    if (handle_first == ble::att::handle_invalid)
     {
-        // The range ends just before the next characteristic within the same
-        // service. The last characteristic of a service ends where its service
-        // ends; it must not extend into the next service's declaration nor
-        // dereference the end-of-container sentinel.
-        ble::gatt::service const& service = *this->service_iterator;
-        ble::gatt::attribute::list_type::iterator chr_next =
-            std::next(this->characteristic_iterator);
-
-        uint16_t const handle_last =
-            (chr_next == service.characteristic_list.end())
-            ? this->service_container->service_handle_range(service).second
-            : static_cast<uint16_t>(chr_next->decl.handle - 1u);
-
-        ble::att::handle_range const handle_range(
-            this->characteristic_iterator->decl.handle, handle_last);
-
-        return handle_range;
+        return range_invalid;
     }
+
+    // The range ends just before the next characteristic within the same
+    // service. The last characteristic of a service ends where its service
+    // ends; it must not extend into the next service's declaration nor
+    // dereference the end-of-container sentinel.
+    ble::gatt::service const& service = *this->service_iterator;
+    ble::gatt::attribute::list_type::const_iterator chr_next =
+        std::next(this->characteristic_iterator);
+
+    while ((chr_next != service.characteristic_list.end()) &&
+           (chr_next->decl.handle == ble::att::handle_invalid))
+    {
+        ++chr_next;
+    }
+
+    uint16_t const handle_last =
+        (chr_next == service.characteristic_list.end())
+        ? this->service_container->service_handle_range(service).second
+        : static_cast<uint16_t>(chr_next->decl.handle - 1u);
+
+    return ble::att::handle_range(handle_first, handle_last);
 }
 
 } // namespace gatt

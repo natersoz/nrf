@@ -207,6 +207,8 @@ public:
          *
          * @return ble::att::handle_range The handle range associated with
          * the current characteristic.
+         * @retval [handle_invalid, handle_invalid] The iterator is at the end
+         * or the handle of the current characteristic is unassigned.
          */
         ble::att::handle_range handle_range() const;
 
