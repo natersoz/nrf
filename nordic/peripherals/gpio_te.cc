@@ -442,7 +442,7 @@ static void irq_handler_gpio_te(struct gpio_te_control_block_t* gpio_te_control)
             else
             {
                 logger.error("irq_handler_gpio_te: invalid channel: %u / %u",
-                             channel < gpio_te_control->channel_count);
+                             channel, gpio_te_control->channel_count);
             }
         }
     }
