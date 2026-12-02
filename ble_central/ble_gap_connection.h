@@ -8,14 +8,21 @@
 #include "ble/central_connection.h"
 #include "ble/gattc_service_builder.h"
 
+class ble_gap_connection;
+
 class service_discovery_complete:
     public ble::gattc::service_builder::completion_notify
 {
 private:
     using super = ble::gattc::service_builder::completion_notify;
+    ble_gap_connection* ble_gap_connection_;
 
 public:
-    using super::super;
+    explicit service_discovery_complete(ble_gap_connection* gap_connection):
+        super(),
+        ble_gap_connection_(gap_connection)
+    {
+    }
 
     /** Service discovery completion */
     void notify(ble::att::error_code error) override;
@@ -62,6 +69,25 @@ public:
                        ble::gap::scanning&                    scanning,
                        ble::gap::connection_parameters const& conn_params,
                        ble::att::length_t                     mtu_size);
+
+    /**
+     * Service discovery has completed. If the peer is not bonded, enable
+     * the ADC samples notifications by writing its CCCD.
+     * A bonded peer keeps the CCCD values of the previous connection,
+     * so they are not written again.
+     *
+     * @param error ble::att::error_code::success if discovery succeeded.
+     */
+    void services_discovered(ble::att::error_code error);
+
+    /**
+     * A GATT client procedure has completed. If the MTU exchange request was
+     * refused as busy, send it now.
+     * On connection with a bonded peer the Nordic peer manager reads the
+     * peer's Central Address Resolution characteristic; the MTU exchange
+     * request made on connection is refused while that read is in progress.
+     */
+    void gattc_procedure_complete();
 protected:
     /**
      * A new connection has been established.
@@ -357,7 +383,13 @@ protected:
         ) override;
 
 private:
+    void exchange_mtu_request();
+
     ble::att::length_t          mtu_size_;
+    /// true if the peer was bonded when the connection was made.
+    bool                        peer_bonded_;
+    /// true if the MTU exchange request was refused as busy; retry it.
+    bool                        mtu_exchange_deferred_;
     negotiation_complete        negotiation_complete_;
     service_discovery_complete  service_discovery_complete_;
 };

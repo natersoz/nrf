@@ -7,6 +7,8 @@
 
 #include "ble/profile_connectable.h"
 #include "ble/gap_advertising_data.h"
+#include "ble/nordic_ble_peer.h"
+#include "ble/service/custom_uuid.h"
 
 #include "logger.h"
 #include "std_error.h"
@@ -25,7 +27,10 @@ ble_gap_connection::ble_gap_connection(
     ble::att::length_t                      mtu_size)
     :   super(operations, scanning, conn_params),
         mtu_size_(mtu_size),
-        negotiation_complete_(this)
+        peer_bonded_(false),
+        mtu_exchange_deferred_(false),
+        negotiation_complete_(this),
+        service_discovery_complete_(this)
 {
     this->get_negotiation_state().set_completion_notification(&this->negotiation_complete_);
 }
@@ -36,19 +41,37 @@ void ble_gap_connection::connect(uint16_t                    connection_handle,
 {
     super::connect(connection_handle, peer_address, peer_address_id);
 
+    // The peer manager has already matched a bonded peer to the connection.
+    this->peer_bonded_ = ble_peer_is_bonded(connection_handle);
+    logger::instance().info("gap::connect: h: 0x%04x, bonded: %s",
+                            connection_handle,
+                            this->peer_bonded_ ? "yes" : "no");
+
     this->get_negotiation_state().set_gap_connection_parameters_pending(true);
     this->get_negotiation_state().set_gatt_mtu_exchange_pending(true);
 
     this->operations().connection_parameter_update_request(
         this->get_connection_handle(), this->get_connection_parameters());
-    this->get_connectable()->gattc.operations->exchange_mtu_request(
-        connection_handle, this->mtu_size_);
+    this->exchange_mtu_request();
+
+    // Encrypt the link with the stored keys of a bonded peer;
+    // pair and bond with a new peer.
+    ble::gap::operations::status const secure_status =
+        this->operations().connection_secure(connection_handle);
+    if (secure_status != ble::gap::operations::status::success)
+    {
+        logger::instance().warn("connection_secure: h: 0x%04x failed: %u",
+                                connection_handle,
+                                static_cast<unsigned int>(secure_status));
+    }
 }
 
 void ble_gap_connection::disconnect(uint16_t                connection_handle,
                                     ble::hci::error_code    error_code)
 {
     super::disconnect(connection_handle, error_code);
+    this->peer_bonded_ = false;
+    this->mtu_exchange_deferred_ = false;
 
     // Return the discovered services, characteristics and descriptors to the
     // service_builder free lists so that they are available on reconnect.
@@ -330,15 +353,88 @@ void ble_gap_connection::negotiation_complete::notify(enum reason completion_rea
         &this->ble_gap_connection_->service_discovery_complete_);
 }
 
+void ble_gap_connection::exchange_mtu_request()
+{
+    std::errc const error_code =
+        this->get_connectable()->gattc.operations->exchange_mtu_request(
+            this->get_connection_handle(), this->mtu_size_);
+
+    this->mtu_exchange_deferred_ =
+        (error_code == std::errc::device_or_resource_busy);
+    if (this->mtu_exchange_deferred_)
+    {
+        logger::instance().info("MTU exchange request deferred: busy");
+    }
+}
+
+void ble_gap_connection::gattc_procedure_complete()
+{
+    if (this->mtu_exchange_deferred_)
+    {
+        this->exchange_mtu_request();
+    }
+}
+
 void service_discovery_complete::notify(ble::att::error_code error)
 {
+    this->ble_gap_connection_->services_discovered(error);
+}
+
+void ble_gap_connection::services_discovered(ble::att::error_code error)
+{
     logger& logger = logger::instance();
-    if (error == ble::att::error_code::success)
-    {
-        logger.info("--- Service discovery complete ---");
-    }
-    else
+    if (error != ble::att::error_code::success)
     {
         logger.warn("Service discovery failure: %u", error);
+        return;
     }
+
+    logger.info("--- Service discovery complete ---");
+
+    if (this->peer_bonded_)
+    {
+        logger.info("Bonded peer: CCCDs are kept by the peer, not written");
+        return;
+    }
+
+    using namespace ble::service::custom;
+    ble::att::uuid const adc_samples_uuid =
+        uuid_characteristic(services::adc_sensor, characteristics::adc_samples);
+
+    ble::profile::connectable* const connectable = this->get_connectable();
+    ble::gatt::characteristic const* const adc_samples =
+        connectable->service_container.find_characteristic(adc_samples_uuid);
+    if (adc_samples == nullptr)
+    {
+        logger.warn("ADC samples characteristic not found");
+        return;
+    }
+
+    for (ble::gatt::attribute const& descriptor : adc_samples->descriptor_list)
+    {
+        if (descriptor.decl.attribute_type == ble::gatt::attribute_type::cccd)
+        {
+            // Static: the value must outlive the asynchronous write request.
+            static uint16_t const notifications_enable = 0x0001u;
+
+            logger.info("Enable ADC samples notifications: h: 0x%04x",
+                        descriptor.decl.handle);
+
+            std::errc const write_error =
+                connectable->gattc.operations->write_request(
+                    this->get_connection_handle(),
+                    descriptor.decl.handle,
+                    &notifications_enable,
+                    0u,
+                    sizeof(notifications_enable));
+            if (not is_success(write_error))
+            {
+                logger.warn("CCCD write_request failed: %d",
+                            static_cast<int>(write_error));
+            }
+            return;
+        }
+    }
+
+    logger.warn("ADC samples CCCD not found");
 }

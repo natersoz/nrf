@@ -6,6 +6,7 @@
 #include "ble/profile_connectable.h"
 #include "ble/gap_connection.h"
 #include "ble_gattc_observer.h"
+#include "ble_gap_connection.h"
 #include "logger.h"
 
 ble_gattc_observer::~ble_gattc_observer()
@@ -31,6 +32,10 @@ void ble_gattc_observer::read_characteristic_by_uuid_response(
                                                 characteristic_handle,
                                                 data,
                                                 length);
+
+    ble_gap_connection& gap_connection =
+        static_cast<ble_gap_connection&>(this->get_connectable()->gap);
+    gap_connection.gattc_procedure_complete();
 }
 
 void ble_gattc_observer::read_response(
@@ -49,6 +54,10 @@ void ble_gattc_observer::read_response(
                          data,
                          offset,
                          length);
+
+    ble_gap_connection& gap_connection =
+        static_cast<ble_gap_connection&>(this->get_connectable()->gap);
+    gap_connection.gattc_procedure_complete();
 }
 
 void ble_gattc_observer::read_multi_response(
@@ -99,6 +108,11 @@ void ble_gattc_observer::handle_notification(
                                attribute_handle,
                                data,
                                length);
+
+    logger& logger = logger::instance();
+    logger.info("notification: c: 0x%04x, h: 0x%04x, length: %u",
+                connection_handle, attribute_handle, length);
+    logger.write_data(logger::level::info, data, length);
 }
 
 void ble_gattc_observer::handle_indication(

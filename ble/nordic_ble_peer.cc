@@ -12,6 +12,10 @@
 #include <fds.h>
 #include <peer_manager.h>
 
+/// The state of a ble_peer_delete_all() request.
+enum class peers_delete { idle, pending, succeeded, failed };
+static peers_delete volatile peers_delete_state = peers_delete::idle;
+
 /**@brief Function for handling Peer Manager events.
  *
  * @param[in] p_evt  Peer Manager event.
@@ -75,8 +79,7 @@ static void pm_evt_handler(pm_evt_t const * p_evt)
 
         case PM_EVT_PEERS_DELETE_SUCCEEDED:
         {
-            /// @todo restart advertising.
-//            advertising_start(false);
+            peers_delete_state = peers_delete::succeeded;
         } break;
 
         case PM_EVT_LOCAL_DB_CACHE_APPLIED:
@@ -106,6 +109,7 @@ static void pm_evt_handler(pm_evt_t const * p_evt)
 
         case PM_EVT_PEERS_DELETE_FAILED:
         {
+            peers_delete_state = peers_delete::failed;
             ASSERT(p_evt->params.peers_delete_failed_evt.error == NRF_SUCCESS);
         } break;
 
@@ -129,6 +133,48 @@ static bool volatile is_peer_manager_initialized = false;
 bool ble_peer_is_initialized()
 {
     return is_peer_manager_initialized;
+}
+
+bool ble_peer_is_bonded(uint16_t connection_handle)
+{
+    pm_peer_id_t peer_id = PM_PEER_ID_INVALID;
+    ret_code_t const error_code = pm_peer_id_get(connection_handle, &peer_id);
+    return (error_code == NRF_SUCCESS) && (peer_id != PM_PEER_ID_INVALID);
+}
+
+bool ble_peer_delete_all()
+{
+    logger& logger = logger::instance();
+
+    peers_delete_state = peers_delete::pending;
+    ret_code_t const error_code = pm_peers_delete();
+    if (error_code != NRF_SUCCESS)
+    {
+        logger.error("pm_peers_delete() failed: 0x%04x", error_code);
+        peers_delete_state = peers_delete::idle;
+        return false;
+    }
+
+    // With no bonds stored the event has already been sent.
+    while (peers_delete_state == peers_delete::pending)
+    {
+        logger.flush();
+        __WFE();
+    }
+
+    bool const deleted = (peers_delete_state == peers_delete::succeeded);
+    peers_delete_state = peers_delete::idle;
+
+    if (deleted)
+    {
+        logger.info("Bonds deleted.");
+    }
+    else
+    {
+        logger.error("Bond deletion failed.");
+    }
+
+    return deleted;
 }
 
 void ble_peer_init()

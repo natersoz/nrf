@@ -159,6 +159,13 @@ int main(void)
 
     ble_peer_init();
 
+    // Hold button 1 during reset to delete the stored bonds.
+    if (button_state_get(0u))
+    {
+        logger.info("Button 1 held: deleting bonds");
+        ble_peer_delete_all();
+    }
+
     logger.info("stack: free: %5u 0x%04x, size: %5u 0x%04x",
                 stack_free(), stack_free(), stack_size(), stack_size());
 

@@ -17,6 +17,7 @@
 #include "stack_usage.h"
 #include "version_info.h"
 #include "project_assert.h"
+#include "ble/nordic_ble_peer.h"
 
 // The RTT output stream buffer allocation.
 static char rtt_os_buffer[4096u];
@@ -50,6 +51,14 @@ int main(void)
                 version_info.git_hash[3u]);
 
     ble::profile::peripheral& ble_peripheral = ble_peripheral_init();
+
+    // Hold button 1 during reset to delete the stored bonds.
+    if (button_state_get(0u))
+    {
+        logger.info("Button 1 held: deleting bonds");
+        ble_peer_delete_all();
+    }
+
     ble_peripheral.advertising().start();
 
     logger.info("stack: free: %5u 0x%04x, size: %5u 0x%04x",
