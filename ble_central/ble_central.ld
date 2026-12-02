@@ -5,9 +5,15 @@ GROUP(-lgcc -lc -lnosys)
 
 __SOFTDEVICE_DATA_SIZE = 0x3000;
 
+/* The Peer Manager keeps bonds in FDS, at the top of flash (no bootloader):
+   FDS_VIRTUAL_PAGES (4) x FDS_VIRTUAL_PAGE_SIZE (1024 words) = 16 KiB,
+   0x7c000 - 0x7ffff. Keep the image, including .version_info, out of it.
+   Keep this in step with config/sdk_config.h. */
+__FDS_SIZE = 4 * 4096;
+
 MEMORY
 {
-    FLASH (rx) : ORIGIN =    0x26000, LENGTH = 0x5a000
+    FLASH (rx) : ORIGIN =    0x26000, LENGTH = 0x5a000 - __FDS_SIZE
     RAM  (rwx) : ORIGIN = 0x20000000 + __SOFTDEVICE_DATA_SIZE, LENGTH = 64K - __SOFTDEVICE_DATA_SIZE
 }
 
