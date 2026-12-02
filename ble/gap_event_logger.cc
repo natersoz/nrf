@@ -146,7 +146,7 @@ void event_logger::security_pairing_request(
         "gap::security_pairing_request: h: 0x%04x, bonding: %u, "
         "pair_req: io: %u, oob: %u, "
         "auth_req: (mitm: %u, lesc: %u, keyp: %u, ct2: %u), "
-        "key_size: (%u, %u), ",
+        "key_size: (%u, %u), "
         "init_key_dist: (enc: %u, id: %u, sign: %u, link: %u), "
         "resp_key_dist: (enc: %u, id: %u, sign: %u, link: %u)",
         connection_handle, bonding,
@@ -256,11 +256,12 @@ void event_logger::security_authentication_status(
 {
     logger::instance().write(this->log_level,
         "gap::security_authentication_status: h: 0x%04x, is_bonded: %u, "
-        "status: %u, error_source: %u, ",
+        "status: %u, error_source: %u, "
         "security mode levels: (mode 1: %u, mode 2: %u), "
         "key_dist_own:  (enc: %u, id: %u, sign: %u, link: %u), "
         "key_dist_peer: (enc: %u, id: %u, sign: %u, link: %u)",
-        connection_handle, is_bonded, pairing_status, error_source,
+        connection_handle, is_bonded,
+        static_cast<unsigned int>(pairing_status), error_source,
         sec_mode_1_levels, sec_mode_2_levels,
         kdist_own.enc_key,  kdist_own.id_key,  kdist_own.sign_key,  kdist_own.link_key,
         kdist_peer.enc_key, kdist_peer.id_key, kdist_peer.sign_key, kdist_peer.link_key);
