@@ -121,6 +121,24 @@ public:
         phy_layer_parameters    phy_tx) = 0;
 
     /**
+     * Secure the connection using the security parameters of the BLE stack.
+     * If the peer is bonded the link is encrypted with the stored keys;
+     * otherwise the devices pair.
+     *
+     * A peripheral sends a security request. The central starts the procedure
+     * and may ignore the request. Success means only that the procedure was
+     * requested; the result is reported by
+     * gap::event_observer::connection_security_update().
+     *
+     * BLUETOOTH SPECIFICATION Version 5.0 | Vol 3, Part H
+     * 2.4.6 Slave Security Request
+     *
+     * @retval status::invalid_state The BLE stack security is not initialized
+     * or the stored keys of the peer are not usable.
+     */
+    virtual status connection_secure(uint16_t connection_handle) = 0;
+
+    /**
      * Send a pairing response to the peer.
      */
     virtual status pairing_request(

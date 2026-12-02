@@ -9,6 +9,7 @@
 #include <ble_gap.h>
 #include <ble_err.h>
 #include <nrf_error.h>
+#include <peer_manager.h>
 
 #include <algorithm>
 #include <iterator>
@@ -148,6 +149,23 @@ status ble_gap_operations::phy_update_request(
 
     uint32_t error_code = sd_ble_gap_phy_update(connection_handle, &gap_phy);
     return status_code(error_code);
+}
+
+status ble_gap_operations::connection_secure(uint16_t connection_handle)
+{
+    // Do not replace the keys of a bonded peer.
+    bool const force_repairing = false;
+
+    uint32_t const error_code = pm_conn_secure(connection_handle,
+                                               force_repairing);
+    switch (error_code)
+    {
+    case NRF_ERROR_NOT_FOUND:       // The security parameters are not set.
+    case NRF_ERROR_INVALID_DATA:    // The peer is bonded without a usable key.
+        return status::invalid_state;
+    default:
+        return status_code(error_code);
+    }
 }
 
 status ble_gap_operations::pairing_request(

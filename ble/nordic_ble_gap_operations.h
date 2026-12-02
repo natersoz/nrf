@@ -80,6 +80,11 @@ public:
         ble::gap::phy_layer_parameters  phy_tx) override;
 
     /**
+     * Nordic: pm_conn_secure(), with the parameters set by ble_peer_init().
+     */
+    virtual status connection_secure(uint16_t connection_handle) override;
+
+    /**
      * Send a pairing response to the peer.
      *
      * Nordic: sd_ble_gap_authenticate()

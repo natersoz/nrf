@@ -277,6 +277,7 @@ struct stub_gap_operations: public ble::gap::operations
                               ble::gap::phy_layer_parameters) override
     { return status::success; }
 
+    status connection_secure(uint16_t) override { return status::success; }
     status pairing_request(uint16_t, bool,
                            ble::gap::security::pairing_request const&) override
     { return status::success; }

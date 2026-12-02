@@ -37,6 +37,13 @@ static void pm_evt_handler(pm_evt_t const * p_evt)
 
         case PM_EVT_CONN_SEC_FAILED:
         {
+            logger::instance().warn(
+                "Connection security failed: conn_handle: 0x%04x, procedure: %u, error: 0x%04x, source: %u",
+                p_evt->conn_handle,
+                p_evt->params.conn_sec_failed.procedure,
+                p_evt->params.conn_sec_failed.error,
+                p_evt->params.conn_sec_failed.error_src);
+
             /* Often, when securing fails, it shouldn't be restarted, for security reasons.
              * Other times, it can be restarted directly.
              * Sometimes it can be restarted, but only after changing some Security Parameters.

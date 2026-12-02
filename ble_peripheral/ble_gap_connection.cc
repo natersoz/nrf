@@ -39,6 +39,18 @@ void ble_gap_connection::connect(uint16_t                    connection_handle,
     this->operations().connection_parameter_update_request(
         this->get_connection_handle(),
         this->get_connection_parameters());
+
+    // Encrypt the connection if the peer is bonded, otherwise pair with it.
+    // The CCCDs are kept only for bonded peers.
+    ble::gap::operations::status const status =
+        this->operations().connection_secure(this->get_connection_handle());
+
+    if (status != ble::gap::operations::status::success)
+    {
+        logger::instance().warn("gap::connect: 0x%04x, connection_secure: %u",
+                                this->get_connection_handle(),
+                                static_cast<unsigned int>(status));
+    }
 }
 
 void ble_gap_connection::disconnect(uint16_t                connection_handle,
