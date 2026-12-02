@@ -13,6 +13,7 @@
 #include "ble/service/custom_uuid.h"
 #include "logger.h"
 
+#include <algorithm>
 #include <array>
 #include <system_error>
 
@@ -130,14 +131,29 @@ public:
             gatt::properties::notify |
             gatt::properties::indicate),
         cccd(*this),
-        adc_sensor_acq_(nullptr)
+        adc_sensor_acq_(nullptr),
+        data_length_(0u)
     {
         this->descriptor_add(cccd);
         this->data_.fill(0);
     }
 
-    virtual void const*   data_pointer() const { return this->data_.data(); }
-    virtual att::length_t data_length()  const {
+    virtual void const* data_pointer() const override {
+        return this->data_.data();
+    }
+
+    /**
+     * The value holds the samples of the most recent conversion: one sample
+     * per converted channel. It is empty until the first conversion.
+     * Since data_length() differs from data_length_max() the value is
+     * variable length and a notification sends only the converted channels.
+     */
+    virtual att::length_t data_length() const override {
+        return this->data_length_;
+    }
+
+    /// The value has room for samples from every channel.
+    virtual att::length_t data_length_max() const override {
         return this->data_.size() * sizeof(sample_type);
     }
 
@@ -167,9 +183,18 @@ public:
     void sample_conversion_complete(sample_type const*  adc_samples,
                                     uint16_t            adc_samples_length)
     {
+        att::length_t const length = static_cast<att::length_t>(
+            std::min<std::size_t>(adc_samples_length, channel_count) *
+            sizeof(sample_type));
+
         std::errc const error = ble::gatts::value_notify(
-            *this, this->cccd, adc_samples,
-            adc_samples_length * sizeof(sample_type));
+            *this, this->cccd, adc_samples, length);
+
+        if (error == std::errc{})
+        {
+            // Sending the notification wrote the samples to the value.
+            this->data_length_ = length;
+        }
 
         if (ble::gatts::is_send_pending(error))
         {
@@ -190,6 +215,7 @@ public:
 private:
     adc_sensor_acquisition<sample_type>*    adc_sensor_acq_;
     std::array<sample_type, channel_count>  data_;
+    att::length_t                           data_length_;
 };
 
 /**
