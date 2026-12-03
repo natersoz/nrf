@@ -33,7 +33,7 @@ void mwu_debug(void)
 
     for (size_t index = 0u; index < std::size(NRF_MWU->EVENTS_REGION); ++index)
     {
-        if (NRF_MWU->EVENTS_REGION[index].RA || NRF_MWU->EVENTS_REGION[index].WA)
+        if (NRF_MWU->EVENTS_REGION[index].RA or NRF_MWU->EVENTS_REGION[index].WA)
         {
             logger.error("EVT  REG[%u] RA: 0x%08x, WA: 0x%08x", index,
                          NRF_MWU->EVENTS_REGION[index].RA,
@@ -49,7 +49,7 @@ void mwu_debug(void)
 
     for (size_t index = 0u; index < std::size(NRF_MWU->EVENTS_PREGION); ++index)
     {
-        if (NRF_MWU->EVENTS_PREGION[index].RA || NRF_MWU->EVENTS_PREGION[index].WA)
+        if (NRF_MWU->EVENTS_PREGION[index].RA or NRF_MWU->EVENTS_PREGION[index].WA)
         {
             logger.error("EVT PREG[%u] RA: 0x%08x, WA: 0x%08x", index,
                          NRF_MWU->EVENTS_PREGION[index].RA,

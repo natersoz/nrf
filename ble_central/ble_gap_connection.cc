@@ -281,8 +281,8 @@ void ble_gap_connection::log_advertising_report(
     {
         ble::gap::ltv_data const& ltv_data = *adv_iter;
         // length() includes the type octet.
-        if (((ltv_data.type() == ble::gap::type::local_name_complete) ||
-             (ltv_data.type() == ble::gap::type::local_name_short)) &&
+        if (((ltv_data.type() == ble::gap::type::local_name_complete) or
+             (ltv_data.type() == ble::gap::type::local_name_short)) and
             (ltv_data.length() > 1u))
         {
             std::size_t const name_length =

@@ -25,9 +25,9 @@ connection::negotiation_state::negotiation_state() :
 bool connection::negotiation_state::is_any_update_pending() const
 {
     return
-        this->gatt_mtu_exchange_pending_                ||
-        this->gap_connection_parameters_update_pending_ ||
-        this->link_layer_update_pending_                ||
+        this->gatt_mtu_exchange_pending_                or
+        this->gap_connection_parameters_update_pending_ or
+        this->link_layer_update_pending_                or
         this->phy_layer_update_pending_                 ;
 }
 
@@ -71,7 +71,7 @@ void connection::negotiation_state::set_gatt_mtu_exchange_pending(bool is_pendin
 
     // If this change in negotiation state cleared all pending updates then
     // notify the negotiation state observer.
-    if (updates_are_pending && not this->is_any_update_pending())
+    if (updates_are_pending and not this->is_any_update_pending())
     {
         if (this->completion_notification_)
         {
@@ -90,7 +90,7 @@ void connection::negotiation_state::set_gap_connection_parameters_pending(bool i
     logger.debug("set_gap_connection_parameters_pending: %u, any pending: %u, callback: %p",
                  is_pending, this->is_any_update_pending(), this->completion_notification_);
 
-    if (updates_are_pending && not this->is_any_update_pending())
+    if (updates_are_pending and not this->is_any_update_pending())
     {
         if (this->completion_notification_)
         {
@@ -109,7 +109,7 @@ void connection::negotiation_state::set_link_layer_update_pending(bool is_pendin
     logger.debug("set_link_layer_update_pending: %u, any pending: %u, callback: %p",
                  is_pending, this->is_any_update_pending(), this->completion_notification_);
 
-    if (updates_are_pending && not this->is_any_update_pending())
+    if (updates_are_pending and not this->is_any_update_pending())
     {
         if (this->completion_notification_)
         {
@@ -128,7 +128,7 @@ void connection::negotiation_state::set_phy_layer_update_pending(bool is_pending
     logger.debug("set_phy_layer_update_pending: %u, any pending: %u, callback: %p",
                  is_pending, this->is_any_update_pending(), this->completion_notification_);
 
-    if (updates_are_pending && not this->is_any_update_pending())
+    if (updates_are_pending and not this->is_any_update_pending())
     {
         if (this->completion_notification_)
         {

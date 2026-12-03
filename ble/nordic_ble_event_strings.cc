@@ -130,25 +130,25 @@ char const* nrf_soc_event_string(enum NRF_SOC_EVTS nrf_soc_event)
 
 char const* event_string(uint16_t nordic_event)
 {
-    if ((nordic_event >= BLE_EVT_BASE) &&
+    if ((nordic_event >= BLE_EVT_BASE) and
         (nordic_event <= BLE_EVT_LAST))
     {
         auto const ble_common_event = static_cast<BLE_COMMON_EVTS>(nordic_event);
         return nordic::ble_event_string(ble_common_event);
     }
-    else if ((nordic_event >= BLE_GAP_EVT_BASE) &&
+    else if ((nordic_event >= BLE_GAP_EVT_BASE) and
              (nordic_event <= BLE_GAP_EVT_LAST))
     {
         auto const ble_gap_event = static_cast<BLE_GAP_EVTS>(nordic_event);
         return nordic::ble_gap_event_string(ble_gap_event);
     }
-    else if ((nordic_event >= BLE_GATTC_EVT_BASE) &&
+    else if ((nordic_event >= BLE_GATTC_EVT_BASE) and
              (nordic_event <= BLE_GATTC_EVT_LAST))
     {
         auto const ble_gattc_event = static_cast<BLE_GATTC_EVTS>(nordic_event);
         return nordic::ble_gattc_event_string(ble_gattc_event);
     }
-    else if ((nordic_event >= BLE_GATTS_EVT_BASE) &&
+    else if ((nordic_event >= BLE_GATTS_EVT_BASE) and
              (nordic_event <= BLE_GATTS_EVT_LAST))
     {
         auto const ble_gatts_event = static_cast<BLE_GATTS_EVTS>(nordic_event);

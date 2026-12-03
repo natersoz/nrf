@@ -24,7 +24,7 @@ static void test_hex_conversion(int_value  test_value,
     os_str << std::hex << std::setfill(fill_value) << std::setw(conv_width) << test_value;
     std::string conv_str(conv_buffer);
 
-    if (debug_print && (conv_str != os_str.str()))
+    if (debug_print and (conv_str != os_str.str()))
     {
         std::cout << "'" << os_str.str() << "'" << " != " << "'" << conv_str << "'" << std::endl;
     }
@@ -44,7 +44,7 @@ static void test_dec_conversion(int_value  test_value,
     os_str << std::dec << std::setfill(fill_value) << std::setw(conv_width) << test_value;
     std::string conv_str(conv_buffer);
 
-    if (debug_print && (conv_str != os_str.str()))
+    if (debug_print and (conv_str != os_str.str()))
     {
         std::cout << "'" << os_str.str() << "'" << " != " << "'" << conv_str << "'" << std::endl;
     }

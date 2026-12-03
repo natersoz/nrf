@@ -36,7 +36,7 @@ static size_t write_data_line(io::output_stream&    os,
     size_t n_written = 0u;
     for (size_t iter = 0u; iter < length; ++iter, ++data)
     {
-        if ((iter % 4u == 0u) && (iter > 0u))
+        if ((iter % 4u == 0u) and (iter > 0u))
         {
             n_written += os.write(&space, sizeof(space));
         }
@@ -47,7 +47,7 @@ static size_t write_data_line(io::output_stream&    os,
     {
         for (size_t iter = length; iter < bytes_per_line; ++iter)
         {
-            if ((iter % 4u == 0u) && (iter > 0u))
+            if ((iter % 4u == 0u) and (iter > 0u))
             {
                 n_written += os.write(&space, sizeof(space));
             }

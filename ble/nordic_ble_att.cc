@@ -62,7 +62,7 @@ ble_uuid128_t from_att_uuid_128(ble::att::uuid const& att_uuid)
 
 ble_uuid_t from_att_uuid_16(ble::att::uuid const& uuid)
 {
-    ASSERT(uuid.is_ble() && (uuid.get_u32() <= UINT16_MAX));
+    ASSERT(uuid.is_ble() and (uuid.get_u32() <= UINT16_MAX));
 
     ble_uuid_t const nrf_uuid = {
         .uuid = uuid.get_u16(),
@@ -101,7 +101,7 @@ ble::att::error_code to_att_error_code(uint16_t nordic_error_code)
 
     // ATT error codes, [0x01, 0xff], are offset by BLE_GATT_STATUS_ATTERR_INVALID.
     // These include the application errors and the common profile errors.
-    if ((nordic_error_code >  BLE_GATT_STATUS_ATTERR_INVALID) &&
+    if ((nordic_error_code >  BLE_GATT_STATUS_ATTERR_INVALID) and
         (nordic_error_code <= BLE_GATT_STATUS_ATTERR_CPS_OUT_OF_RANGE))
     {
         return static_cast<ble::att::error_code>(
@@ -177,13 +177,13 @@ ble::att::error_code nordic_gatts_to_att_error(uint16_t nordic_error)
         return ble::att::error_code::success;
     }
 
-    if ((nordic_error == BLE_GATT_STATUS_UNKNOWN) ||
+    if ((nordic_error == BLE_GATT_STATUS_UNKNOWN) or
         (nordic_error == BLE_GATT_STATUS_ATTERR_INVALID))
     {
         return ble::att::error_code::unknown;
     }
 
-    if ((nordic_error > BLE_GATT_STATUS_ATTERR_INVALID) &&
+    if ((nordic_error > BLE_GATT_STATUS_ATTERR_INVALID) and
         (nordic_error < BLE_GATT_STATUS_ATTERR_RFU_RANGE1_BEGIN))
     {
         return static_cast<ble::att::error_code>(nordic_error - BLE_GATT_STATUS_ATTERR_INVALID);

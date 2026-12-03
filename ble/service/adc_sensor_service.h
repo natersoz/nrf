@@ -61,22 +61,22 @@ public:
     {
         bool const notif_prev   = this->notifications_enabled();
         bool const indic_prev   = this->indications_enabled();
-        bool const enabled_prev = notif_prev || indic_prev;
+        bool const enabled_prev = notif_prev or indic_prev;
 
          ble::att::length_t const n_write =
              super::write(write_type, offset, length, data);
 
         bool const notif_curr   = this->notifications_enabled();
         bool const indic_curr   = this->indications_enabled();
-        bool const enabled_curr = notif_curr || indic_curr;
+        bool const enabled_curr = notif_curr or indic_curr;
 
         if (this->characteristic_.adc_sensor_acq())
         {
-            if (enabled_prev && not enabled_curr)
+            if (enabled_prev and not enabled_curr)
             {
                 this->characteristic_.adc_sensor_acq()->conversion_stop();
             }
-            else if (not enabled_prev && enabled_curr)
+            else if (not enabled_prev and enabled_curr)
             {
                 this->characteristic_.adc_sensor_acq()->conversion_start();
             }

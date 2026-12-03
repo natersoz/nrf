@@ -134,7 +134,7 @@ void ble_gatts_event_notify(ble::gatts::event_observer&     observer,
                 event_data.params.write.len,
                 event_data.params.write.data);
         }
-        else if ((event_data.params.write.op == BLE_GATTS_OP_PREP_WRITE_REQ) ||
+        else if ((event_data.params.write.op == BLE_GATTS_OP_PREP_WRITE_REQ) or
                  (event_data.params.write.op == BLE_GATTS_OP_EXEC_WRITE_REQ_NOW))
         {
             // Prepared writes are not supported. Do not write the data: it must

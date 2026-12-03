@@ -196,7 +196,7 @@ public:
     /// @return true if discovery is in progress on the connection.
     bool is_discovering(uint16_t conn_handle) const
     {
-        return this->discovery_in_progress &&
+        return this->discovery_in_progress and
                (this->discovery_connection == conn_handle);
     }
 

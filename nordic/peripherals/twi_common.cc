@@ -8,10 +8,10 @@
 
 void twi_pin_config(twi_gpio_config_t const* twi_gpio)
 {
-    ASSERT((twi_gpio->drive == gpio_drive_d1s0) ||
+    ASSERT((twi_gpio->drive == gpio_drive_d1s0) or
            (twi_gpio->drive == gpio_drive_d1h0));
 
-    ASSERT((twi_gpio->pull == gpio_pull_none) ||
+    ASSERT((twi_gpio->pull == gpio_pull_none) or
            (twi_gpio->pull == gpio_pull_up));
 
     bool const connect_pin_input = true;

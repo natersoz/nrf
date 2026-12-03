@@ -53,7 +53,7 @@ static size_t convert_string(io::output_stream&         os,
     // this is the pointer to the beginning of the zero terminated string.
     char const *string_ptr = va_arg(args, char *);
 
-    if ((conversion.width_state == format_conversion::modifier_state::is_specified) &&
+    if ((conversion.width_state == format_conversion::modifier_state::is_specified) and
         (conversion.justification == format_conversion::justification::right))
     {
         size_t const string_length = strnlen(string_ptr, os.write_avail());
@@ -69,7 +69,7 @@ static size_t convert_string(io::output_stream&         os,
         n_write += os.write(string_ptr, sizeof(*string_ptr));
     }
 
-    if ((conversion.width_state == format_conversion::modifier_state::is_specified) &&
+    if ((conversion.width_state == format_conversion::modifier_state::is_specified) and
         (conversion.justification == format_conversion::justification::left))
     {
         if (conversion.width > static_cast<signed_size_t>(n_write))

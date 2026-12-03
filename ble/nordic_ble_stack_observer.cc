@@ -62,7 +62,7 @@ static void event_notify(ble_evt_t const* ble_event_ptr)
     {
         // No need to check for all-FF's as uninitialized FLASH.
         // The section is only as long as the number of nodes placed in it.
-        if (observer && observer->handler)
+        if (observer and observer->handler)
         {
             observer->handler(ble_event_ptr, observer->p_context);
         }

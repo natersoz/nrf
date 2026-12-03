@@ -68,7 +68,7 @@ void deregister_gap_event_observer(ble::gap::event_observer& observer)
 static bool is_recipient(ble::profile::connectable const&   connectable,
                          uint16_t                           connection_handle)
 {
-    return (connection_handle == ble::gap::handle_invalid) ||
+    return (connection_handle == ble::gap::handle_invalid) or
            (connection_handle == connectable.gap.get_connection_handle());
 }
 
@@ -78,8 +78,8 @@ static bool is_acceptor(ble::profile::connectable const&    connectable,
 {
     ble::gap::connection_role const connectable_role = connectable.gap.get_role();
 
-    return (not connectable.gap.is_connected()) &&
-           ((connectable_role == ble::gap::connection_role::any) ||
+    return (not connectable.gap.is_connected()) and
+           ((connectable_role == ble::gap::connection_role::any) or
             (connectable_role == role));
 }
 
@@ -112,7 +112,7 @@ static bool cccd_sync(uint16_t connection_handle)
                         uint32_t const error = sd_ble_gatts_value_get(
                             connection_handle, cccd.decl.handle, &value);
 
-                        if ((error == NRF_SUCCESS) && (value.len == sizeof(bits)))
+                        if ((error == NRF_SUCCESS) and (value.len == sizeof(bits)))
                         {
                             ble::gatt::service_container::cccd_set(cccd, bits);
                         }
@@ -264,7 +264,7 @@ static void gattc_event_dispatch(enum BLE_GATTC_EVTS    event_type,
             {
                 // Only the discovery which made the request receives the
                 // response.
-                if (connectable.gattc.service_builder &&
+                if (connectable.gattc.service_builder and
                     connectable.gattc.service_builder->is_discovering(
                         event_data.conn_handle))
                 {
@@ -273,7 +273,7 @@ static void gattc_event_dispatch(enum BLE_GATTC_EVTS    event_type,
                     return false;
                 }
             }
-            else if (connectable.gattc.event_observer &&
+            else if (connectable.gattc.event_observer and
                      is_recipient(connectable, event_data.conn_handle))
             {
                 ble_gattc_event_notify(*connectable.gattc.event_observer,
@@ -322,7 +322,7 @@ static void nordic_ble_event_handler(ble_evt_t const *ble_event, void *context)
 
     uint16_t const event_id = ble_event->header.evt_id;
 
-    if ((event_id >= BLE_EVT_BASE) &&       // Common BLE events.
+    if ((event_id >= BLE_EVT_BASE) and       // Common BLE events.
         (event_id <= BLE_EVT_LAST))
     {
         nordic::ble_common_event_notify(
@@ -330,17 +330,17 @@ static void nordic_ble_event_handler(ble_evt_t const *ble_event, void *context)
             static_cast<enum BLE_COMMON_EVTS>(event_id),
             ble_event->evt.common_evt);
     }
-    else if ((event_id >= BLE_GAP_EVT_BASE) && (event_id <= BLE_GAP_EVT_LAST))
+    else if ((event_id >= BLE_GAP_EVT_BASE) and (event_id <= BLE_GAP_EVT_LAST))
     {
         gap_event_dispatch(static_cast<enum BLE_GAP_EVTS>(event_id),
                            ble_event->evt.gap_evt);
     }
-    else if ((event_id >= BLE_GATTC_EVT_BASE) && (event_id <= BLE_GATTC_EVT_LAST))
+    else if ((event_id >= BLE_GATTC_EVT_BASE) and (event_id <= BLE_GATTC_EVT_LAST))
     {
         gattc_event_dispatch(static_cast<enum BLE_GATTC_EVTS>(event_id),
                              ble_event->evt.gattc_evt);
     }
-    else if ((event_id >= BLE_GATTS_EVT_BASE) && (event_id <= BLE_GATTS_EVT_LAST))
+    else if ((event_id >= BLE_GATTS_EVT_BASE) and (event_id <= BLE_GATTS_EVT_LAST))
     {
         gatts_event_dispatch(static_cast<enum BLE_GATTS_EVTS>(event_id),
                              ble_event->evt.gatts_evt);

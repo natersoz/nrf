@@ -274,7 +274,7 @@ void ble_discovery_response(ble::gattc::discovery_observer& observer,
             break;
         }
 
-        if ((response.format != BLE_GATTC_ATTR_INFO_FORMAT_16BIT) &&
+        if ((response.format != BLE_GATTC_ATTR_INFO_FORMAT_16BIT) and
             (response.format != BLE_GATTC_ATTR_INFO_FORMAT_128BIT))
         {
             logger.error("unknown Nordic attribute uuid discovery format: %u",

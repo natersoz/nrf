@@ -56,7 +56,7 @@ size_t ltv_encode(gap::advertising_data&    encoded,
 
     uint8_t const *data_ptr_8 = reinterpret_cast<uint8_t const*>(char_string);
     uint8_t const *const data_ptr_begin = data_ptr_8;
-    while ((encoded.size() < encoded.capacity()) && (*data_ptr_8 != 0u))
+    while ((encoded.size() < encoded.capacity()) and (*data_ptr_8 != 0u))
     {
         encoded.push_back(*data_ptr_8++);
     }

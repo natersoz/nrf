@@ -67,7 +67,7 @@ static void pm_evt_handler(pm_evt_t const * p_evt)
         {
             // Run garbage collection on the flash.
             ret_code_t const error_code = fds_gc();
-            if (error_code == FDS_ERR_BUSY || error_code == FDS_ERR_NO_SPACE_IN_QUEUES)
+            if (error_code == FDS_ERR_BUSY or error_code == FDS_ERR_NO_SPACE_IN_QUEUES)
             {
                 // Retry.
             }
@@ -139,7 +139,7 @@ bool ble_peer_is_bonded(uint16_t connection_handle)
 {
     pm_peer_id_t peer_id = PM_PEER_ID_INVALID;
     ret_code_t const error_code = pm_peer_id_get(connection_handle, &peer_id);
-    return (error_code == NRF_SUCCESS) && (peer_id != PM_PEER_ID_INVALID);
+    return (error_code == NRF_SUCCESS) and (peer_id != PM_PEER_ID_INVALID);
 }
 
 bool ble_peer_delete_all()

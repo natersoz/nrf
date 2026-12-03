@@ -71,7 +71,7 @@ void service_container::discovery_iterator::increment()
 void service_container::discovery_iterator::decrement()
 {
     bool const at_service_start =
-        (this->service_iterator == this->service_container->end()) ||
+        (this->service_iterator == this->service_container->end()) or
         (this->characteristic_iterator ==
          this->service_iterator->characteristic_list.begin());
 
@@ -142,7 +142,7 @@ ble::att::handle_range service_container::discovery_iterator::handle_range() con
     ble::gatt::attribute::list_type::const_iterator chr_next =
         std::next(this->characteristic_iterator);
 
-    while ((chr_next != service.characteristic_list.end()) &&
+    while ((chr_next != service.characteristic_list.end()) and
            (chr_next->decl.handle == ble::att::handle_invalid))
     {
         ++chr_next;

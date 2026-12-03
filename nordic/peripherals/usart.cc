@@ -799,7 +799,7 @@ static void irq_handler_usart(struct usart_control_block_t* const usart_control)
         size_t const rx_len = usart_dma_dequeue_rx_buffer(usart_control);
 
         // Only send an Rx notification if there is data for the client to read.
-        if (usart_control->handler && not usart_control->rx_buffer.empty())
+        if (usart_control->handler and not usart_control->rx_buffer.empty())
         {
             cs.exit();
             struct usart_event_t const usart_event = {

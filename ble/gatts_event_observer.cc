@@ -168,7 +168,7 @@ void event_observer::write_authorization_request(uint16_t      connection_handle
     // The peer must be answered. By default deny the request.
     // Prepared (long) writes are not supported.
     bool const is_prepared =
-        (write_operation_type == att::op_code::write_prepare_request) ||
+        (write_operation_type == att::op_code::write_prepare_request) or
         (write_operation_type == att::op_code::write_execute_request);
 
     connectable->gatts.operations->write_authorize_reply(

@@ -48,9 +48,9 @@ TEST(BleService, GapService)
         ASSERT_EQ(characteristic.uuid.is_ble(), true);
         ASSERT_TRUE(
             (characteristic.uuid ==
-             ble::att::uuid(ble::gatt::characteristic_type::device_name)) ||
+             ble::att::uuid(ble::gatt::characteristic_type::device_name)) or
             (characteristic.uuid ==
-             ble::att::uuid(ble::gatt::characteristic_type::appearance)) ||
+             ble::att::uuid(ble::gatt::characteristic_type::appearance)) or
             (characteristic.uuid ==
              ble::att::uuid(ble::gatt::characteristic_type::ppcp)));
     }
@@ -78,7 +78,7 @@ TEST(BleService, BatteryService)
         ASSERT_EQ(characteristic.uuid.is_ble(), true);
         ASSERT_TRUE(
             (characteristic.uuid ==
-             ble::att::uuid(ble::gatt::characteristic_type::battery_level)) ||
+             ble::att::uuid(ble::gatt::characteristic_type::battery_level)) or
             (characteristic.uuid ==
              ble::att::uuid(ble::gatt::characteristic_type::battery_power_state)));
     }

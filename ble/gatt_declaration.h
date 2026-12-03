@@ -78,7 +78,7 @@ struct properties
 
     bool is_writable()   const { return this->get() & write; }
     bool is_readable()   const { return this->get() &  read; }
-    bool is_read_write() const { return this->is_readable() &&
+    bool is_read_write() const { return this->is_readable() and
                                         this->is_writable(); }
 
     uint8_t     bits;

@@ -129,13 +129,13 @@ public:
 
     bool one_shot_has_expired() const
     {
-        return this->is_expired_ &&
+        return this->is_expired_ and
               (this->expiration_get_type() == expiration_type::one_shot);
     }
 
     bool continuous_has_expired() const
     {
-        return this->is_expired_ &&
+        return this->is_expired_ and
               (this->expiration_get_type() == expiration_type::continuous);
     }
     /// @}

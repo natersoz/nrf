@@ -30,7 +30,7 @@ bool format_conversion::is_float_conversion_specifier(char conversion_specifier)
 
 static bool is_digit(char value)
 {
-    return (value >= '0') && (value <= '9');
+    return (value >= '0') and (value <= '9');
 }
 
 format_conversion::format_conversion()
@@ -46,17 +46,17 @@ format_conversion::format_conversion(char const *format_spec)
 bool format_conversion::operator==(format_conversion const& other) const
 {
     return
-        (this->conversion_specifier     == other.conversion_specifier)   &&
-        (this->width                    == other.width)                  &&
-        (this->width_state              == other.width_state)            &&
-        (this->precision                == other.precision)              &&
-        (this->precision_state          == other.precision_state)        &&
-        (this->length_modifier          == other.length_modifier)        &&
-        (this->pad_value                == other.pad_value)              &&
-        (this->justification            == other.justification)          &&
-        (this->prepend_value            == other.prepend_value)          &&
-        (this->alternative_conversion   == other.alternative_conversion) &&
-        (this->format_length            == other.format_length)          &&
+        (this->conversion_specifier     == other.conversion_specifier)   and
+        (this->width                    == other.width)                  and
+        (this->width_state              == other.width_state)            and
+        (this->precision                == other.precision)              and
+        (this->precision_state          == other.precision_state)        and
+        (this->length_modifier          == other.length_modifier)        and
+        (this->pad_value                == other.pad_value)              and
+        (this->justification            == other.justification)          and
+        (this->prepend_value            == other.prepend_value)          and
+        (this->alternative_conversion   == other.alternative_conversion) and
+        (this->format_length            == other.format_length)          and
         (this->parse_error              == other.parse_error)            ;
 }
 

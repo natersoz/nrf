@@ -172,7 +172,7 @@ bool gpio_te_channel_is_allocated(gpio_te_channel_t channel)
 {
     ASSERT(channel < gpio_te_instance_0.channel_count);
 
-    return gpio_te_channel_is_allocated_as_task(channel) ||
+    return gpio_te_channel_is_allocated_as_task(channel) or
            gpio_te_channel_is_allocated_as_event(channel);
 }
 
@@ -198,8 +198,8 @@ bool gpio_te_channel_is_allocated_as_event(gpio_te_channel_t channel)
     uint32_t const config = gpio_te_instance_0.gpio_te_registers->CONFIG[channel];
     bool const config_event = (config & GPIOTE_CONFIG_MODE_Msk) ==
                               (GPIOTE_CONFIG_MODE_Event << GPIOTE_CONFIG_MODE_Pos);
-    return config_event ||
-        bool(gpio_te_instance_0.gpio_te_registers->EVENTS_IN[channel]) ||
+    return config_event or
+        bool(gpio_te_instance_0.gpio_te_registers->EVENTS_IN[channel]) or
         bool(gpio_te_instance_0.pin_event_handlers[channel]);
 }
 
@@ -247,7 +247,7 @@ gpio_te_channel_t gpio_te_allocate_channel_event(
     ASSERT(polarity < gpio_te_polarity_limit);
 
     // A GPIO event must either trigger an interrupt or trigger a task or both.
-    ASSERT(bool(event_register_pointer) || bool(pin_event_handler));
+    ASSERT(bool(event_register_pointer) or bool(pin_event_handler));
 
     // An interrupt context only makes sense if there is a handler.
     if (pin_context) { ASSERT(pin_event_handler); }

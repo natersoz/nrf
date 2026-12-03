@@ -84,7 +84,7 @@ struct address
     /// Addresses are equal when both their type and octets are equal.
     bool operator==(address const& other) const
     {
-        return (this->type == other.type) && (this->octets == other.octets);
+        return (this->type == other.type) and (this->octets == other.octets);
     }
 
     bool operator!=(address const& other) const { return not(*this == other); }

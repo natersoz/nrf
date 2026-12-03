@@ -63,17 +63,17 @@ ble::gatt::service const*
     for (ble::gatt::service const& service : *this)
     {
         uint16_t const service_handle = service.decl.handle;
-        if ((service_handle != ble::att::handle_invalid) &&
-            (service_handle <= handle) &&
-            ((service_assoc == nullptr) ||
+        if ((service_handle != ble::att::handle_invalid) and
+            (service_handle <= handle) and
+            ((service_assoc == nullptr) or
              (service_assoc->decl.handle < service_handle)))
         {
             service_assoc = &service;
         }
     }
 
-    if (service_assoc &&
-        (service_assoc->end_handle != ble::att::handle_invalid) &&
+    if (service_assoc and
+        (service_assoc->end_handle != ble::att::handle_invalid) and
         (handle > service_assoc->end_handle))
     {
         return nullptr;
@@ -101,7 +101,7 @@ ble::att::handle_range service_container::service_handle_range(
 {
     uint16_t const handle_first = service.decl.handle;
 
-    if ((service.end_handle != ble::att::handle_invalid) &&
+    if ((service.end_handle != ble::att::handle_invalid) and
         (service.end_handle >= handle_first))
     {
         return ble::att::handle_range(handle_first, service.end_handle);
@@ -112,9 +112,9 @@ ble::att::handle_range service_container::service_handle_range(
     for (ble::gatt::service const& other : *this)
     {
         uint16_t const other_handle = other.decl.handle;
-        if ((other_handle != ble::att::handle_invalid) &&
-            (other_handle > handle_first) &&
-            ((handle_next == ble::att::handle_invalid) ||
+        if ((other_handle != ble::att::handle_invalid) and
+            (other_handle > handle_first) and
+            ((handle_next == ble::att::handle_invalid) or
              (other_handle < handle_next)))
         {
             handle_next = other_handle;
@@ -160,7 +160,7 @@ ble::gatt::characteristic const*
         {
             characteristic const& chr =
                 static_cast<characteristic const&>(attr);
-            if ((chr.decl.handle == handle) || (chr.value_handle == handle))
+            if ((chr.decl.handle == handle) or (chr.value_handle == handle))
             {
                 return &chr;
             }
@@ -224,7 +224,7 @@ void service_container::cccd_set(ble::gatt::attribute&    cccd,
     void const* const           data       = cccd_const.data_pointer();
 
     uint16_t current_bits = 0u;
-    if ((data == nullptr) || (cccd_const.data_length() != sizeof(current_bits)))
+    if ((data == nullptr) or (cccd_const.data_length() != sizeof(current_bits)))
     {
         return;
     }
@@ -256,7 +256,7 @@ ble::gatt::service_container::discovery_iterator
 
     // Skip leading services which contain no characteristics, matching the
     // behavior of discovery_iterator::increment().
-    while ((serv_iterator != this->end()) &&
+    while ((serv_iterator != this->end()) and
            serv_iterator->characteristic_list.empty())
     {
         ++serv_iterator;

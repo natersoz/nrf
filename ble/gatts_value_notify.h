@@ -42,7 +42,7 @@ std::errc value_notify(ble::gatt::characteristic&   characteristic,
  */
 inline bool is_send_pending(std::errc error)
 {
-    return (error == std::errc::resource_unavailable_try_again) ||
+    return (error == std::errc::resource_unavailable_try_again) or
            (error == std::errc::device_or_resource_busy);
 }
 

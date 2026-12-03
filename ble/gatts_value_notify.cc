@@ -22,8 +22,8 @@ std::errc value_notify(ble::gatt::characteristic&   characteristic,
     ble::profile::connectable* const connectable =
         service ? service->connectable() : nullptr;
 
-    if ((connectable == nullptr) ||
-        (connectable->gatts.operations == nullptr) ||
+    if ((connectable == nullptr) or
+        (connectable->gatts.operations == nullptr) or
         (not connectable->gap.is_connected()))
     {
         return std::errc::not_connected;

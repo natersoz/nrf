@@ -49,7 +49,7 @@ size_t logger::error(char const *fmt, ...)
 size_t logger::warn(char const *fmt, ...)
 {
     size_t n_written = 0u;
-    if ((this->os_ != nullptr) && (this->log_level_ >= level::warning))
+    if ((this->os_ != nullptr) and (this->log_level_ >= level::warning))
     {
         va_list args;
         va_start(args, fmt);
@@ -63,7 +63,7 @@ size_t logger::warn(char const *fmt, ...)
 size_t logger::info(char const *fmt, ...)
 {
     size_t n_written = 0u;
-    if ((this->os_ != nullptr) && (this->log_level_ >= level::info))
+    if ((this->os_ != nullptr) and (this->log_level_ >= level::info))
     {
         va_list args;
         va_start(args, fmt);
@@ -77,7 +77,7 @@ size_t logger::info(char const *fmt, ...)
 size_t logger::debug(char const *fmt, ...)
 {
     size_t n_written = 0u;
-    if ((this->os_ != nullptr) && (this->log_level_ >= level::debug))
+    if ((this->os_ != nullptr) and (this->log_level_ >= level::debug))
     {
         va_list args;
         va_start(args, fmt);
@@ -91,7 +91,7 @@ size_t logger::debug(char const *fmt, ...)
 size_t logger::write(level log_level, char const *fmt, ...)
 {
     size_t n_written = 0u;
-    if ((this->os_ != nullptr) && (this->log_level_ >= log_level))
+    if ((this->os_ != nullptr) and (this->log_level_ >= log_level))
     {
         va_list args;
         va_start(args, fmt);
@@ -144,7 +144,7 @@ size_t logger::write_data(level             log_level,
                           io::data_prefix   prefix)
 {
     size_t n_written = 0u;
-    if ((this->os_ != nullptr) && (this->log_level_ >= log_level))
+    if ((this->os_ != nullptr) and (this->log_level_ >= log_level))
     {
         n_written = io::write_data(*this->os_, data, length, char_data, prefix);
     }

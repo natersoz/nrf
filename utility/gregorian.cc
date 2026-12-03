@@ -136,7 +136,7 @@ bool gregorian::is_leap_year(uint16_t year)
 
 uint8_t gregorian::days_in_month(uint8_t month, uint16_t year)
 {
-    if ((month >= January) && (month <= December))
+    if ((month >= January) and (month <= December))
     {
         if (month == February)
         {
@@ -201,13 +201,13 @@ uint16_t gregorian::calc_day_of_year(gregorian const &greg)
  */
 bool gregorian::is_valid(gregorian const &greg)
 {
-    return  (greg.year   >= greg.epoch_year)            &&
-            (greg.month  >= January)                    &&
-            (greg.month  <= December)                   &&
-            (greg.hours   < greg.hours_per_day)         &&
-            (greg.minutes < greg.minutes_per_hour)      &&
-            (greg.seconds < greg.seconds_per_minute)    &&
-            (greg.day_of_month >= 1u)                   &&
+    return  (greg.year   >= greg.epoch_year)            and
+            (greg.month  >= January)                    and
+            (greg.month  <= December)                   and
+            (greg.hours   < greg.hours_per_day)         and
+            (greg.minutes < greg.minutes_per_hour)      and
+            (greg.seconds < greg.seconds_per_minute)    and
+            (greg.day_of_month >= 1u)                   and
             (greg.day_of_month <= greg.days_in_month(greg.month, greg.year));
 }
 

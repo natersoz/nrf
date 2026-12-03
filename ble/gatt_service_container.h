@@ -212,8 +212,8 @@ public:
         bool operator==(discovery_iterator const& other) const
         {
             return
-                (this->service_container == other.service_container) &&
-                (this->service_iterator == other.service_iterator) &&
+                (this->service_container == other.service_container) and
+                (this->service_iterator == other.service_iterator) and
                 (this->characteristic_iterator == other.characteristic_iterator);
         }
 

@@ -39,7 +39,7 @@ namespace gattc
 static ble::gatt::attribute_type descriptor_type(ble::att::uuid const& uuid)
 {
     bool const is_uuid_16 =
-        uuid.is_ble() && (uuid.data[0] == 0u) && (uuid.data[1] == 0u);
+        uuid.is_ble() and (uuid.data[0] == 0u) and (uuid.data[1] == 0u);
 
     return is_uuid_16
         ? static_cast<ble::gatt::attribute_type>(uuid.get_u16())
@@ -88,8 +88,8 @@ std::errc service_builder::discovery_start(
         return std::errc::operation_in_progress;
     }
 
-    if ((this->service_container != nullptr) &&
-        (this->service_container != &svc_container) &&
+    if ((this->service_container != nullptr) and
+        (this->service_container != &svc_container) and
         (not this->service_container->empty()))
     {
         // The services from a previous discovery must be returned to the
@@ -205,7 +205,7 @@ void service_builder::service_discovered(
     if (response_end)
     {
         uint16_t const gatt_handle_next = gatt_handle_range.second + 1u;
-        if ((gatt_handle_range.second == ble::att::handle_maximum) ||
+        if ((gatt_handle_range.second == ble::att::handle_maximum) or
             (gatt_handle_next > this->discovery_handle_range.second))
         {
             // Service discovery complete. Begin characteristics discovery.
@@ -356,7 +356,7 @@ void service_builder::characteristic_discovered(
     if (response_end)
     {
         uint16_t const gatt_handle_next = gatt_handle_value + 1u;
-        if ((gatt_handle_value == ble::att::handle_maximum) ||
+        if ((gatt_handle_value == ble::att::handle_maximum) or
             (gatt_handle_next > this->discovery_handle_range.second))
         {
             // Characteristic discovery complete. Begin descriptors discovery.
@@ -399,9 +399,9 @@ void service_builder::descriptor_discovered(
     char uuid_char_buffer[ble::att::uuid::conversion_length];
     uuid.to_chars(std::begin(uuid_char_buffer), std::end(uuid_char_buffer));
 
-    if ((not this->is_discovering(connection_handle)) ||
-        (this->service_container == nullptr) ||
-        (this->discovery_iterator.service_container != this->service_container) ||
+    if ((not this->is_discovering(connection_handle)) or
+        (this->service_container == nullptr) or
+        (this->discovery_iterator.service_container != this->service_container) or
         (this->discovery_iterator == this->service_container->discovery_end()))
     {
         // No descriptor discovery is in progress on this connection.
@@ -462,7 +462,7 @@ void service_builder::descriptor_discovered(
         // in the ATT MTU. Continue within this characteristic until its range
         // is exhausted, then move on to the next characteristic.
         bool const range_remains =
-            (gatt_error == ble::att::error_code::success) &&
+            (gatt_error == ble::att::error_code::success) and
             (gatt_handle_descriptor < this->descriptor_handle_range.second);
 
         if (range_remains)
@@ -572,7 +572,7 @@ void service_builder::attribute_discovered(
             this->discovery_handle_range.second;
 
         uint16_t const gatt_handle_next = gatt_handle_attribute + 1u;
-        if ((gatt_handle_attribute == ble::att::handle_maximum) ||
+        if ((gatt_handle_attribute == ble::att::handle_maximum) or
             (gatt_handle_next > last_attribute_handle))
         {
             // Attribute discovery complete. This concludes attribute discovery.
@@ -689,7 +689,7 @@ void service_builder::descriptors_discover_next(
         // the declaration handle would return the declaration and value
         // attributes as if they were descriptors.
         bool const has_room =
-            (characteristic.value_handle >= chr_range.first) &&
+            (characteristic.value_handle >= chr_range.first) and
             (characteristic.value_handle <  chr_range.second);
 
         if (has_room)

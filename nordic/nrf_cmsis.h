@@ -14,7 +14,7 @@
 #elif defined (NRF52840_XXAA)
     #include <nrf52840.h>
     #include <nrf52840_bitfields.h>
-#elif defined (NRF52832_XXAA) || defined (NRF52832_XXAB)
+#elif defined (NRF52832_XXAA) or defined (NRF52832_XXAB)
     #include <nrf52.h>
     #include <nrf52_bitfields.h>
 #elif defined (NRF52810_XXAA)

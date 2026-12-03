@@ -148,7 +148,7 @@ inline size_t int_to_hex(char      *buffer,
     else
     {
         auto padding = (eptr - ptr) - length;
-        while ((padding > 0) && (ptr >= buffer))
+        while ((padding > 0) and (ptr >= buffer))
         {
             *ptr-- = fill_value;
             --padding;
@@ -194,7 +194,7 @@ inline size_t int_to_dec(char      *buffer,
                          char      prefix_plus = 0)
 {
     bool const is_negative  = (int_value < 0);
-    bool const has_prefix   = is_negative || (prefix_plus != 0);
+    bool const has_prefix   = is_negative or (prefix_plus != 0);
     char const prefix_value = is_negative? '-' : prefix_plus;
 
     int_value *= is_negative? -1: 1;
@@ -217,7 +217,7 @@ inline size_t int_to_dec(char      *buffer,
         conv_count +=  1u;
     }
 
-    while ((ptr >= buffer) && (int_value != 0))
+    while ((ptr >= buffer) and (int_value != 0))
     {
         auto const digit_value = static_cast<unsigned short int>(int_value % 10u);
         int_value  /= 10u;

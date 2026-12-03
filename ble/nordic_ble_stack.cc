@@ -178,7 +178,7 @@ bool ble_stack::is_enabled() const
 std::errc ble_stack::set_mtu_max_size(ble::att::length_t mtu_max_size)
 {
     // The BLE event buffer is sized for mtu_length_maximum.
-    if ((mtu_max_size < ble::att::mtu_length_minimum) ||
+    if ((mtu_max_size < ble::att::mtu_length_minimum) or
         (mtu_max_size > ble::att::mtu_length_maximum))
     {
         logger::instance().error("set_mtu_max_size(%u): not in [%u, %u]",

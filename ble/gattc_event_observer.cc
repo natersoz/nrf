@@ -28,7 +28,7 @@ void event_observer::handle_indication(
     (void)length;
 
     ble::profile::connectable* connectable = this->get_connectable();
-    if (connectable && connectable->gattc.operations)
+    if (connectable and connectable->gattc.operations)
     {
         connectable->gattc.operations->handle_value_confirm(connection_handle,
                                                             attribute_handle);

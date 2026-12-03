@@ -93,7 +93,7 @@ std::errc nordic_to_system_error(uint32_t nordic_error)
     }
 
     // A lack of resources, such as a full queue, is not an error.
-    if ((nordic_error != NRF_SUCCESS) && (nordic_error != NRF_ERROR_RESOURCES))
+    if ((nordic_error != NRF_SUCCESS) and (nordic_error != NRF_ERROR_RESOURCES))
     {
         logger.error("Nordic error: 0x%04x '%s'",
                      nordic_error, nordic_error_string(nordic_error));

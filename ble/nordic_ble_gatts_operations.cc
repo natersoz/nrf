@@ -161,7 +161,7 @@ std::errc ble_gatts_operations::write_authorize_reply(
 
     // When allowing a write the softdevice requires that the data be provided.
     bool const update =
-        attribute_update || (error_code == ble::att::error_code::success);
+        attribute_update or (error_code == ble::att::error_code::success);
 
     return authorize_reply(BLE_GATTS_AUTHORIZE_TYPE_WRITE, connection_handle,
                            error_code, update, offset, length, data);

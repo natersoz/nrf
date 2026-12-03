@@ -36,7 +36,7 @@ struct request
     uint16_t        last;
 
     bool operator==(request const& other) const {
-        return (type == other.type) && (first == other.first) && (last == other.last);
+        return (type == other.type) and (first == other.first) and (last == other.last);
     }
 };
 

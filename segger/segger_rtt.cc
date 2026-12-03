@@ -227,7 +227,7 @@ void segger_rtt_enable(void)
     [[maybe_unused]] bool const any_allocated =
         std::any_of(std::begin(rtt_control_block.buffer_up),
                     std::end(rtt_control_block.buffer_up),
-                    [](rtt_buffer_up_t const& b) { return b.base_pointer != nullptr; }) ||
+                    [](rtt_buffer_up_t const& b) { return b.base_pointer != nullptr; }) or
         std::any_of(std::begin(rtt_control_block.buffer_down),
                     std::end(rtt_control_block.buffer_down),
                     [](rtt_buffer_down_t const& b) { return b.base_pointer != nullptr; });

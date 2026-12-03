@@ -18,12 +18,12 @@ ppi_channel_t ppi_channel_allocate(uint32_t volatile *task_register_pointer,
     // task_register_pointer or event_register_pointer must be non-null.
     // Otherwise the channel is not reserved and may be given to the next
     // caller.
-    ASSERT((task_register_pointer != nullptr) || (event_register_pointer != nullptr));
+    ASSERT((task_register_pointer != nullptr) or (event_register_pointer != nullptr));
     NRF_PPI_Type* const ppi_registers = reinterpret_cast<NRF_PPI_Type *>(NRF_PPI_BASE);
 
     for (PPI_CH_Type const volatile &ppi_ch : ppi_registers->CH)
     {
-        if ((ppi_ch.EEP == 0u) && (ppi_ch.TEP == 0u))
+        if ((ppi_ch.EEP == 0u) and (ppi_ch.TEP == 0u))
         {
             ppi_channel_t const ppi_channel = &ppi_ch - &ppi_registers->CH[0];
 

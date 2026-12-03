@@ -54,7 +54,7 @@ static ble_uuid_t nordic_uuid_type(ble::att::uuid const &uuid)
 {
     // Nordic's short UUID is 16 bits. A 32-bit Bluetooth SIG UUID must be
     // registered in its 128-bit form, as for a vendor specific UUID.
-    if (uuid.is_ble() && (uuid.get_u32() <= UINT16_MAX))
+    if (uuid.is_ble() and (uuid.get_u32() <= UINT16_MAX))
     {
         return from_att_uuid_16(uuid);
     }
@@ -221,7 +221,7 @@ static uint16_t find_descriptor_handle(uint16_t value_handle, uint16_t uuid_16)
     for (uint16_t handle = value_handle + 1u;
          sd_ble_gatts_attr_get(handle, &uuid, nullptr) == NRF_SUCCESS; ++handle)
     {
-        if ((uuid.type == BLE_UUID_TYPE_BLE) && (uuid.uuid == uuid_16))
+        if ((uuid.type == BLE_UUID_TYPE_BLE) and (uuid.uuid == uuid_16))
         {
             return handle;
         }
@@ -622,7 +622,7 @@ uint32_t gatts_service_add(ble::gatt::service& service)
     // The GAP service 0x1800 and the GATT service 0x1801 will return NRF_ERROR_FORBIDDEN
     // if they are added to the service tree using sd_ble_gatts_service_add().
     // Nordic provides other means for these since they affect the GAP and GATT handling.
-    if ((nordic_uuid.type == BLE_UUID_TYPE_BLE) && (nordic_uuid.uuid == 0x1800u))
+    if ((nordic_uuid.type == BLE_UUID_TYPE_BLE) and (nordic_uuid.uuid == 0x1800u))
     {
         error = nordic_add_gap_service(service);
 
@@ -636,7 +636,7 @@ uint32_t gatts_service_add(ble::gatt::service& service)
                          nordic_uuid.uuid, error);
         }
     }
-    else if ((nordic_uuid.type == BLE_UUID_TYPE_BLE) && (nordic_uuid.uuid == 0x1801u))
+    else if ((nordic_uuid.type == BLE_UUID_TYPE_BLE) and (nordic_uuid.uuid == 0x1801u))
     {
         /* Do nothing. The appropriate call would be:
          *   sd_ble_cfg_set(BLE_GATTS_CFG_SERVICE_CHANGED, &ble_cfg, ram_base_address);
