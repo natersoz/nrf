@@ -143,21 +143,6 @@ public:
         return this->mtu_size_requested_;
     }
 
-    /**
-     * At this point it appears that 128-bit UUIDs cannot be handled by the
-     * Nordic softdevice unless they are pre-loaded into the softdevice UUID
-     * database. This is a complete kludge and a huge disappointment.
-     * It rules out using the Nordic softdevice in a generic GATT client.
-     *
-     * @note This operation must be performed after the softdevice has been both
-     * initialized and enabled.
-     *
-     * @param uuid The generic UUID to preload into the softdevice database.
-     *
-     * @return std::errc The result of this operation.
-     */
-    std::errc preload_custom_uuid(ble::att::uuid const &uuid);
-
 private:
     ble::att::length_t mtu_size_requested_ = 0u;
 };

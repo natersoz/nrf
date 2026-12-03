@@ -4,10 +4,8 @@
  */
 
 #include "ble/nordic_ble_gattc_operations.h"
-#include "ble/nordic_ble_att.h"
 #include "logger.h"
 #include "nordic_error.h"
-#include "project_assert.h"
 
 #include "ble.h"
 #include "ble_gatt.h"
@@ -16,35 +14,64 @@
 namespace nordic
 {
 
+/**
+ * Start a GATTC discovery procedure; log a failure.
+ *
+ * @param name              The name of the procedure, for logging.
+ * @param discover          The softdevice call which starts the procedure.
+ * @param gatt_handle_range The range of handles requested.
+ * @param last_requested    Set to the handles requested on success.
+ */
+template <typename discover_func_type>
+static std::errc discover(char const*                       name,
+                          uint16_t                          connection_handle,
+                          ble_gattc_handle_range_t const&   gatt_handle_range,
+                          ble::att::handle_range&           last_requested,
+                          discover_func_type&&              discover_func)
+{
+    logger& logger = logger::instance();
+
+    logger.debug("gattc %s(c: 0x%04x, h: [0x%04x, 0x%04x])", name,
+                 connection_handle,
+                 gatt_handle_range.start_handle, gatt_handle_range.end_handle);
+
+    uint32_t const error_code = discover_func();
+
+    if (error_code == NRF_SUCCESS)
+    {
+        last_requested.first  = gatt_handle_range.start_handle;
+        last_requested.second = gatt_handle_range.end_handle;
+    }
+    else
+    {
+        logger.error("gattc %s(c: 0x%04x, h: [0x%04x, 0x%04x]) "
+                     "failed: 0x%04x '%s'", name, connection_handle,
+                     gatt_handle_range.start_handle, gatt_handle_range.end_handle,
+                     error_code, nordic_error_string(error_code));
+    }
+
+    return nordic_to_system_error(error_code);
+}
+
 std::errc ble_gattc_discovery_operations::discover_primary_services(
     uint16_t connection_handle,
     uint16_t gatt_handle_start,
     uint16_t gatt_handle_stop)
 {
-    logger& logger = logger::instance();
+    // The softdevice takes only the start handle: it searches to the last
+    // handle and reports the services found in the range of each response.
+    // The stop handle is recorded as the range requested.
+    ble_gattc_handle_range_t const gatt_handle_range = {
+        .start_handle = gatt_handle_start,
+        .end_handle   = gatt_handle_stop
+    };
 
-    logger.debug("discover_services(c: 0x%04x, h: [0x%04x, 0x%04x])",
-                 connection_handle, gatt_handle_start, gatt_handle_stop);
-
-    uint32_t const error_code = sd_ble_gattc_primary_services_discover(
-        connection_handle,
-        gatt_handle_start,
-        nullptr);
-
-    if (error_code == NRF_SUCCESS)
-    {
-        this->last_requested_.first  = gatt_handle_start;
-        this->last_requested_.second = gatt_handle_stop;
-    }
-    else
-    {
-        logger.error("sd_ble_gattc_primary_services_discover("
-                     "c: 0x%04x, h: 0x%04x) failed: 0x%04x '%s'",
-                     connection_handle, gatt_handle_start,
-                     error_code, nordic_error_string(error_code));
-    }
-
-    return nordic_to_system_error(error_code);
+    return discover("discover_primary_services", connection_handle,
+                    gatt_handle_range, this->last_requested_,
+                    [&]() {
+                        return sd_ble_gattc_primary_services_discover(
+                            connection_handle, gatt_handle_start, nullptr);
+                    });
 }
 
 std::errc ble_gattc_discovery_operations::discover_service_relationships(
@@ -52,33 +79,17 @@ std::errc ble_gattc_discovery_operations::discover_service_relationships(
     uint16_t            gatt_handle_start,
     uint16_t            gatt_handle_stop)
 {
-    logger& logger = logger::instance();
-
-    logger.info("discover_relationships(c: 0x%04x, h: [0x%04x, 0x%04x])",
-                 connection_handle, gatt_handle_start, gatt_handle_stop);
-
     ble_gattc_handle_range_t const gatt_handle_range = {
         .start_handle = gatt_handle_start,
         .end_handle   = gatt_handle_stop
     };
 
-    uint32_t const error_code = sd_ble_gattc_relationships_discover(
-        connection_handle, &gatt_handle_range);
-
-    if (error_code == NRF_SUCCESS)
-    {
-        this->last_requested_.first  = gatt_handle_start;
-        this->last_requested_.second = gatt_handle_stop;
-    }
-    else
-    {
-        logger.error("sd_ble_gattc_relationships_discover("
-                     "c: 0x%04x, h: [0x%04x, 0x%04x]) failed: 0x%04x '%s'",
-                     connection_handle, gatt_handle_start, gatt_handle_stop,
-                     error_code, nordic_error_string(error_code));
-    }
-
-    return nordic_to_system_error(error_code);
+    return discover("discover_service_relationships", connection_handle,
+                    gatt_handle_range, this->last_requested_,
+                    [&]() {
+                        return sd_ble_gattc_relationships_discover(
+                            connection_handle, &gatt_handle_range);
+                    });
 }
 
 std::errc ble_gattc_discovery_operations::discover_characteristics(
@@ -86,33 +97,17 @@ std::errc ble_gattc_discovery_operations::discover_characteristics(
     uint16_t            gatt_handle_start,
     uint16_t            gatt_handle_stop)
 {
-    logger& logger = logger::instance();
-
-    logger.debug("discover_characteristics(c: 0x%04x, h: [0x%04x, 0x%04x])",
-                 connection_handle, gatt_handle_start, gatt_handle_stop);
-
     ble_gattc_handle_range_t const gatt_handle_range = {
         .start_handle = gatt_handle_start,
         .end_handle   = gatt_handle_stop
     };
 
-    uint32_t const error_code = sd_ble_gattc_characteristics_discover(
-        connection_handle, &gatt_handle_range);
-
-    if (error_code == NRF_SUCCESS)
-    {
-        this->last_requested_.first  = gatt_handle_start;
-        this->last_requested_.second = gatt_handle_stop;
-    }
-    else
-    {
-        logger.error("sd_ble_gattc_characteristics_discover("
-                     "c: 0x%04x, h: [0x%04x, 0x%04x]) failed: 0x%04x '%s'",
-                     connection_handle, gatt_handle_start, gatt_handle_stop,
-                     error_code, nordic_error_string(error_code));
-    }
-
-    return nordic_to_system_error(error_code);
+    return discover("discover_characteristics", connection_handle,
+                    gatt_handle_range, this->last_requested_,
+                    [&]() {
+                        return sd_ble_gattc_characteristics_discover(
+                            connection_handle, &gatt_handle_range);
+                    });
 }
 
 std::errc ble_gattc_discovery_operations::discover_descriptors(
@@ -120,33 +115,17 @@ std::errc ble_gattc_discovery_operations::discover_descriptors(
     uint16_t            gatt_handle_start,
     uint16_t            gatt_handle_stop)
 {
-    logger& logger = logger::instance();
-
-    logger.debug("discover_descriptors(c: 0x%04x, h: [0x%04x, 0x%04x])",
-                 connection_handle, gatt_handle_start, gatt_handle_stop);
-
     ble_gattc_handle_range_t const gatt_handle_range = {
         .start_handle = gatt_handle_start,
         .end_handle   = gatt_handle_stop
     };
 
-    uint32_t const error_code = sd_ble_gattc_descriptors_discover(
-        connection_handle, &gatt_handle_range);
-
-    if (error_code == NRF_SUCCESS)
-    {
-        this->last_requested_.first  = gatt_handle_start;
-        this->last_requested_.second = gatt_handle_stop;
-    }
-    else
-    {
-        logger.error("sd_ble_gattc_descriptors_discover("
-                     "c: 0x%04x, h: [0x%04x, 0x%04x]) failed: 0x%04x '%s'",
-                     connection_handle, gatt_handle_start, gatt_handle_stop,
-                     error_code, nordic_error_string(error_code));
-    }
-
-    return nordic_to_system_error(error_code);
+    return discover("discover_descriptors", connection_handle,
+                    gatt_handle_range, this->last_requested_,
+                    [&]() {
+                        return sd_ble_gattc_descriptors_discover(
+                            connection_handle, &gatt_handle_range);
+                    });
 }
 
 std::errc ble_gattc_discovery_operations::discover_attributes(
@@ -154,33 +133,17 @@ std::errc ble_gattc_discovery_operations::discover_attributes(
     uint16_t            gatt_handle_start,
     uint16_t            gatt_handle_stop)
 {
-    logger& logger = logger::instance();
-
-    logger.debug("discover_attributes(c: 0x%04x, h: [0x%04x, 0x%04x])",
-                 connection_handle, gatt_handle_start, gatt_handle_stop);
-
     ble_gattc_handle_range_t const gatt_handle_range = {
         .start_handle = gatt_handle_start,
         .end_handle   = gatt_handle_stop
     };
 
-    uint32_t const error_code = sd_ble_gattc_attr_info_discover(
-        connection_handle, &gatt_handle_range);
-
-    if (error_code == NRF_SUCCESS)
-    {
-        this->last_requested_.first  = gatt_handle_start;
-        this->last_requested_.second = gatt_handle_stop;
-    }
-    else
-    {
-        logger.error("sd_ble_gattc_attr_info_discover("
-                     "c: 0x%04x, h: [0x%04x, 0x%04x]) failed: 0x%04x '%s'",
-                     connection_handle, gatt_handle_start, gatt_handle_stop,
-                     error_code, nordic_error_string(error_code));
-    }
-
-    return nordic_to_system_error(error_code);
+    return discover("discover_attributes", connection_handle,
+                    gatt_handle_range, this->last_requested_,
+                    [&]() {
+                        return sd_ble_gattc_attr_info_discover(
+                            connection_handle, &gatt_handle_range);
+                    });
 }
 
 std::errc ble_gattc_operations::read(
@@ -190,15 +153,61 @@ std::errc ble_gattc_operations::read(
 {
     logger& logger = logger::instance();
 
-    logger.info("gattc read(c: 0x%04x, h: 0x%04x)",
-                 connection_handle, attribute_handle);
+    logger.debug("gattc read(c: 0x%04x, h: 0x%04x, offset: %u)",
+                 connection_handle, attribute_handle, offset);
 
-    uint32_t error_code = sd_ble_gattc_read(connection_handle,
-                                            attribute_handle,
-                                            offset);
+    uint32_t const error_code = sd_ble_gattc_read(connection_handle,
+                                                  attribute_handle,
+                                                  offset);
     if (error_code != NRF_SUCCESS)
     {
-        logger.error("sd_ble_gattc_read() failed: 0x%04x '%s'",
+        logger.error("gattc read(c: 0x%04x, h: 0x%04x) failed: 0x%04x '%s'",
+                     connection_handle, attribute_handle,
+                     error_code, nordic_error_string(error_code));
+    }
+
+    return nordic_to_system_error(error_code);
+}
+
+/**
+ * Perform a GATTC write procedure; log a failure.
+ *
+ * @param name     The name of the write, for logging.
+ * @param write_op The write operation: BLE_GATT_OP_*.
+ * @param flags    BLE_GATT_EXEC_WRITE_FLAG_PREPARED_WRITE (execute) or
+ *                 BLE_GATT_EXEC_WRITE_FLAG_PREPARED_CANCEL (cancel).
+ *                 The softdevice uses the flags only for
+ *                 BLE_GATT_OP_EXEC_WRITE_REQ; pass 0 for other writes.
+ */
+static std::errc gattc_write(char const*        name,
+                             uint8_t            write_op,
+                             uint8_t            flags,
+                             uint16_t           connection_handle,
+                             uint16_t           attribute_handle,
+                             void const*        data,
+                             ble::att::length_t offset,
+                             ble::att::length_t length)
+{
+    logger& logger = logger::instance();
+
+    logger.debug("gattc %s(c: 0x%04x, h: 0x%04x, offset: %u, length: %u)",
+                 name, connection_handle, attribute_handle, offset, length);
+
+    ble_gattc_write_params_t const write_params = {
+        .write_op   = write_op,
+        .flags      = flags,
+        .handle     = attribute_handle,
+        .offset     = offset,
+        .len        = length,
+        .p_value    = static_cast<uint8_t const*>(data)
+    };
+
+    uint32_t const error_code = sd_ble_gattc_write(connection_handle,
+                                                   &write_params);
+    if (error_code != NRF_SUCCESS)
+    {
+        logger.error("gattc %s(c: 0x%04x, h: 0x%04x) failed: 0x%04x '%s'",
+                     name, connection_handle, attribute_handle,
                      error_code, nordic_error_string(error_code));
     }
 
@@ -212,28 +221,9 @@ std::errc ble_gattc_operations::write_request(
     ble::att::length_t  offset,
     ble::att::length_t  length)
 {
-    logger& logger = logger::instance();
-
-    logger.info("gattc write_request(c: 0x%04x, h: 0x%04x)",
-                 connection_handle, attribute_handle);
-
-    ble_gattc_write_params_t const write_params = {
-        .write_op   = BLE_GATT_OP_WRITE_REQ,
-        .flags      = BLE_GATT_EXEC_WRITE_FLAG_PREPARED_WRITE,
-        .handle     = attribute_handle,
-        .offset     = offset,
-        .len        = length,
-        .p_value    = static_cast<uint8_t const*>(data)
-    };
-
-    uint32_t error_code = sd_ble_gattc_write(connection_handle, &write_params);
-    if (error_code != NRF_SUCCESS)
-    {
-        logger.error("sd_ble_gattc_write(REQ) failed: 0x%04x '%s'",
-                     error_code, nordic_error_string(error_code));
-    }
-
-    return nordic_to_system_error(error_code);
+    return gattc_write("write_request", BLE_GATT_OP_WRITE_REQ, 0u,
+                       connection_handle, attribute_handle,
+                       data, offset, length);
 }
 
 std::errc ble_gattc_operations::write_command(
@@ -243,28 +233,9 @@ std::errc ble_gattc_operations::write_command(
     ble::att::length_t  offset,
     ble::att::length_t  length)
 {
-    logger& logger = logger::instance();
-
-    logger.info("gattc write_command(c: 0x%04x, h: 0x%04x)",
-                 connection_handle, attribute_handle);
-
-    ble_gattc_write_params_t const write_params = {
-        .write_op   = BLE_GATT_OP_WRITE_CMD,
-        .flags      = BLE_GATT_EXEC_WRITE_FLAG_PREPARED_WRITE,
-        .handle     = attribute_handle,
-        .offset     = offset,
-        .len        = length,
-        .p_value    = static_cast<uint8_t const*>(data)
-    };
-
-    uint32_t error_code = sd_ble_gattc_write(connection_handle, &write_params);
-    if (error_code != NRF_SUCCESS)
-    {
-        logger.error("sd_ble_gattc_write(CMD) failed: 0x%04x '%s'",
-                     error_code, nordic_error_string(error_code));
-    }
-
-    return nordic_to_system_error(error_code);
+    return gattc_write("write_command", BLE_GATT_OP_WRITE_CMD, 0u,
+                       connection_handle, attribute_handle,
+                       data, offset, length);
 }
 
 std::errc ble_gattc_operations::write_command_signed(
@@ -274,28 +245,9 @@ std::errc ble_gattc_operations::write_command_signed(
     ble::att::length_t  offset,
     ble::att::length_t  length)
 {
-    logger& logger = logger::instance();
-
-    logger.info("gattc write_command_signed(c: 0x%04x, h: 0x%04x)",
-                 connection_handle, attribute_handle);
-
-    ble_gattc_write_params_t const write_params = {
-        .write_op   = BLE_GATT_OP_SIGN_WRITE_CMD,
-        .flags      = BLE_GATT_EXEC_WRITE_FLAG_PREPARED_WRITE,
-        .handle     = attribute_handle,
-        .offset     = offset,
-        .len        = length,
-        .p_value    = static_cast<uint8_t const*>(data)
-    };
-
-    uint32_t error_code = sd_ble_gattc_write(connection_handle, &write_params);
-    if (error_code != NRF_SUCCESS)
-    {
-        logger.error("sd_ble_gattc_write(SIGN) failed: 0x%04x '%s'",
-                     error_code, nordic_error_string(error_code));
-    }
-
-    return nordic_to_system_error(error_code);
+    return gattc_write("write_command_signed", BLE_GATT_OP_SIGN_WRITE_CMD, 0u,
+                       connection_handle, attribute_handle,
+                       data, offset, length);
 }
 
 std::errc ble_gattc_operations::write_prepare(
@@ -305,28 +257,9 @@ std::errc ble_gattc_operations::write_prepare(
     ble::att::length_t  offset,
     ble::att::length_t  length)
 {
-    logger& logger = logger::instance();
-
-    logger.info("gattc write_prepare(c: 0x%04x, h: 0x%04x)",
-                 connection_handle, attribute_handle);
-
-    ble_gattc_write_params_t const write_params = {
-        .write_op   = BLE_GATT_OP_PREP_WRITE_REQ,
-        .flags      = BLE_GATT_EXEC_WRITE_FLAG_PREPARED_WRITE,
-        .handle     = attribute_handle,
-        .offset     = offset,
-        .len        = length,
-        .p_value    = static_cast<uint8_t const*>(data)
-    };
-
-    uint32_t error_code = sd_ble_gattc_write(connection_handle, &write_params);
-    if (error_code != NRF_SUCCESS)
-    {
-        logger.error("sd_ble_gattc_write(PREP) failed: 0x%04x '%s'",
-                     error_code, nordic_error_string(error_code));
-    }
-
-    return nordic_to_system_error(error_code);
+    return gattc_write("write_prepare", BLE_GATT_OP_PREP_WRITE_REQ, 0u,
+                       connection_handle, attribute_handle,
+                       data, offset, length);
 }
 
 std::errc ble_gattc_operations::write_execute(
@@ -336,28 +269,12 @@ std::errc ble_gattc_operations::write_execute(
     ble::att::length_t  offset,
     ble::att::length_t  length)
 {
-    logger& logger = logger::instance();
-
-    logger.info("gattc write_prepare(c: 0x%04x, h: 0x%04x)",
-                 connection_handle, attribute_handle);
-
-    ble_gattc_write_params_t const write_params = {
-        .write_op   = BLE_GATT_OP_EXEC_WRITE_REQ,
-        .flags      = BLE_GATT_EXEC_WRITE_FLAG_PREPARED_WRITE,
-        .handle     = attribute_handle,
-        .offset     = offset,
-        .len        = length,
-        .p_value    = static_cast<uint8_t const*>(data)
-    };
-
-    uint32_t error_code = sd_ble_gattc_write(connection_handle, &write_params);
-    if (error_code != NRF_SUCCESS)
-    {
-        logger.error("sd_ble_gattc_write(EXEC) failed: 0x%04x '%s'",
-                     error_code, nordic_error_string(error_code));
-    }
-
-    return nordic_to_system_error(error_code);
+    // An Execute Write Request has no handle, offset or value;
+    // the softdevice ignores them.
+    return gattc_write("write_execute", BLE_GATT_OP_EXEC_WRITE_REQ,
+                       BLE_GATT_EXEC_WRITE_FLAG_PREPARED_WRITE,
+                       connection_handle, attribute_handle,
+                       data, offset, length);
 }
 
 std::errc ble_gattc_operations::write_cancel(
@@ -367,28 +284,11 @@ std::errc ble_gattc_operations::write_cancel(
     ble::att::length_t  offset,
     ble::att::length_t  length)
 {
-    logger& logger = logger::instance();
-
-    logger.info("gattc write_cancel(c: 0x%04x, h: 0x%04x)",
-                 connection_handle, attribute_handle);
-
-    ble_gattc_write_params_t const write_params = {
-        .write_op   = BLE_GATT_OP_EXEC_WRITE_REQ,
-        .flags      = BLE_GATT_EXEC_WRITE_FLAG_PREPARED_CANCEL,
-        .handle     = attribute_handle,
-        .offset     = offset,
-        .len        = length,
-        .p_value    = static_cast<uint8_t const*>(data)
-    };
-
-    uint32_t error_code = sd_ble_gattc_write(connection_handle, &write_params);
-    if (error_code != NRF_SUCCESS)
-    {
-        logger.error("sd_ble_gattc_write(EXEC) failed: 0x%04x '%s'",
-                     error_code, nordic_error_string(error_code));
-    }
-
-    return nordic_to_system_error(error_code);
+    // An Execute Write Request which cancels the prepared writes.
+    return gattc_write("write_cancel", BLE_GATT_OP_EXEC_WRITE_REQ,
+                       BLE_GATT_EXEC_WRITE_FLAG_PREPARED_CANCEL,
+                       connection_handle, attribute_handle,
+                       data, offset, length);
 }
 
 std::errc ble_gattc_operations::handle_value_confirm(
@@ -397,14 +297,14 @@ std::errc ble_gattc_operations::handle_value_confirm(
 {
     logger& logger = logger::instance();
 
-    logger.info("gattc handle_value_confirm(c: 0x%04x, h: 0x%04x)",
+    logger.debug("gattc handle_value_confirm(c: 0x%04x, h: 0x%04x)",
                  connection_handle, attribute_handle);
 
-    uint32_t error_code = sd_ble_gattc_hv_confirm(connection_handle,
-                                                  attribute_handle);
+    uint32_t const error_code = sd_ble_gattc_hv_confirm(connection_handle,
+                                                        attribute_handle);
     if (error_code != NRF_SUCCESS)
     {
-        logger.error("sd_ble_gattc_hv_confirm(c: 0x%04x, h: 0x%04x): "
+        logger.error("gattc handle_value_confirm(c: 0x%04x, h: 0x%04x) "
                      "failed: 0x%04x '%s'", connection_handle, attribute_handle,
                      error_code, nordic_error_string(error_code));
     }
@@ -434,23 +334,6 @@ std::errc ble_gattc_operations::exchange_mtu_request(
                      error_code, nordic_error_string(error_code));
     }
 
-    return nordic_to_system_error(error_code);
-}
-
-std::errc ble_gattc_operations::preload_custom_uuid(ble::att::uuid const &uuid)
-{
-    ble_uuid128_t const uuid_128 = nordic::from_att_uuid_128(uuid);
-    uint8_t uuid_type = BLE_UUID_TYPE_VENDOR_BEGIN;
-    uint32_t const error_code = sd_ble_uuid_vs_add(&uuid_128, &uuid_type);
-
-    char buffer[ble::att::uuid::conversion_length];
-    uuid.to_chars(std::begin(buffer), std::end(buffer));
-
-    logger& logger = logger::instance();
-    logger.info("sd_ble_uuid_vs_add(%s): %u, uuid_type = %u",
-                 buffer, error_code, uuid_type);
-
-    ASSERT(error_code == NRF_SUCCESS);
     return nordic_to_system_error(error_code);
 }
 

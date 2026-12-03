@@ -430,9 +430,9 @@ Discovery continues.
   after `init()` and before `enable()`. `init()` sets it to 8. The softdevice
   default is 10 and the maximum is 254. A larger table uses more softdevice RAM;
   `enable()` logs the minimum RAM start address which is required.
-+ The table is shared with the UUIDs added by the local GATT server and by
-  `preload_custom_uuid()`. Add these prior to performing discovery, since UUIDs
-  discovered on a peer could otherwise fill the table.
++ The table is shared with the UUIDs added by the local GATT server. Add the
+  services prior to performing discovery, since UUIDs discovered on a peer could
+  otherwise fill the table.
 + Entries are not removed upon disconnect. A central which connects to many
   different peers will accumulate entries.
 

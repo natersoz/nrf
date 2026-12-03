@@ -1,5 +1,5 @@
 /**
- * @file custom_uuid.h
+ * @file ble/service/custom_uuid.h
  * @copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
  */
 
@@ -51,7 +51,9 @@ ble::att::uuid uuid_service(services service);
  * Set an existing uuid to a custom characteristic value.
  *
  * @param uuid              The uuid to set.
- * @param service           The 16-bit custom ID for the characteristic.
+ * @param service           The 16-bit custom ID of the service which
+ *                          contains the characteristic.
+ * @param characteristic    The 16-bit custom ID for the characteristic.
  * @return ble::att::uuid&  A reference to the uuid passed in,
  *                          merely for convenience.
  */
@@ -62,7 +64,9 @@ ble::att::uuid& uuid_characteristic(ble::att::uuid& uuid,
 /**
  * Create (return by value) a uuid with a custom characteristic value.
  *
- * @param service           The 16-bit custom ID for the characteristic.
+ * @param service           The 16-bit custom ID of the service which
+ *                          contains the characteristic.
+ * @param characteristic    The 16-bit custom ID for the characteristic.
  * @return ble::att::uuid   The uuid set with the custom characteristic value.
  */
 ble::att::uuid uuid_characteristic(services        service,
