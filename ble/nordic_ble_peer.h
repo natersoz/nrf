@@ -1,5 +1,5 @@
 /**
- * @file ble/nordic_ble_peer.cc
+ * @file ble/nordic_ble_peer.h
  * @copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
  */
 
@@ -7,6 +7,10 @@
 
 #include <cstdint>
 
+/**
+ * Initialize the Nordic peer manager: security parameters and event handling.
+ * A failure is logged; ble_peer_is_initialized() then returns false.
+ */
 void ble_peer_init();
 
 /// @return true once ble_peer_init() has initialized the Nordic peer manager.

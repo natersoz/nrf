@@ -109,6 +109,7 @@ target_sources(nordic_sdk PRIVATE
     ${SDK_ROOT}/components/ble/peer_manager/peer_database.c
     ${SDK_ROOT}/components/ble/peer_manager/peer_id.c
     ${SDK_ROOT}/components/ble/peer_manager/peer_manager.c
+    ${SDK_ROOT}/components/ble/peer_manager/peer_manager_handler.c
     ${SDK_ROOT}/components/ble/peer_manager/pm_buffer.c
     ${SDK_ROOT}/components/ble/peer_manager/security_dispatcher.c
     ${SDK_ROOT}/components/ble/peer_manager/security_manager.c

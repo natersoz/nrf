@@ -9,8 +9,8 @@
 #include "nrf_cmsis.h"
 
 #include <ble_conn_state.h>
-#include <fds.h>
 #include <peer_manager.h>
+#include <peer_manager_handler.h>
 
 /// The state of a ble_peer_delete_all() request.
 enum class peers_delete { idle, pending, succeeded, failed };
@@ -22,6 +22,11 @@ static peers_delete volatile peers_delete_state = peers_delete::idle;
  */
 static void pm_evt_handler(pm_evt_t const * p_evt)
 {
+    // Rank the peers as they connect and bond. When the flash is full run
+    // garbage collection; when that frees nothing delete the peer which
+    // connected least recently.
+    pm_handler_flash_clean(p_evt);
+
     switch (p_evt->evt_id)
     {
         case PM_EVT_BONDED_PEER_CONNECTED:
@@ -63,20 +68,6 @@ static void pm_evt_handler(pm_evt_t const * p_evt)
             pm_conn_sec_config_reply(p_evt->conn_handle, &conn_sec_config);
         } break;
 
-        case PM_EVT_STORAGE_FULL:
-        {
-            // Run garbage collection on the flash.
-            ret_code_t const error_code = fds_gc();
-            if (error_code == FDS_ERR_BUSY or error_code == FDS_ERR_NO_SPACE_IN_QUEUES)
-            {
-                // Retry.
-            }
-            else
-            {
-                ASSERT(error_code == NRF_SUCCESS);
-            }
-        } break;
-
         case PM_EVT_PEERS_DELETE_SUCCEEDED:
         {
             peers_delete_state = peers_delete::succeeded;
@@ -97,20 +88,30 @@ static void pm_evt_handler(pm_evt_t const * p_evt)
             pm_local_database_has_changed();
         } break;
 
+        // Flash operations can fail at run time; log them and continue.
         case PM_EVT_PEER_DATA_UPDATE_FAILED:
         {
-            ASSERT(p_evt->params.peer_data_update_failed.error == NRF_SUCCESS);
+            logger::instance().error(
+                "peer data update failed: peer: %u, data: %u, error: 0x%04x",
+                static_cast<unsigned int>(p_evt->peer_id),
+                static_cast<unsigned int>(p_evt->params.peer_data_update_failed.data_id),
+                p_evt->params.peer_data_update_failed.error);
         } break;
 
         case PM_EVT_PEER_DELETE_FAILED:
         {
-            ASSERT(p_evt->params.peer_delete_failed.error == NRF_SUCCESS);
+            logger::instance().error(
+                "peer delete failed: peer: %u, error: 0x%04x",
+                static_cast<unsigned int>(p_evt->peer_id),
+                p_evt->params.peer_delete_failed.error);
         } break;
 
         case PM_EVT_PEERS_DELETE_FAILED:
         {
+            logger::instance().error(
+                "peers delete failed: error: 0x%04x",
+                p_evt->params.peers_delete_failed_evt.error);
             peers_delete_state = peers_delete::failed;
-            ASSERT(p_evt->params.peers_delete_failed_evt.error == NRF_SUCCESS);
         } break;
 
         case PM_EVT_ERROR_UNEXPECTED:
@@ -118,6 +119,7 @@ static void pm_evt_handler(pm_evt_t const * p_evt)
             ASSERT(p_evt->params.error_unexpected.error == NRF_SUCCESS);
         } break;
 
+        case PM_EVT_STORAGE_FULL:           // Handled by pm_handler_flash_clean().
         case PM_EVT_CONN_SEC_START:
         case PM_EVT_PEER_DATA_UPDATE_SUCCEEDED:
         case PM_EVT_PEER_DELETE_SUCCEEDED:
@@ -179,9 +181,14 @@ bool ble_peer_delete_all()
 
 void ble_peer_init()
 {
+    logger& logger = logger::instance();
+
     ret_code_t error_code = pm_init();
-    ASSERT(error_code == NRF_SUCCESS);
-    is_peer_manager_initialized = (error_code == NRF_SUCCESS);
+    if (error_code != NRF_SUCCESS)
+    {
+        logger.error("pm_init() failed: 0x%04x", error_code);
+        return;
+    }
 
     ble_gap_sec_params_t sec_param;
     memset(&sec_param, 0, sizeof(ble_gap_sec_params_t));
@@ -193,7 +200,7 @@ void ble_peer_init()
     sec_param.keypress       = false;           // enable keypress notifications
     sec_param.io_caps        = BLE_GAP_IO_CAPS_NONE;
     sec_param.oob            = false;           // out of band authentication
-    sec_param.min_key_size   =  7u;
+    sec_param.min_key_size   = 16u;             // refuse reduced key sizes
     sec_param.max_key_size   = 16u;
     sec_param.kdist_own.enc  = true;            // long term key and master id
     sec_param.kdist_own.id   = true;            // identity resolving key/address
@@ -201,8 +208,18 @@ void ble_peer_init()
     sec_param.kdist_peer.id  = true;
 
     error_code = pm_sec_params_set(&sec_param);
-    ASSERT(error_code == NRF_SUCCESS);
+    if (error_code != NRF_SUCCESS)
+    {
+        logger.error("pm_sec_params_set() failed: 0x%04x", error_code);
+        return;
+    }
 
     error_code = pm_register(pm_evt_handler);
-    ASSERT(error_code == NRF_SUCCESS);
+    if (error_code != NRF_SUCCESS)
+    {
+        logger.error("pm_register() failed: 0x%04x", error_code);
+        return;
+    }
+
+    is_peer_manager_initialized = true;
 }
