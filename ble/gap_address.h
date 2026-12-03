@@ -59,13 +59,15 @@ struct address
         random_private_non_resolvable   = 0x03,
     };
 
-    ~address()                          = default;
+    ~address()                                  = default;
 
-    address()                           = delete;
-    address(address const&)             = delete;
-    address(address &&)                 = delete;
-    address& operator=(address const&)  = delete;
-    address& operator=(address&&)       = delete;
+    address(address const&)                     = default;
+    address(address &&)                         = default;
+    address& operator=(address const&)          = default;
+    address& operator=(address&&)               = default;
+
+    /// The default address is the all zeros public device address.
+    address(): type(type::public_device), octets{} {}
 
     address(std::array<uint8_t, octet_length> const& addr, type addr_type)
     :   type(addr_type),
@@ -79,8 +81,16 @@ struct address
     {
     }
 
-    enum type                         const type;
-    std::array<uint8_t, octet_length> const octets;
+    /// Addresses are equal when both their type and octets are equal.
+    bool operator==(address const& other) const
+    {
+        return (this->type == other.type) && (this->octets == other.octets);
+    }
+
+    bool operator!=(address const& other) const { return not(*this == other); }
+
+    enum type                         type;
+    std::array<uint8_t, octet_length> octets;
 
 private:
     /**

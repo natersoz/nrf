@@ -80,6 +80,10 @@ add_gtest(test_bit_manip
     test_bit_manip.cc
 )
 
+add_gtest(test_gap_address_table
+    test_gap_address_table.cc
+)
+
 add_gtest(test_ble_service_container
     test_ble_service_container.cc
     ${PROJECT_ROOT}/ble/gatt_attribute.cc
