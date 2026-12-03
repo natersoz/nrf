@@ -44,6 +44,12 @@ public:
      */
     virtual std::errc start() override;
 
+    /**
+     * Resume scanning after a BLE_GAP_EVT_ADV_REPORT; the SoftDevice pauses
+     * scanning when it delivers a report.
+     */
+    virtual std::errc resume() override;
+
     /** Stop ble_gap_scanning. */
     virtual std::errc stop() override;
 

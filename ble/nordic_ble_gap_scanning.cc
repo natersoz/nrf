@@ -55,6 +55,23 @@ std::errc ble_gap_scanning::start()
     return nordic_to_system_error(error_code);
 }
 
+std::errc ble_gap_scanning::resume()
+{
+    // With no scan parameters the SoftDevice resumes the paused scan,
+    // writing the next report into the buffer given.
+    uint32_t const error_code =
+        sd_ble_gap_scan_start(nullptr, &this->nordic_response_data_);
+
+    if (error_code != NRF_SUCCESS)
+    {
+        logger::instance().error("sd_ble_gap_scan_start(resume) failed: 0x%04x '%s'",
+                                 error_code, nordic_error_string(error_code));
+        ASSERT(0);
+    }
+
+    return nordic_to_system_error(error_code);
+}
+
 std::errc ble_gap_scanning::stop()
 {
     uint32_t const error_code = sd_ble_gap_scan_stop();

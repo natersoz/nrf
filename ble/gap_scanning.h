@@ -55,6 +55,13 @@ public:
      */
     virtual std::errc start() = 0;
 
+    /**
+     * Resume scanning after an advertising report.
+     * Some BLE stacks pause scanning when they deliver an advertising report;
+     * resume continues the scan started with start().
+     */
+    virtual std::errc resume() = 0;
+
     /** Stop scanning. */
     virtual std::errc stop() = 0;
 
