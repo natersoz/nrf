@@ -441,7 +441,8 @@ void ble_gap_event_notify(
 
     case BLE_GAP_EVT_CONN_PARAM_UPDATE_REQUEST:
         {
-            /// @todo Nordic Specific: Reply with sd_ble_gap_conn_param_update.
+            // The central replies with sd_ble_gap_conn_param_update();
+            // see ble::gap::connection::connection_parameter_update_request().
             ble::gap::connection_parameters const conn_params = {
                 event_data.params.conn_param_update_request.conn_params.min_conn_interval,
                 event_data.params.conn_param_update_request.conn_params.max_conn_interval,

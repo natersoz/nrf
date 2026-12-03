@@ -4,12 +4,14 @@
  */
 
 #include "ble/nordic_ble_gap_operations.h"
-#include "project_assert.h"
+#include "nordic_error.h"
+#include "logger.h"
 
 #include <ble_gap.h>
 #include <ble_err.h>
 #include <nrf_error.h>
 #include <peer_manager.h>
+#include <sdk_errors.h>
 
 #include <algorithm>
 #include <iterator>
@@ -19,6 +21,12 @@ namespace nordic
 
 using status = ble::gap::operations::status;
 
+/**
+ * Convert the result of a softdevice or Peer Manager call to a status.
+ * An error which has no status is logged and returned as unknown_error.
+ * These errors can occur at run time, e.g. when the bond storage is full,
+ * so they must not assert.
+ */
 static status status_code(uint32_t nordic_error_code)
 {
     switch (nordic_error_code)
@@ -32,7 +40,13 @@ static status status_code(uint32_t nordic_error_code)
     case NRF_ERROR_NO_MEM:                  return status::no_authentication_resource;
     case NRF_ERROR_BUSY:                    return status::busy;
     case NRF_ERROR_RESOURCES:               return status::no_ble_slots;
-    default:    ASSERT(0);                  return status::unknown_error;
+    case NRF_ERROR_FORBIDDEN:               return status::invalid_state;
+    case NRF_ERROR_STORAGE_FULL:            return status::storage_full;
+    default:
+        logger::instance().error("gap::operations: error: 0x%04x '%s'",
+                                 nordic_error_code,
+                                 nordic_error_string(nordic_error_code));
+        return status::unknown_error;
     }
 }
 
@@ -168,36 +182,20 @@ status ble_gap_operations::connection_secure(uint16_t connection_handle)
     }
 }
 
+// The Peer Manager owns the Security Manager procedures: it starts pairing
+// for pm_conn_secure() and answers the peer's BLE_GAP_EVT_SEC_PARAMS_REQUEST
+// with the parameters set by ble_peer_init(), keeping the keys of bonded
+// peers. Calling sd_ble_gap_authenticate() or sd_ble_gap_sec_params_reply()
+// here as well would conflict with it; use connection_secure().
 status ble_gap_operations::pairing_request(
     uint16_t                                    connection_handle,
     bool                                        create_bond,
     ble::gap::security::pairing_request const&  pairing_request)
 {
-    ble_gap_sec_params_t const gap_sec = {
-        .bond           = create_bond,
-        .mitm           = pairing_request.auth_required.mitm,
-        .lesc           = pairing_request.auth_required.lesc,
-        .keypress       = pairing_request.auth_required.keypress,
-        .io_caps        = static_cast<uint8_t>(pairing_request.io_caps),
-        .oob            = static_cast<uint8_t>(pairing_request.oob),
-        .min_key_size   = pairing_request.encryption_key_size_min,
-        .max_key_size   = pairing_request.encryption_key_size_max,
-        .kdist_own = {
-            .enc        = pairing_request.initiator_key_distribution.enc_key,
-            .id         = pairing_request.initiator_key_distribution.id_key,
-            .sign       = pairing_request.initiator_key_distribution.sign_key,
-            .link       = pairing_request.initiator_key_distribution.link_key
-        },
-        .kdist_peer = {
-            .enc        = pairing_request.responder_key_distribution.enc_key,
-            .id         = pairing_request.responder_key_distribution.id_key,
-            .sign       = pairing_request.responder_key_distribution.sign_key,
-            .link       = pairing_request.responder_key_distribution.link_key
-        },
-    };
-
-    uint32_t error_code = sd_ble_gap_authenticate(connection_handle, &gap_sec);
-    return status_code(error_code);
+    (void)connection_handle;
+    (void)create_bond;
+    (void)pairing_request;
+    return status::unimplemented;
 }
 
 status ble_gap_operations::pairing_response(
@@ -205,58 +203,10 @@ status ble_gap_operations::pairing_response(
     bool                                        create_bond,
     ble::gap::security::pairing_response const& pairing_response)
 {
-    ble_gap_sec_params_t const gap_sec = {
-        .bond           = create_bond,
-        .mitm           = pairing_response.auth_required.mitm,
-        .lesc           = pairing_response.auth_required.lesc,
-        .keypress       = pairing_response.auth_required.keypress,
-        .io_caps        = static_cast<uint8_t>(pairing_response.io_caps),
-        .oob            = static_cast<uint8_t>(pairing_response.oob),
-        .min_key_size   = pairing_response.encryption_key_size_min,
-        .max_key_size   = pairing_response.encryption_key_size_max,
-        .kdist_own = {
-            .enc        = pairing_response.initiator_key_distribution.enc_key,
-            .id         = pairing_response.initiator_key_distribution.id_key,
-            .sign       = pairing_response.initiator_key_distribution.sign_key,
-            .link       = pairing_response.initiator_key_distribution.link_key
-        },
-        .kdist_peer = {
-            .enc        = pairing_response.responder_key_distribution.enc_key,
-            .id         = pairing_response.responder_key_distribution.id_key,
-            .sign       = pairing_response.responder_key_distribution.sign_key,
-            .link       = pairing_response.responder_key_distribution.link_key
-        },
-    };
-
-    /// @todo understand SM
-    ble_gap_sec_keyset_t  key_set = {
-        .keys_own = {
-            /// Encryption Key, or NULL.
-            key_set.keys_own.p_enc_key  = nullptr,
-            /// Identity Key, or NULL.
-            key_set.keys_own.p_id_key   = nullptr,
-            /// Signing Key, or NULL.
-            key_set.keys_own.p_sign_key = nullptr,
-            /// DH public key or NULL
-            key_set.keys_own.p_pk       = nullptr,
-        },
-        .keys_peer = {
-            /// Encryption Key, or NULL.
-            key_set.keys_own.p_enc_key  = nullptr,
-            /// Identity Key, or NULL.
-            key_set.keys_own.p_id_key   = nullptr,
-            /// Signing Key, or NULL.
-            key_set.keys_own.p_sign_key = nullptr,
-            /// DH public key or NULL
-            key_set.keys_own.p_pk       = nullptr,
-        },
-    };
-
-    uint32_t error_code = sd_ble_gap_sec_params_reply(connection_handle,
-                                                      0u,
-                                                      &gap_sec,
-                                                      &key_set);
-    return status_code(error_code);
+    (void)connection_handle;
+    (void)create_bond;
+    (void)pairing_response;
+    return status::unimplemented;
 }
 
 status ble_gap_operations::security_authentication_key_response(

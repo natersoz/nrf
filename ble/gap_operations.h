@@ -49,6 +49,10 @@ public:
 
         busy,
         no_ble_slots,
+
+        /// There is no space left to store the keys of a new bonded peer.
+        storage_full,
+
         unimplemented,
         unknown_error
     };
@@ -73,6 +77,11 @@ public:
     /**
      * BLUETOOTH SPECIFICATION Version 5.0 | Vol 3, Part A
      * Figure 4.22: Connection Parameters Update Request Packet
+     *
+     * A central sets the connection parameters; a peripheral requests them
+     * from the central. In a central this also replies to
+     * gap::event_observer::connection_parameter_update_request(), accepting
+     * the parameters given.
      */
     virtual status connection_parameter_update_request(
         uint16_t                        connection_handle,
@@ -139,7 +148,13 @@ public:
     virtual status connection_secure(uint16_t connection_handle) = 0;
 
     /**
-     * Send a pairing response to the peer.
+     * Start pairing: send a pairing request to the peer.
+     *
+     * BLUETOOTH SPECIFICATION Version 5.0 | Vol 3, Part H
+     * 3.5.1 Pairing Request
+     *
+     * @note A BLE stack which manages security itself may not implement this
+     * and return status::unimplemented; use connection_secure().
      */
     virtual status pairing_request(
         uint16_t                         connection_handle,
@@ -150,7 +165,9 @@ public:
      * @see Bluetooth Core Specification 5.0, Volume 3, Part H
      * 3.5.2 Pairing Response
      *
-     * Nordic: sd_ble_gap_sec_params_reply
+     * Reply to the peer's pairing request.
+     * @note A BLE stack which manages security itself may not implement this
+     * and return status::unimplemented.
      */
     virtual status pairing_response(
         uint16_t                          connection_handle,

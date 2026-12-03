@@ -19,8 +19,11 @@ struct fake_gap_operations: public ble::gap::operations
     struct phy_reply    { uint16_t handle; ble::gap::phy_layer_parameters rx, tx; };
     struct length_reply { uint16_t handle, rx, rx_usec, tx, tx_usec; };
 
-    std::vector<phy_reply>      phy_replies;
-    std::vector<length_reply>   length_replies;
+    struct conn_params_reply { uint16_t handle; ble::gap::connection_parameters params; };
+
+    std::vector<phy_reply>          phy_replies;
+    std::vector<length_reply>       length_replies;
+    std::vector<conn_params_reply>  conn_params_replies;
 
     status connect(ble::gap::address const&,
                    ble::gap::connection_parameters const&) override {
@@ -31,7 +34,8 @@ struct fake_gap_operations: public ble::gap::operations
         return status::success;
     }
     status connection_parameter_update_request(
-        uint16_t, ble::gap::connection_parameters const&) override {
+        uint16_t handle, ble::gap::connection_parameters const& params) override {
+        conn_params_replies.push_back(conn_params_reply{handle, params});
         return status::success;
     }
     status link_layer_length_update_request(uint16_t handle,
@@ -100,6 +104,32 @@ TEST(GapConnection, RepliesToLinkLayerUpdateRequest)
     EXPECT_EQ(reply.tx,      0u);
     EXPECT_EQ(reply.tx_usec, 0u);
     EXPECT_TRUE(operations.phy_replies.empty());
+}
+
+TEST(GapConnection, AcceptsConnectionParameterUpdateRequest)
+{
+    fake_gap_operations  operations;
+    ble::gap::connection connection(operations);
+
+    ble::gap::connection_parameters const requested(
+        ble::gap::connection_interval_msec(30),
+        ble::gap::connection_interval_msec(50),
+        2u,
+        ble::gap::supervision_timeout_msec(6000u));
+
+    ble::gap::event_observer& observer = connection;
+    observer.connection_parameter_update_request(0x0009u, requested);
+
+    ASSERT_EQ(operations.conn_params_replies.size(), 1u);
+    fake_gap_operations::conn_params_reply const& reply =
+        operations.conn_params_replies[0];
+    EXPECT_EQ(reply.handle,                     0x0009u);
+    EXPECT_EQ(reply.params.interval_min,        requested.interval_min);
+    EXPECT_EQ(reply.params.interval_max,        requested.interval_max);
+    EXPECT_EQ(reply.params.slave_latency,       requested.slave_latency);
+    EXPECT_EQ(reply.params.supervision_timeout, requested.supervision_timeout);
+    EXPECT_TRUE(operations.phy_replies.empty());
+    EXPECT_TRUE(operations.length_replies.empty());
 }
 
 TEST(GapSecurity, PairingFailureValuesAreUnique)

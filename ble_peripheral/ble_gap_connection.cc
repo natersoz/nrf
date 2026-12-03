@@ -95,14 +95,6 @@ void ble_gap_connection::connection_parameter_update(
 #endif
 }
 
-void ble_gap_connection::connection_parameter_update_request(
-    uint16_t                                connection_handle,
-    ble::gap::connection_parameters const&  connection_parameters)
-{
-    (void)connection_handle;
-    (void)connection_parameters;
-}
-
 void ble_gap_connection::phy_update(
     uint16_t                        connection_handle,
     ble::hci::error_code            status,

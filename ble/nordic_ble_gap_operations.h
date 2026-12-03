@@ -85,9 +85,8 @@ public:
     virtual status connection_secure(uint16_t connection_handle) override;
 
     /**
-     * Send a pairing response to the peer.
-     *
-     * Nordic: sd_ble_gap_authenticate()
+     * Not implemented: the Peer Manager pairs; use connection_secure().
+     * @return status::unimplemented
      */
     virtual status pairing_request(
         uint16_t                                   connection_handle,
@@ -98,7 +97,8 @@ public:
      * @see Bluetooth Core Specification 5.0, Volume 3, Part H
      * 3.5.2 Pairing Response
      *
-     * Nordic: sd_ble_gap_sec_params_reply
+     * Not implemented: the Peer Manager answers the peer's pairing request.
+     * @return status::unimplemented
      */
     virtual status pairing_response(
         uint16_t                                    connection_handle,

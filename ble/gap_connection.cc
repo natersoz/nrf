@@ -5,6 +5,7 @@
 
 #include "ble/gap_connection.h"
 #include "ble/profile_connectable.h"
+#include "logger.h"
 
 namespace ble
 {
@@ -63,6 +64,23 @@ namespace gap
         // Zero lengths and intervals let the BLE stack choose.
         this->operations().link_layer_length_update_request(connection_handle,
                                                             0u, 0u, 0u, 0u);
+    }
+
+    void connection::connection_parameter_update_request(
+        uint16_t                        connection_handle,
+        connection_parameters const&    connection_parameters)
+    {
+        operations::status const status =
+            this->operations().connection_parameter_update_request(
+                connection_handle, connection_parameters);
+
+        if (status != operations::status::success)
+        {
+            logger::instance().warn(
+                "gap::connection_parameter_update_request: h: 0x%04x, "
+                "reply failed: %u",
+                connection_handle, static_cast<unsigned int>(status));
+        }
     }
 
 } // namespace gap

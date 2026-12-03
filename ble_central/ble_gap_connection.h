@@ -153,17 +153,6 @@ protected:
         ) override;
 
     /**
-     * A request from the peer for updating the conection parameters.
-     *
-     * @param conection_handle The connection handle identifying the peer.
-     * @param connection_parameters The newly requested connection setting.
-     */
-    void connection_parameter_update_request(
-        uint16_t                                conection_handle,
-        ble::gap::connection_parameters const&  connection_parameters
-        ) override;
-
-    /**
      * The PHY layer has changed.
      *
      * @param conection_handle The connection handle identifying the peer.

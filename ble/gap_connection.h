@@ -208,6 +208,20 @@ protected:
                                    uint16_t tx_length_max,
                                    uint16_t tx_interval_usec_max) override;
 
+    /**
+     * A peripheral requests connection parameters from the central; only a
+     * central receives the request. The request must be answered, otherwise
+     * the peripheral's request times out after 30 seconds and the peripheral
+     * may disconnect. By default accept the parameters requested. An override
+     * must reply by calling operations().connection_parameter_update_request().
+     *
+     * BLUETOOTH SPECIFICATION Version 5.0 | Vol 3, Part A
+     * 4.20 Connection Parameter Update Request
+     */
+    void connection_parameter_update_request(
+        uint16_t                        connection_handle,
+        connection_parameters const&    connection_parameters) override;
+
 private:
     using super = ble::gap::event_observer;
 
