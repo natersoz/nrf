@@ -404,15 +404,9 @@ void ble_gap_event_notify(
             // primary_phy, secondary_phy, ch_index, set_id, data_id
             // aux_pointer
 
-            logger::instance().debug(
-                "GAP advert report: h: 0x%04x, rssi: %d, peer: ",
-                event_data.conn_handle, event_data.params.adv_report.rssi);
-            log_address(logger::level::debug,
-                        event_data.params.adv_report.peer_addr);
-
-            logger::instance().debug("direct: ");
-            log_address(logger::level::debug,
-                        event_data.params.adv_report.direct_addr);
+            // The report is not logged here: a scanning central receives many
+            // reports and this function runs once per observer.
+            // A central logs the reports it wants; e.g. once per device.
 
             observer.advertising_report(
                 event_data.conn_handle,

@@ -9,6 +9,7 @@
 #include "ble/gap_advertising_data.h"
 #include "ble/nordic_ble_peer.h"
 #include "ble/service/custom_uuid.h"
+#include "utility/array_u8_to_chars.h"
 
 #include "logger.h"
 #include "std_error.h"
@@ -24,9 +25,12 @@ ble_gap_connection::ble_gap_connection(
     ble::gap::operations&                   operations,
     ble::gap::scanning&                     scanning,
     ble::gap::connection_parameters const&  conn_params,
-    ble::att::length_t                      mtu_size)
+    ble::att::length_t                      mtu_size,
+    rtc&                                    rtc)
     :   super(operations, scanning, conn_params),
         mtu_size_(mtu_size),
+        rtc_(rtc),
+        scanned_devices_(),
         peer_bonded_(false),
         mtu_exchange_deferred_(false),
         negotiation_complete_(this),
@@ -69,6 +73,10 @@ void ble_gap_connection::connect(uint16_t                    connection_handle,
 void ble_gap_connection::disconnect(uint16_t                connection_handle,
                                     ble::hci::error_code    error_code)
 {
+    // The base class restarts scanning: a new scan session in which every
+    // device is logged again.
+    this->scanned_devices_.clear();
+
     super::disconnect(connection_handle, error_code);
     this->peer_bonded_ = false;
     this->mtu_exchange_deferred_ = false;
@@ -251,6 +259,53 @@ static bool check_name(ble::gap::ltv_data const &ltv)
                    device_name_length) == 0;
 }
 
+uint32_t ble_gap_connection::time_msec() const
+{
+    uint64_t const ticks = this->rtc_.get_count_extend_64();
+    return static_cast<uint32_t>((ticks * 1000u) / this->rtc_.ticks_per_second());
+}
+
+void ble_gap_connection::log_advertising_report(
+    ble::gap::address const&    peer_address,
+    int8_t                      rssi_dBm,
+    bool                        scan_response,
+    void const*                 data,
+    uint8_t                     data_length)
+{
+    // The longest name fits within the advertising data, plus a terminator.
+    char name[ble::gap::scanning::response_max_length + 1u] = {};
+
+    ble::gap::advertising_data const advertising_data(data, data_length);
+    for (ble::gap::advertising_data::iterator adv_iter = advertising_data.begin();
+         adv_iter < advertising_data.end(); ++adv_iter)
+    {
+        ble::gap::ltv_data const& ltv_data = *adv_iter;
+        // length() includes the type octet.
+        if (((ltv_data.type() == ble::gap::type::local_name_complete) ||
+             (ltv_data.type() == ble::gap::type::local_name_short)) &&
+            (ltv_data.length() > 1u))
+        {
+            std::size_t const name_length =
+                std::min<std::size_t>(ltv_data.length() - 1u, sizeof(name) - 1u);
+            memcpy(name, ltv_data.data(), name_length);
+            break;
+        }
+    }
+
+    constexpr std::size_t const address_conv_length =
+        utility::array_uint8_conversion_size<ble::gap::address::octet_length>;
+    char peer_buffer[address_conv_length];
+    utility::to_chars(peer_address.octets,
+                      std::begin(peer_buffer), std::end(peer_buffer));
+
+    logger::instance().info(
+        "gap::advertising_report: new: %s (type: %u), rssi: %d, scan_resp: %u, "
+        "name: '%s', devices: %u",
+        peer_buffer, static_cast<unsigned int>(peer_address.type),
+        rssi_dBm, scan_response, name,
+        static_cast<unsigned int>(this->scanned_devices_.size()));
+}
+
 void ble_gap_connection::advertising_report(
     uint16_t                    connection_handle,
     ble::gap::address const&    peer_address,
@@ -268,6 +323,13 @@ void ble_gap_connection::advertising_report(
                               data,
                               data_length);
 
+    // Log a report only for a device not seen since scanning started.
+    if (this->scanned_devices_.insert(peer_address, this->time_msec()))
+    {
+        this->log_advertising_report(peer_address, rssi_dBm, scan_response,
+                                     data, data_length);
+    }
+
     ble::gap::advertising_data const advertising_data(data, data_length);
 
     // Note: Since advertising data may be malformed, and the iterator relies
@@ -282,11 +344,6 @@ void ble_gap_connection::advertising_report(
         {
         case ble::gap::type::local_name_complete:
         case ble::gap::type::local_name_short:
-            logger::instance().debug("name: ");
-            logger::instance().write_data(logger::level::debug,
-                                          ltv_data.data(),
-                                          ltv_data.length() - 1u,
-                                          true);
             if (check_name(ltv_data))
             {
                 logger &logger = logger::instance();
@@ -316,15 +373,10 @@ void ble_gap_connection::advertising_report(
         }
     }
 
-    // For Nordic, each time a report is issued scanning needs to be
-    // stopped and restarted to get another report.
-    // See comments at the top of struct ble_gap_evt_adv_report_t:
-    // "scanning will be paused."
-    // If the scan is not stopped before restarting then the
-    // error NRF_ERROR_INVALID_STATE is returned.
-    // This is a rather stupid implementation on Nordic's part.
-    this->scanning().stop();
-    this->scanning().start();
+    // The Nordic SoftDevice pauses scanning when it delivers a report.
+    // See the comments of struct ble_gap_evt_adv_report_t:
+    // "scanning will be paused." Resume it to receive the next report.
+    this->scanning().resume();
 }
 
 void ble_gap_connection::scan_report_request(

@@ -110,13 +110,17 @@ static void nordic_stack_event_handler(void* context)
         {
         case NRF_SUCCESS:
             // The event was received from the Nordic BLE stack. Process it.
-            // Don't log anything here; debug logging will be handled in
-            // nordic_ble_event_handler() which is dispatched in the section
-            // ".sdh_ble_observers".
-            // Unless you're paranoid. Then uncomment the following line:
-            logger.debug("Nordic BLE event: 0x%02x %s",
-                         ble_event_ptr->header.evt_id,
-                         nordic::event_string(ble_event_ptr->header.evt_id));
+            // This is the one place that logs every BLE event, by id and
+            // name, before the observers in ".sdh_ble_observers" receive it.
+            // The observers may log the event details.
+            // Advertising reports are not logged: a scanning central receives
+            // many of them; the central logs each device once.
+            if (ble_event_ptr->header.evt_id != BLE_GAP_EVT_ADV_REPORT)
+            {
+                logger.debug("Nordic BLE event: 0x%02x %s",
+                             ble_event_ptr->header.evt_id,
+                             nordic::event_string(ble_event_ptr->header.evt_id));
+            }
             event_notify(ble_event_ptr);
             break;
 

@@ -6,7 +6,12 @@
 #pragma once
 
 #include "ble/central_connection.h"
+#include "ble/gap_address_table.h"
 #include "ble/gattc_service_builder.h"
+#include "rtc.h"
+
+#include <cstddef>
+#include <cstdint>
 
 class ble_gap_connection;
 
@@ -65,10 +70,19 @@ public:
     ble_gap_connection& operator=(ble_gap_connection const&)  = delete;
     ble_gap_connection& operator=(ble_gap_connection&&)       = delete;
 
+    /**
+     * @param operations  The GAP operations of the BLE stack.
+     * @param scanning    The GAP scanning of the BLE stack.
+     * @param conn_params The preferred connection parameters.
+     * @param mtu_size    The MTU size requested on connection.
+     * @param rtc         The real time clock which times scanned devices;
+     *                    the same clock which time stamps the log.
+     */
     ble_gap_connection(ble::gap::operations&                  operations,
                        ble::gap::scanning&                    scanning,
                        ble::gap::connection_parameters const& conn_params,
-                       ble::att::length_t                     mtu_size);
+                       ble::att::length_t                     mtu_size,
+                       rtc&                                   rtc);
 
     /**
      * Service discovery has completed. If the peer is not bonded, enable
@@ -385,7 +399,29 @@ protected:
 private:
     void exchange_mtu_request();
 
+    /// @return The time since the device started, in milliseconds.
+    uint32_t time_msec() const;
+
+    /**
+     * Log an advertising report from a device not seen since scanning
+     * started; the report includes the device's name if it has one.
+     */
+    void log_advertising_report(ble::gap::address const&    peer_address,
+                                int8_t                      rssi_dBm,
+                                bool                        scan_response,
+                                void const*                 data,
+                                uint8_t                     data_length);
+
+    /**
+     * The number of scanned devices remembered. An advertising report is
+     * logged when its device is not in the table; once the table is full the
+     * device seen least recently is forgotten.
+     */
+    static constexpr std::size_t const scanned_device_count = 32u;
+
     ble::att::length_t          mtu_size_;
+    rtc&                        rtc_;
+    ble::gap::address_table<scanned_device_count> scanned_devices_;
     /// true if the peer was bonded when the connection was made.
     bool                        peer_bonded_;
     /// true if the MTU exchange request was refused as busy; retry it.

@@ -135,15 +135,6 @@ public:
         uint16_t                            connection_handle,
         int8_t                              rssi_dBm) override;
 
-    void advertising_report(
-        uint16_t                            connection_handle,
-        gap::address const&                 peer_address,
-        gap::address const&                 direct_address,
-        int8_t                              rssi_dBm,
-        bool                                scan_response,
-        void const*                         data,
-        uint8_t                             data_length) override;
-
     void scan_report_request(
         uint16_t                            connection_handle,
         gap::address const&                 peer_address,

@@ -40,7 +40,11 @@
 #include <cmsis_gcc.h>
 #include "nrf_cmsis.h"
 
-static char rtt_os_buffer[4096u];
+// The RTT output buffer holds the log until the RTT host reads it.
+// Scanning logs many advertising reports from startup; size the buffer to
+// hold several seconds of them so that none are lost before the host
+// attaches after a reset.
+static char rtt_os_buffer[16384u];
 
 static std::array<ble::gatt::service,         16u>  services_list;
 static std::array<ble::gatt::characteristic,  32u>  characteristics_list;
@@ -110,7 +114,8 @@ int main(void)
     ble_gap_connection                      gap_connection(gap_operations,
                                                            gap_scanning,
                                                            connection_parameters,
-                                                           mtu_size);
+                                                           mtu_size,
+                                                           rtc_1);
 
     ble_gattc_observer                      gattc_observer;
     nordic::ble_gattc_operations            gattc_operations;

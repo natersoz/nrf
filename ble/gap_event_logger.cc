@@ -286,31 +286,6 @@ void event_logger::rssi_update(uint16_t connection_handle,
                             connection_handle, rssi_dBm);
 }
 
-void event_logger::advertising_report(uint16_t              connection_handle,
-                                      gap::address const&   peer_address,
-                                      gap::address const&   direct_address,
-                                      int8_t                rssi_dBm,
-                                      bool                  scan_response,
-                                      void const*           data,
-                                      uint8_t               data_length)
-{
-    (void)data;
-    (void)data_length;
-    char peer_buffer[address_conv_length];
-    char direct_buffer[address_conv_length];
-
-    utility::to_chars(peer_address.octets,
-                      std::begin(peer_buffer), std::end(peer_buffer));
-    utility::to_chars(direct_address.octets,
-                      std::begin(direct_buffer), std::end(direct_buffer));
-
-    logger::instance().write(this->log_level,
-        "gap::advertising_report: h: 0x%04x, "
-        "peer: %s, direct: %s, rssi: %d, scan_resp: %u",
-        connection_handle,
-        peer_buffer, direct_buffer, rssi_dBm, scan_response);
-}
-
 void event_logger::scan_report_request(uint16_t             connection_handle,
                                        gap::address const&  peer_address,
                                        int8_t               rssi_dBm)
