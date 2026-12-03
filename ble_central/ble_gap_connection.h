@@ -412,7 +412,7 @@ private:
     rtc&                        rtc_;
     ble::gap::address_table<scanned_device_count> scanned_devices_;
     /// true if the peer was bonded when the connection was made.
-    bool                        peer_bonded_;
+    bool                        peer_is_bonded_;
     /// true if the MTU exchange request was refused as busy; retry it.
     bool                        mtu_exchange_deferred_;
     negotiation_complete        negotiation_complete_;

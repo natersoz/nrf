@@ -31,7 +31,7 @@ ble_gap_connection::ble_gap_connection(
         mtu_size_(mtu_size),
         rtc_(rtc),
         scanned_devices_(),
-        peer_bonded_(false),
+        peer_is_bonded_(false),
         mtu_exchange_deferred_(false),
         negotiation_complete_(this),
         service_discovery_complete_(this)
@@ -46,10 +46,10 @@ void ble_gap_connection::connect(uint16_t                    connection_handle,
     super::connect(connection_handle, peer_address, peer_address_id);
 
     // The peer manager has already matched a bonded peer to the connection.
-    this->peer_bonded_ = ble_peer_is_bonded(connection_handle);
+    this->peer_is_bonded_ = ble_peer_is_bonded(connection_handle);
     logger::instance().info("gap::connect: h: 0x%04x, bonded: %s",
                             connection_handle,
-                            this->peer_bonded_ ? "yes" : "no");
+                            this->peer_is_bonded_ ? "yes" : "no");
 
     this->get_negotiation_state().set_gap_connection_parameters_pending(true);
     this->get_negotiation_state().set_gatt_mtu_exchange_pending(true);
@@ -78,7 +78,7 @@ void ble_gap_connection::disconnect(uint16_t                connection_handle,
     this->scanned_devices_.clear();
 
     super::disconnect(connection_handle, error_code);
-    this->peer_bonded_ = false;
+    this->peer_is_bonded_ = false;
     this->mtu_exchange_deferred_ = false;
 
     // Return the discovered services, characteristics and descriptors to the
@@ -435,12 +435,11 @@ void ble_gap_connection::services_discovered(ble::att::error_code error)
 
     logger.info("--- Service discovery complete ---");
 
-    if (this->peer_bonded_)
-    {
-        logger.info("Bonded peer: CCCDs are kept by the peer, not written");
-        return;
-    }
-
+    // Write the CCCD on every connection, bonded peer or not. A bonded peer
+    // restores the CCCD values it stored for this central, but only while its
+    // GATT table is unchanged: if it has changed the Peer Manager cannot
+    // restore them and the peer would not notify until the bonds are erased.
+    // Writing the value which the peer may already have costs one request.
     using namespace ble::service::custom;
     ble::att::uuid const adc_samples_uuid =
         uuid_characteristic(services::adc_sensor, characteristics::adc_samples);
