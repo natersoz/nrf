@@ -50,13 +50,13 @@ static status status_code(uint32_t nordic_error_code)
     }
 }
 
-int8_t ble_gap_operations::tx_power_level(int8_t tx_power_dBm)
+int8_t ble_gap_operations::tx_power_level(int8_t target_power_dBm)
 {
     int8_t const nordic_tx_power[] = { -40, -20, -16, -12, -8, -4, 0, +3, 4 };
 
-    // tx_power_ptr points to the first Nordic Tx power >= tx_power_dBm.
+    // tx_power_ptr points to the first Nordic Tx power >= target_power_dBm.
     int8_t const* tx_power_ptr = std::lower_bound(
-        std::begin(nordic_tx_power), std::end(nordic_tx_power), tx_power_dBm);
+        std::begin(nordic_tx_power), std::end(nordic_tx_power), target_power_dBm);
 
     // Request > highest nordic_tx_power[] value? truncate to highest.
     tx_power_ptr = std::min(tx_power_ptr, std::end(nordic_tx_power) - 1);

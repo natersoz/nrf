@@ -130,7 +130,12 @@ public:
     std::errc set_gatt_uuid_auto_add(bool auto_add);
 
     /**
-     * @todo I have no idea what this does.
+     * Set the size, in bytes, of the softdevice's GATT server attribute table:
+     * the services, characteristics and descriptors which this device serves.
+     * The default is BLE_GATTS_ATTR_TAB_SIZE_DEFAULT (1408), the minimum
+     * BLE_GATTS_ATTR_TAB_SIZE_MIN (248). A larger table takes more of the
+     * softdevice's RAM.
+     *
      * @param gatt_table_size Must be a multiple of 4u.
      * @return std::errc The standard error code.
      */

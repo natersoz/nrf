@@ -21,20 +21,18 @@
 #include <cstring>
 
 /**
- * Callback function for asserts in the SoftDevice.
- * This function will be called in case of an assert in the SoftDevice.
+ * The NRF_ASSERT() handler of the Nordic SDK modules; for example the
+ * Peer Manager, FDS and nrf_sdh. SoftDevice asserts are not reported here:
+ * they go to app_error_fault_handler(), which nrf_sdh passes to
+ * sd_softdevice_enable().
  *
- * @warning On assert from the SoftDevice, the system can only recover on reset.
- *
- * @param line_num   Line number of the failing ASSERT call.
- * @param file_name  File name of the failing ASSERT call.
+ * @param line_num   Line number of the failing NRF_ASSERT call.
+ * @param file_name  File name of the failing NRF_ASSERT call.
  */
-
 void assert_nrf_callback(uint16_t line_num, const uint8_t *u_file_name)
 {
-    /// @todo What else can be done here?
     char const *file_name = reinterpret_cast<char const*>(u_file_name);
-    assertion_failed(file_name, "softdevice", line_num, "failure");
+    assertion_failed(file_name, "nrf_sdk", line_num, "NRF_ASSERT");
 }
 
 /**
@@ -43,7 +41,7 @@ void assert_nrf_callback(uint16_t line_num, const uint8_t *u_file_name)
  * description file. The RAM region before the 'data' section is reserved for
  * use by the softdevice.
  *
- * @note If any other sections are placed in front of the __data_init__ marker
+ * @note If any other sections are placed in front of the __data_start__ marker
  * then the marker location needs to change as well.
  */
 extern uint32_t __data_start__;
@@ -232,8 +230,9 @@ std::errc ble_stack::set_mtu_max_size(ble::att::length_t mtu_max_size)
                                                ram_base_address);
     if (error_code != NRF_SUCCESS)
     {
-        logger::instance().error("set_mtu_max_size(%u): failed: %u",
-                                 mtu_max_size, error_code);
+        logger::instance().error("set_mtu_max_size(%u): failed: 0x%04x '%s'",
+                                 mtu_max_size,
+                                 error_code, nordic_error_string(error_code));
     }
     else
     {
@@ -271,10 +270,10 @@ std::errc ble_stack::set_link_count(uint8_t  peripheral_link_count,
                                                   ram_base_address);
     if (error_cfg_gap != NRF_SUCCESS)
     {
-        logger.error("sd_ble_cfg_set(BLE_CONN_CFG_GAP), conn_count: %u, event_length: %u: failed: %u",
+        logger.error("sd_ble_cfg_set(BLE_CONN_CFG_GAP), conn_count: %u, event_length: %u: failed: 0x%04x '%s'",
                      ble_cfg.conn_cfg.params.gap_conn_cfg.conn_count,
                      ble_cfg.conn_cfg.params.gap_conn_cfg.event_length,
-                     error_cfg_gap);
+                     error_cfg_gap, nordic_error_string(error_cfg_gap));
     }
 
     // Configure the connection roles.
@@ -284,14 +283,16 @@ std::errc ble_stack::set_link_count(uint8_t  peripheral_link_count,
     uint8_t const central_sm_count = (central_link_count == 0u)
         ? 0u : BLE_GAP_ROLE_COUNT_CENTRAL_SEC_DEFAULT;
 
-    /// @todo The advertising 'set' count is hard-coded to
-    /// BLE_GAP_ADV_SET_COUNT_DEFAULT (1) for now.
-    ble_cfg.gap_cfg.role_count_cfg.adv_set_count        = BLE_GAP_ADV_SET_COUNT_DEFAULT;
+    // A peripheral advertises with one advertising set; a central-only
+    // device does not advertise and reserves none.
+    ble_cfg.gap_cfg.role_count_cfg.adv_set_count        = (peripheral_link_count == 0u)
+        ? 0u : BLE_GAP_ADV_SET_COUNT_DEFAULT;
     ble_cfg.gap_cfg.role_count_cfg.periph_role_count    = peripheral_link_count;
     ble_cfg.gap_cfg.role_count_cfg.central_role_count   = central_link_count;
     ble_cfg.gap_cfg.role_count_cfg.central_sec_count    = central_sm_count;
 
-    /// @todo What does this do?
+    // The QoS channel survey measures the energy on the radio channels with
+    // sd_ble_gap_qos_channel_survey_start(); it is not used.
     ble_cfg.gap_cfg.role_count_cfg.qos_channel_survey_role_available = false;
 
     uint32_t const error_cfg_role = sd_ble_cfg_set(BLE_GAP_CFG_ROLE_COUNT,
@@ -299,12 +300,14 @@ std::errc ble_stack::set_link_count(uint8_t  peripheral_link_count,
                                                    ram_base_address);
     if (error_cfg_role != NRF_SUCCESS)
     {
-        logger.error("sd_ble_cfg_set(BLE_GAP_CFG_ROLE_COUNT): adv: %u, periph: %u, central: %u, sec: %u: failed: %u",
-                     ble_cfg.gap_cfg.role_count_cfg.adv_set_count,
-                     ble_cfg.gap_cfg.role_count_cfg.periph_role_count,
-                     ble_cfg.gap_cfg.role_count_cfg.central_role_count,
-                     ble_cfg.gap_cfg.role_count_cfg.central_sec_count,
-                     error_cfg_role);
+        logger.error(
+            "sd_ble_cfg_set(BLE_GAP_CFG_ROLE_COUNT): "
+            "adv: %u, periph: %u, central: %u, sec: %u: failed: 0x%04x '%s'",
+            ble_cfg.gap_cfg.role_count_cfg.adv_set_count,
+            ble_cfg.gap_cfg.role_count_cfg.periph_role_count,
+            ble_cfg.gap_cfg.role_count_cfg.central_role_count,
+            ble_cfg.gap_cfg.role_count_cfg.central_sec_count,
+            error_cfg_role, nordic_error_string(error_cfg_role));
     }
 
     uint32_t const error_code = (error_cfg_gap == NRF_SUCCESS) ? error_cfg_role
@@ -332,8 +335,9 @@ std::errc ble_stack::set_gatt_custom_uuid_count(uint8_t uuid_count)
                                                ram_base_address);
     if (error_code != NRF_SUCCESS)
     {
-        logger::instance().error("set_gatt_custom_uuid_count(): failed: %u",
-                                 error_code);
+        logger::instance().error("set_gatt_custom_uuid_count(%u): failed: 0x%04x '%s'",
+                                 uuid_count,
+                                 error_code, nordic_error_string(error_code));
     }
 
     return nordic_to_system_error(error_code);
@@ -349,14 +353,14 @@ std::errc ble_stack::set_gatt_uuid_auto_add(bool auto_add)
                                                &ble_opt);
     if (error_code != NRF_SUCCESS)
     {
-        logger::instance().error("set_gatt_uuid_auto_add(%u): failed: %u",
-                                 auto_add, error_code);
+        logger::instance().error("set_gatt_uuid_auto_add(%u): failed: 0x%04x '%s'",
+                                 auto_add,
+                                 error_code, nordic_error_string(error_code));
     }
 
     return nordic_to_system_error(error_code);
 }
 
-/// @todo What exactly does this do?
 std::errc ble_stack::set_gatt_table_size(size_t gatt_table_size)
 {
     ble_cfg_t ble_cfg;
@@ -369,8 +373,9 @@ std::errc ble_stack::set_gatt_table_size(size_t gatt_table_size)
                                                ram_base_address);
     if (error_code != NRF_SUCCESS)
     {
-        logger::instance().error("set_gatt_table_size(%u): failed: %u",
-                                 gatt_table_size, error_code);
+        logger::instance().error("set_gatt_table_size(%u): failed: 0x%04x '%s'",
+                                 gatt_table_size,
+                                 error_code, nordic_error_string(error_code));
     }
 
     return nordic_to_system_error(error_code);
@@ -387,8 +392,9 @@ std::errc ble_stack::set_service_changed_characteristic(bool service_changed)
                                                ram_base_address);
     if (error_code != NRF_SUCCESS)
     {
-        logger::instance().error("set_service_changed_characteristic(%u) %u",
-                                 service_changed, error_code);
+        logger::instance().error("set_service_changed_characteristic(%u): failed: 0x%04x '%s'",
+                                 service_changed,
+                                 error_code, nordic_error_string(error_code));
     }
 
     return nordic_to_system_error(error_code);

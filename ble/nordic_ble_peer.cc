@@ -38,10 +38,10 @@ static void pm_evt_handler(pm_evt_t const * p_evt)
         case PM_EVT_CONN_SEC_SUCCEEDED:
         {
             logger &logger = logger::instance();
-            logger.info("Connection secured: role: %d, conn_handle: 0x%x, procedure: %d.",
-                        ble_conn_state_role(p_evt->conn_handle),
+            logger.info("Connection secured: role: %u, conn_handle: 0x%04x, procedure: %u.",
+                        static_cast<unsigned int>(ble_conn_state_role(p_evt->conn_handle)),
                         p_evt->conn_handle,
-                        p_evt->params.conn_sec_succeeded.procedure);
+                        static_cast<unsigned int>(p_evt->params.conn_sec_succeeded.procedure));
         } break;
 
         case PM_EVT_CONN_SEC_FAILED:

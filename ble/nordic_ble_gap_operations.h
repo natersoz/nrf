@@ -11,11 +11,10 @@ namespace nordic
 {
 
 /**
- * @interface ble::gap::operations
+ * @class nordic::ble_gap_operations
  *
- * A generic BLE set of GAP commands for sending GAP requests and responses.
- * This is a pure virtual interface intended to be override by a
- * specific silicon vendor implementation; like Nordic's softdevice.
+ * The Nordic softdevice implementation of ble::gap::operations: the GAP
+ * commands for sending GAP requests and responses.
  *
  * The class pairs with the ble::gap::event_observer within the context of a
  * ble::gap::connection to create a command/response structure for handling
@@ -110,7 +109,7 @@ public:
      * @ref BLE_GAP_EVT_PASSKEY_DISPLAY
      *
      * keytype:                         key_data
-     * BLE_GAP_AUTH_KEY_TYPE_PASSKEY:   then a 6-byte ASCII digits ['0;:'9']
+     * BLE_GAP_AUTH_KEY_TYPE_PASSKEY:   then a 6-byte ASCII digits ['0':'9']
      * BLE_GAP_AUTH_KEY_TYPE_OOB:       16-byte OOB, little endian.
      *
      * @param connection_handle
@@ -125,11 +124,12 @@ public:
      * BLUETOOTH SPECIFICATION Version 5.0 | Vol 3, Part H page 2348
      * 3.5.7 Pairing DHKey Check
      *
-     * This message is used to transmit the 128-bit DHKey Check values (Ea/Eb)
-     * generated using f6. This message is used by both initiator and responder.
-     * This PDU is only used for LE Secure Connections.
+     * Used only for LE Secure Connections.
      *
-     * Nordic sd_ble_gap_lesc_dhkey_reply
+     * Nordic sd_ble_gap_lesc_dhkey_reply(): reply to a
+     * BLE_GAP_EVT_LESC_DHKEY_REQUEST with the DH shared secret (the DHKey)
+     * which the application computed from the peer's public key. The
+     * softdevice then computes and exchanges the DHKey Check values (Ea/Eb).
      */
     virtual status pairing_dhkey_response(
         uint16_t                         connection_handle,
