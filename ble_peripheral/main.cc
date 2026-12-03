@@ -59,7 +59,10 @@ int main(void)
         ble_peer_delete_all();
     }
 
-    ble_peripheral.advertising().start();
+    if (ble_peripheral.advertising().start() != std::errc{})
+    {
+        logger.error("advertising start failed");
+    }
 
     logger.info("stack: free: %5u 0x%04x, size: %5u 0x%04x",
                 stack_free(), stack_free(), stack_size(), stack_size());

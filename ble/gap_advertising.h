@@ -10,6 +10,7 @@
 #include "ble/gap_advertising_data.h"
 #include <cstddef>
 #include <cstring>
+#include <system_error>
 
 namespace ble
 {
@@ -28,7 +29,7 @@ namespace gap
 class advertising
 {
 public:
-    /// Unspecified advertising interval; can be anything.
+    /// Unspecified advertising interval; the implementation chooses one.
     static uint16_t const interval_unspecified = 0xFFFFu;
 
     /**
@@ -69,11 +70,17 @@ public:
      * Start advertising.
      * The advertising data contained in the public member advertising_data
      * will be used when advertising starts.
+     *
+     * @return std::errc The resulting error code; zero for success.
      */
-    virtual void start() = 0;
+    virtual std::errc start() = 0;
 
-    /** Stop advertising. */
-    virtual void stop() = 0;
+    /**
+     * Stop advertising.
+     *
+     * @return std::errc The resulting error code; zero for success.
+     */
+    virtual std::errc stop() = 0;
 
     /**
      * Use the ltv_encode functions to set the advertising data into

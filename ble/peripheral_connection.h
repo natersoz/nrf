@@ -71,7 +71,10 @@ protected:
                     ble::hci::error_code    error_code) override
     {
         super::disconnect(connection_handle, error_code);
-        this->advertising().start();
+
+        // start() logs a failure; the peripheral then stays unadvertised.
+        std::errc const advertising_error = this->advertising().start();
+        (void)advertising_error;
     }
 
 private:

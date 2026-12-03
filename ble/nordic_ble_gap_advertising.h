@@ -13,7 +13,7 @@ namespace nordic
 {
 
 /**
- * @class nordic::gap_advertising
+ * @class nordic::ble_gap_advertising
  * Base implementation for Nordic softdevice based advertising.
  */
 class ble_gap_advertising: public ble::gap::advertising
@@ -33,20 +33,34 @@ public:
      * 0.625 msec tick counts.
      *
      * @param advertising_interval The advertising interval in 0.625 msec ticks.
+     *                             When unspecified, interval_default is used.
      */
     ble_gap_advertising(uint16_t advertising_interval = advertising::interval_unspecified);
+
+    /// The interval used when the interval is unspecified: 100 msec.
+    static constexpr uint16_t const interval_default =
+        advertising::interval_msec(100u);
 
     /**
      * Start advertising.
      * The advertising data contained in the public member advertising_data
      * will be used when advertising starts.
+     *
+     * @return std::errc The resulting error code; zero for success.
+     *                   Starting while advertising is an error.
      */
-    virtual void start() override;
+    virtual std::errc start() override;
 
-    /** Stop advertising. */
-    virtual void stop() override;
+    /**
+     * Stop advertising.
+     *
+     * @return std::errc The resulting error code; zero for success.
+     *                   Stopping when not advertising is an error.
+     */
+    virtual std::errc stop() override;
 
 private:
+    /// Assigned by the softdevice when the advertising set is first configured.
     uint8_t advertising_handle_;
 };
 
