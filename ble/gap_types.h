@@ -518,7 +518,7 @@ using dhkey = std::array<uint8_t, 32u>; ///< Figure 3.9: Pairing DHKey Check PDU
 
 /**
  * 3.5.6 Pairing Public Key, Figure 3.8: Pairing Public Key PDU
- * This message is used to transfer the deviceâs local public key (X and Y)
+ * This message is used to transfer the device's local public key (X and Y)
  * to the remote device; used by both initiator and responder.
  * @note 64 bytes encapsulates both X and Y public key values.
  */

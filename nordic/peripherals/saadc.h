@@ -136,8 +136,8 @@ enum saadc_reference_select_t
  * It was inherited from the previous IC revision Rev 1.
  * Symptoms:        EVENT_STARTED does not fire.
  * Conditions:      ADC started (TASKS_START) with PPI task.
- *                  Any channel configured to TACQ <= 5 μs.
- * Consequences:    ADC cannot be started (TASKS_START) with PPI if TACQ <= 5 μs.
+ *                  Any channel configured to TACQ <= 5 usec.
+ * Consequences:    ADC cannot be started (TASKS_START) with PPI if TACQ <= 5 usec.
  *
  * http://infocenter.nordicsemi.com/pdf/nRF52832_Rev_2_Errata_v1.1.pdf
  */

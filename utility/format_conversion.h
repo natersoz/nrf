@@ -39,8 +39,8 @@
  * 'u'      Unsigned integer conversion
  *          If an 'l' modifier is used the conversion is type long unsigned int.
  * 'f' 'F'  Floating point conversion
- * 'e' 'E'  Floating point conversion using exponent notation [-]d.ddde±dd
- * 'a' 'A'  Floating point conversion using hex exponent notation [-]0xh.hhhp±d
+ * 'e' 'E'  Floating point conversion using exponent notation [-]d.ddde+/-dd
+ * 'a' 'A'  Floating point conversion using hex exponent notation [-]0xh.hhhp+/-d
  * 'g' 'G'  Converts floating point, notation E or F depending on value, precision.
  * 'n'      The number of characters written by the printf call.
  * 'p'      Prints the pointer value.

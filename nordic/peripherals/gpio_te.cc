@@ -451,7 +451,7 @@ static void irq_handler_gpio_te(struct gpio_te_control_block_t* gpio_te_control)
 
 /**
  * The event will be generated on the rising edge of the DETECT signal.
- * See GPIO — General purpose input/output on page 111 for more information
+ * See GPIO - General purpose input/output on page 111 for more information
  * about the DETECT signal.
  *
  * Putting the system into System ON IDLE while DETECT is high will not

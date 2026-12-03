@@ -25,7 +25,7 @@ namespace gatt
 /**
  * @class ble::gatt::service
  *
- * @see Townsend, Kevin; Cufí, Carles; Akiba; Davidson, Robert.
+ * @see Townsend, Kevin; Cufi, Carles; Akiba; Davidson, Robert.
  * Getting Started with Bluetooth Low Energy.
  * Table 4-2. Service Declaration attribute
  *

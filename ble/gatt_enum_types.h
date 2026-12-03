@@ -790,7 +790,7 @@ enum class units_type : uint16_t
     tonne                                       = 0x2768,   ///< org.bluetooth.unit.mass.tonne
     bar                                         = 0x2780,   ///< org.bluetooth.unit.pressure.bar
     millimetre_of_mercury                       = 0x2781,   ///< org.bluetooth.unit.pressure.millimetre_of_mercury
-    angstrom                                    = 0x2782,   ///< org.bluetooth.unit.length.ångström
+    angstrom                                    = 0x2782,   ///< org.bluetooth.unit.length.angstrom
     ngstrm                                      = 0x2782,
     nautical_mile                               = 0x2783,   ///< org.bluetooth.unit.length.nautical_mile
     barn                                        = 0x2784,   ///< org.bluetooth.unit.area.barn
