@@ -8,7 +8,7 @@ __SOFTDEVICE_DATA_SIZE = 0x3000;
 /* The Peer Manager keeps bonds in FDS, at the top of flash (no bootloader):
    FDS_VIRTUAL_PAGES (4) x FDS_VIRTUAL_PAGE_SIZE (1024 words) = 16 KiB,
    0x7c000 - 0x7ffff. Keep the image, including .version_info, out of it.
-   Keep this in step with config/sdk_config.h. */
+   Keep this in step with nordic/sdk-lib/sdk_config.h. */
 __FDS_SIZE = 4 * 4096;
 
 MEMORY
