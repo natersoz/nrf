@@ -640,8 +640,9 @@ uint32_t gatts_service_add(ble::gatt::service& service)
     {
         /* Do nothing. The appropriate call would be:
          *   sd_ble_cfg_set(BLE_GATTS_CFG_SERVICE_CHANGED, &ble_cfg, ram_base_address);
-         * This is set in the nordic::ble_stack class, set_configuration()
-         * private member function.
+         * The softdevice adds the service and its Service Changed
+         * characteristic; see nordic::ble_stack::init() and
+         * set_service_changed_characteristic().
          *
          * Note that there are dependencies on configuration and the
          * the softdevice base address. Once set within the stack init, Nordic

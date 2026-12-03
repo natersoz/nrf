@@ -140,6 +140,8 @@ public:
      * Add the 'service changed' characteristic 0x2a05 to the
      * 'generic_attribute' 0x1801 service. If the services of the GATTS change
      * then this attribute indicates to the client the event.
+     * init() includes it; a bonded client relies on it to learn that its
+     * cached GATT table is no longer valid.
      *
      * @param service_changed true:  the characteristic is included;
      *                        false: not included.

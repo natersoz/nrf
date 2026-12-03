@@ -14,6 +14,7 @@
 #include <ble.h>
 #include <nrf_sdh.h>
 #include <nrf_sdm.h>
+#include <nrf_mbr.h>
 #include <ble_hci.h>
 
 #include <cstdint>
@@ -62,37 +63,52 @@ ble_stack::ble_stack(uint8_t conn_cfg_tag):
  * Initialize the SoftDevice and the BLE event interrupt.
  *
  * @note When debugging with remote gdb (the normal case), if the image is
- * updated via gdb 'load' and the get 'monitor reset' is not called,
+ * updated via gdb 'load' and the gdb 'monitor reset' is not called,
  * this function will fail since the state of the BLE stack is still running.
  *
- * @todo nrf_sdh_enable_request() calls nrf_sdh_enable_request() which uses
- * #define NRF_SDH_CLOCK_LF_SRC in sdk_config.h; NRF_CLOCK_LF_SRC_XTAL (1).
- * These should be parameterized within this class.
+ * @todo nrf_sdh_enable_request() calls sd_softdevice_enable() with the
+ * low frequency clock source #define NRF_SDH_CLOCK_LF_SRC in sdk_config.h;
+ * NRF_CLOCK_LF_SRC_XTAL (1). These should be parameterized within this class.
  */
 std::errc ble_stack::init(unsigned int peripheral_count,
                           unsigned int central_count)
 {
-    uint32_t error_code = NRF_SUCCESS;
+    logger& logger = logger::instance();
 
-    // Notify all softdevice registered observers that the softdevice is going
-    // to be initialized. If all observers do not acknowledge that they are
-    // ready, nrf_sdh_enable_request() will return an error.
-    if (error_code == NRF_SUCCESS)
+    // nrf_sdh_enable_request() notifies the softdevice request observers that
+    // the softdevice is about to be enabled, then calls sd_softdevice_enable()
+    // and enables the softdevice event interrupt.
+    // If an observer is not ready then the enable is deferred: it returns
+    // NRF_SUCCESS, the softdevice is not enabled, and the enable completes
+    // when the observer calls nrf_sdh_request_continue(). The configuration
+    // which follows requires the softdevice, so a deferred enable fails.
+    uint32_t const error_code = nrf_sdh_enable_request();
+    if (error_code != NRF_SUCCESS)
     {
-        // If nrf_sdh_enable_request() is successful then sd_softdevice_enable()
-        // has been called and softdevice interrupts are enabled.
-        error_code = nrf_sdh_enable_request();
-        ASSERT(error_code == NRF_SUCCESS);
+        logger.error("nrf_sdh_enable_request() failed: 0x%04x '%s'",
+                     error_code, nordic_error_string(error_code));
+        ASSERT(0);
+        return nordic_to_system_error(error_code);
+    }
+
+    if (not nrf_sdh_is_enabled())
+    {
+        logger.error("nrf_sdh_enable_request(): deferred by an observer");
+        ASSERT(0);
+        return std::errc::operation_in_progress;
     }
 
     // Set default settings. The user can override these by calling the same
     // functions with their application specific settings.
+    // The Service Changed characteristic is included: a bonded client caches
+    // the GATT table and rediscovers it only when it is indicated that the
+    // table has changed; the Peer Manager sends the indication.
     // Note: the BLE MTU is set to maximum by default to accommodate client
     // requests that are in the valid range. Otherwise we cannot fill the request.
     std::errc error_link_count      = set_link_count(peripheral_count, central_count);
     std::errc error_custom_uuid     = set_gatt_custom_uuid_count(8u);
     std::errc error_table_size      = set_gatt_table_size(2048u);
-    std::errc error_service_changed = set_service_changed_characteristic(false);
+    std::errc error_service_changed = set_service_changed_characteristic(true);
     std::errc error_mtu_max_size    = set_mtu_max_size(ble::att::mtu_length_maximum);
 
     if (is_failure(error_link_count))       { return error_link_count; }
@@ -106,14 +122,21 @@ std::errc ble_stack::init(unsigned int peripheral_count,
 
 ble::stack::version ble_stack::get_version() const
 {
+    // The version of the softdevice in flash, read from its info structure;
+    // not the version of the headers this code was compiled with.
+    // SD_VERSION_GET() is major * 1000000 + minor * 1000 + bugfix;
+    // SD_ID_GET() is the variant, e.g. 132. Both are 0 if not present.
+    uint32_t const sd_id      = SD_ID_GET(MBR_SIZE);
+    uint32_t const sd_version_number = SD_VERSION_GET(MBR_SIZE);
+
     uint32_t sd_version = 0u;
-    sd_version |= SD_VARIANT_ID;
+    sd_version |= (sd_id & 0xFFu);
     sd_version <<= 8u;
-    sd_version |= SD_MAJOR_VERSION;
+    sd_version |= (sd_version_number / 1000000u) & 0xFFu;
     sd_version <<= 8u;
-    sd_version |= SD_MINOR_VERSION;
+    sd_version |= (sd_version_number / 1000u % 1000u) & 0xFFu;
     sd_version <<= 8u;
-    sd_version |= SD_BUGFIX_VERSION;
+    sd_version |= (sd_version_number % 1000u) & 0xFFu;
 
     ble_version_t nordic_version;
     uint32_t const error_code = sd_ble_version_get(&nordic_version);
@@ -163,8 +186,18 @@ std::errc ble_stack::enable()
 
 std::errc ble_stack::disable()
 {
+    // Disable by way of the softdevice handler, as init() enables it, so that
+    // its observers are notified and the softdevice event interrupt is
+    // disabled; calling sd_softdevice_disable() directly would leave the
+    // handler believing that the softdevice is enabled.
     nordic::ble_stack_observer_enable(false);
-    uint32_t error_code = sd_softdevice_disable();
+    uint32_t const error_code = nrf_sdh_disable_request();
+    if (error_code != NRF_SUCCESS)
+    {
+        logger::instance().error("nrf_sdh_disable_request() failed: 0x%04x '%s'",
+                                 error_code, nordic_error_string(error_code));
+        nordic::ble_stack_observer_enable(this->is_enabled());
+    }
     return nordic_to_system_error(error_code);
 }
 
