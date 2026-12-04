@@ -1,5 +1,5 @@
 /**
- * @file nordic_gatts.cc
+ * @file ble/nordic_ble_gatts.cc
  * @copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
  */
 
@@ -10,8 +10,8 @@
 #include "ble/service/gatt_service.h"
 #include "ble/gatt_enum_types.h"
 
-#include "project_assert.h"
 #include "logger.h"
+#include "nordic_error.h"
 
 #include <ble.h>
 #include <ble_gatts.h>
@@ -28,7 +28,8 @@ namespace nordic
  *        ble::gatt::attribute_type::primary_service
  *        ble::gatt::attribute_type::secondary_service
  *
- * @return uint8_t The corresponding Nordic type.
+ * @return uint8_t The corresponding Nordic type;
+ *                 BLE_GATTS_SRVC_TYPE_INVALID for any other type.
  */
 static uint8_t nordic_service_type(ble::gatt::attribute_type attr_type)
 {
@@ -39,7 +40,6 @@ static uint8_t nordic_service_type(ble::gatt::attribute_type attr_type)
     case ble::gatt::attribute_type::secondary_service:
         return BLE_GATTS_SRVC_TYPE_SECONDARY;
     default:
-        ASSERT(0);
         return BLE_GATTS_SRVC_TYPE_INVALID;
     }
 }
@@ -78,15 +78,6 @@ static ble_uuid_t nordic_uuid_type(ble::att::uuid const &uuid)
         uint32_t const error = sd_ble_uuid_vs_add(&nordic_uuid_128, &nordic_index);
         if (error == NRF_SUCCESS)
         {
-            constexpr bool const debug_verbose = false;
-            if (debug_verbose)          // Debug Nordic uuid conversion
-            {
-                char uuid_char_buffer[ble::att::uuid::conversion_length];
-                uuid.to_chars(std::begin(uuid_char_buffer), std::end(uuid_char_buffer));
-                logger::instance().debug("sd_ble_uuid_vs_add(%s) OK: index: %u",
-                                         uuid_char_buffer, nordic_index);
-            }
-
             ble_uuid_t const nordic_uuid = {
                 .uuid = uuid.get_u16(),
                 .type = nordic_index
@@ -100,7 +91,8 @@ static ble_uuid_t nordic_uuid_type(ble::att::uuid const &uuid)
             uuid.to_chars(std::begin(uuid_char_buffer), std::end(uuid_char_buffer));
 
             logger &logger = logger::instance();
-            logger.error("sd_ble_uuid_vs_add(%s) failed: %u", uuid_char_buffer, error);
+            logger.error("sd_ble_uuid_vs_add(%s) failed: 0x%04x '%s'",
+                         uuid_char_buffer, error, nordic_error_string(error));
             logger.error("nordic_index: %u, nordic uuid:", nordic_index);
             logger.write_data(logger::level::error,
                               nordic_uuid_128.uuid128,
@@ -286,7 +278,8 @@ static uint32_t gatts_descriptor_add(uint16_t               value_handle,
     }
     else
     {
-        logger.error("sd_ble_gatts_descriptor_add(0x%04x) failed: %u", uuid_16, error);
+        logger.error("sd_ble_gatts_descriptor_add(0x%04x) failed: 0x%04x '%s'",
+                     uuid_16, error, nordic_error_string(error));
     }
 
     return error;
@@ -441,8 +434,8 @@ static uint32_t gatts_characteristic_add(uint16_t service_handle,
     else
     {
         // The handles were not assigned.
-        logger.error("sd_ble_gatts_characteristic_add(%s) failed: %u",
-                     uuid_char_buffer, error);
+        logger.error("sd_ble_gatts_characteristic_add(%s) failed: 0x%04x '%s'",
+                     uuid_char_buffer, error, nordic_error_string(error));
         return error;
     }
 
@@ -535,7 +528,8 @@ static uint32_t nordic_add_gap_service(ble::gatt::service const& service)
         {
         case ble::gatt::characteristic_type::device_name:
             {
-                /// @todo SM can these be set any other way for this service?
+                // The write permission of the Device Name: no access, so a
+                // peer cannot rename the device. It is always readable.
                 ble_gap_conn_sec_mode_t const security_mode = {
                     .sm = 0u,
                     .lv = 0u,
@@ -547,7 +541,8 @@ static uint32_t nordic_add_gap_service(ble::gatt::service const& service)
 
                 if (error != NRF_SUCCESS)
                 {
-                    logger.error("sd_ble_gap_device_name_set() failed: %u", error);
+                    logger.error("sd_ble_gap_device_name_set() failed: 0x%04x '%s'",
+                                 error, nordic_error_string(error));
                 }
             }
             break;
@@ -555,17 +550,20 @@ static uint32_t nordic_add_gap_service(ble::gatt::service const& service)
         case ble::gatt::characteristic_type::appearance:
             {
                 uint16_t const *appearance_ptr = static_cast<uint16_t const*>(node.data_pointer());
-                if (node.data_length() != sizeof(uint16_t))
+                if ((appearance_ptr == nullptr) or (node.data_length() != sizeof(uint16_t)))
                 {
-                    logger.error("invalid appearance length: %u", node.data_length());
-                    ASSERT(0);
+                    logger.error("invalid appearance: data: %p, length: %u",
+                                 appearance_ptr, node.data_length());
+                    error = NRF_ERROR_INVALID_LENGTH;
+                    break;
                 }
 
                 error = sd_ble_gap_appearance_set(*appearance_ptr);
 
                 if (error != NRF_SUCCESS)
                 {
-                    logger.error("sd_ble_gap_appearance_set() failed: %u", error);
+                    logger.error("sd_ble_gap_appearance_set() failed: 0x%04x '%s'",
+                                 error, nordic_error_string(error));
                 }
             }
             break;
@@ -574,10 +572,13 @@ static uint32_t nordic_add_gap_service(ble::gatt::service const& service)
             {
                 ble::gap::connection_parameters const *connection_parameters_ptr =
                     static_cast<ble::gap::connection_parameters const*>(node.data_pointer());
-                if (node.data_length() != sizeof(ble::gap::connection_parameters))
+                if ((connection_parameters_ptr == nullptr) or
+                    (node.data_length() != sizeof(ble::gap::connection_parameters)))
                 {
-                    logger.error("invalid connection_parameters length: %u", node.data_length());
-                    ASSERT(0);
+                    logger.error("invalid connection_parameters: data: %p, length: %u",
+                                 connection_parameters_ptr, node.data_length());
+                    error = NRF_ERROR_INVALID_LENGTH;
+                    break;
                 }
 
                 ble_gap_conn_params_t const gap_conn_params = {
@@ -591,7 +592,8 @@ static uint32_t nordic_add_gap_service(ble::gatt::service const& service)
 
                 if (error != NRF_SUCCESS)
                 {
-                    logger.error("sd_ble_gap_ppcp_set() failed: %u", error);
+                    logger.error("sd_ble_gap_ppcp_set() failed: 0x%04x '%s'",
+                                 error, nordic_error_string(error));
                 }
             }
             break;
@@ -614,10 +616,22 @@ uint32_t gatts_service_add(ble::gatt::service& service)
     uint8_t    const nordic_type = nordic_service_type(service.decl.attribute_type);
     ble_uuid_t const nordic_uuid = nordic_uuid_type(service.uuid);
 
-    ASSERT(nordic_uuid.type != BLE_UUID_TYPE_UNKNOWN);
-
     char uuid_char_buffer[ble::att::uuid::conversion_length];
     service.uuid.to_chars(std::begin(uuid_char_buffer), std::end(uuid_char_buffer));
+
+    if (nordic_type == BLE_GATTS_SRVC_TYPE_INVALID)
+    {
+        logger.error("gatts_service_add(%s): not a primary or secondary service: 0x%04x",
+                     uuid_char_buffer,
+                     static_cast<unsigned int>(service.decl.attribute_type));
+        return NRF_ERROR_INVALID_PARAM;
+    }
+
+    if (nordic_uuid.type == BLE_UUID_TYPE_UNKNOWN)
+    {
+        // nordic_uuid_type() logged the failure.
+        return NRF_ERROR_INVALID_PARAM;
+    }
 
     // The GAP service 0x1800 and the GATT service 0x1801 will return NRF_ERROR_FORBIDDEN
     // if they are added to the service tree using sd_ble_gatts_service_add().
@@ -632,8 +646,8 @@ uint32_t gatts_service_add(ble::gatt::service& service)
         }
         else
         {
-            logger.error("nordic_add_gap_service (0x%04x): failed: %u",
-                         nordic_uuid.uuid, error);
+            logger.error("nordic_add_gap_service (0x%04x): failed: 0x%04x '%s'",
+                         nordic_uuid.uuid, error, nordic_error_string(error));
         }
     }
     else if ((nordic_uuid.type == BLE_UUID_TYPE_BLE) and (nordic_uuid.uuid == 0x1801u))
@@ -645,7 +659,7 @@ uint32_t gatts_service_add(ble::gatt::service& service)
          * set_service_changed_characteristic().
          *
          * Note that there are dependencies on configuration and the
-         * the softdevice base address. Once set within the stack init, Nordic
+         * softdevice base address. Once set within the stack init, Nordic
          * does not allow changes once the stack is enabled.
          */
     }
@@ -673,20 +687,13 @@ uint32_t gatts_service_add(ble::gatt::service& service)
         }
         else
         {
-            logger.error("sd_ble_gatts_service_add(%s) failed: %u",
-                         uuid_char_buffer, error);
+            logger.error("sd_ble_gatts_service_add(%s) failed: 0x%04x '%s'",
+                         uuid_char_buffer, error, nordic_error_string(error));
         }
     }
 
     return error;
 }
-
-#if 0
-uint32_t gatts_service_include_add(uint16_t service_handle, )
-{
-
-}
-#endif
 
 } // namespace nordic
 

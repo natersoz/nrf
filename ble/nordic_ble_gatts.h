@@ -1,5 +1,5 @@
 /**
- * @file nordic_gatts.cc
+ * @file ble/nordic_ble_gatts.h
  * @copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
  *
  * An adapter from the generic GATT classes to the Nordic SDK.
@@ -16,7 +16,7 @@ namespace nordic
 {
 
 /**
- * Add the service to the GATT sever using the Nordic softdevice.
+ * Add the service to the GATT server using the Nordic softdevice.
  *
  * @param service A reference to the service to add.
  *                The service object life time is effectively forever.
@@ -26,6 +26,8 @@ namespace nordic
  *
  * @return uint32_t The Nordic error code.
  * @retval NRF_SUCCESS if successful.
+ * @retval NRF_ERROR_INVALID_PARAM if the service type is neither primary nor
+ *         secondary, or its UUID cannot be registered with the softdevice.
  */
 uint32_t gatts_service_add(ble::gatt::service& service);
 
