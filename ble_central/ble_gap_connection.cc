@@ -84,19 +84,23 @@ void ble_gap_connection::disconnect(uint16_t                connection_handle,
     // Return the discovered services, characteristics and descriptors to the
     // service_builder free lists so that they are available on reconnect.
     this->get_connectable()->gattc.service_builder->release_services();
-
-    /// @todo Note that scanning restarts automatically when the Nordic
-    /// central is disconnected.
-    /// This is observered behavior and specific to Nordic.
-//    this->scanning().start();
 }
 
 void ble_gap_connection::timeout_expiration(
     uint16_t                    connection_handle,
     ble::gap::timeout_reason    reason)
 {
-    (void)connection_handle;
-    (void)reason;
+    logger::instance().warn("gap::timeout: h: 0x%04x, reason: %u",
+                            connection_handle, static_cast<unsigned int>(reason));
+
+    // The base class restarts scanning after a connect attempt times out.
+    // A new scan session: every device is logged again.
+    if (reason == ble::gap::timeout_reason::connection)
+    {
+        this->scanned_devices_.clear();
+    }
+
+    super::timeout_expiration(connection_handle, reason);
 }
 
 void ble_gap_connection::connection_parameter_update(
@@ -348,15 +352,12 @@ void ble_gap_connection::advertising_report(
 
                 if (is_success(error_code))
                 {
-                    // Connection established.
-                    // Return here to avoid calling scanning functions.
-                    // We are done scanning.
+                    // Scanning has stopped; the connect attempt ends with
+                    // a connection or a timeout.
                     return;
                 }
-                else
-                {
-                    ASSERT(0);
-                }
+
+                // connect() logged the failure; keep scanning.
             }
             break;
 

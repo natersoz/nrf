@@ -9,8 +9,10 @@
 #include "ble/nordic_ble_gap_address.h"
 #include "nordic_error.h"
 #include "logger.h"
-#include "project_assert.h"
 #include <cstring>
+
+static_assert(nordic::ble_gap_scanning::response_max_length ==
+              BLE_GAP_SCAN_BUFFER_MIN);
 
 namespace nordic
 {
@@ -32,10 +34,9 @@ ble_gap_scanning::ble_gap_scanning():
 ble_gap_scanning::ble_gap_scanning(uint16_t scanning_interval,
                                    uint16_t scanning_window):
     ble::gap::scanning(),
-    scan_parameters_()
+    scan_parameters_(ble::gap::scan_parameters(scanning_interval,
+                                               scanning_window))
 {
-    (void)scanning_interval;
-    (void)scanning_window;
     ble_gap_scanning::init_response_data();
 }
 
@@ -49,7 +50,6 @@ std::errc ble_gap_scanning::start()
     {
         logger::instance().error("sd_ble_gap_scan_start() failed: 0x%04x '%s'",
                                  error_code, nordic_error_string(error_code));
-        ASSERT(0);
     }
 
     return nordic_to_system_error(error_code);
@@ -66,7 +66,6 @@ std::errc ble_gap_scanning::resume()
     {
         logger::instance().error("sd_ble_gap_scan_start(resume) failed: 0x%04x '%s'",
                                  error_code, nordic_error_string(error_code));
-        ASSERT(0);
     }
 
     return nordic_to_system_error(error_code);
@@ -79,7 +78,6 @@ std::errc ble_gap_scanning::stop()
     {
         logger::instance().error("sd_ble_gap_scan_stop() failed: 0x%04x '%s'",
                                  error_code, nordic_error_string(error_code));
-        ASSERT(0);
     }
 
     return nordic_to_system_error(error_code);
@@ -98,20 +96,26 @@ std::errc ble_gap_scanning::connect(
         .conn_sup_timeout   = connection_parameters.supervision_timeout
     };
 
-    logger::instance().debug("ble_gap_scanning::connect:");
+    // Scan for the peer with the same interval and window, but give up if
+    // the peer stops advertising: the softdevice then reports a
+    // BLE_GAP_EVT_TIMEOUT with source BLE_GAP_TIMEOUT_SRC_CONN.
+    nordic::ble_gap_scan_parameters connect_scan_parameters = this->scan_parameters_;
+    connect_scan_parameters.timeout = connect_timeout;
+
+    logger::instance().debug("ble_gap_scanning::connect: timeout: %u msec",
+                             connect_scan_parameters.timeout * 10u);
 
     /// @todo nordic_config_tag should be obtained from the Nordic
     /// BLE stack implementation.
     constexpr uint8_t const nordic_config_tag = 1u;
     uint32_t const error_code = sd_ble_gap_connect(&gap_addr,
-                                                   &this->scan_parameters_,
+                                                   &connect_scan_parameters,
                                                    &gap_conn_params,
                                                    nordic_config_tag);
     if (error_code != NRF_SUCCESS)
     {
         logger::instance().error("sd_ble_gap_connect() failed: 0x%04x '%s'",
                                  error_code, nordic_error_string(error_code));
-        ASSERT(0);
     }
 
     return nordic_to_system_error(error_code);

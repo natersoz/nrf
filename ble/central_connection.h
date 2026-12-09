@@ -63,6 +63,19 @@ protected:
         this->scanning().start();
     }
 
+    /**
+     * A connect attempt which timed out has stopped scanning; restart it.
+     */
+    void timeout_expiration(uint16_t                    connection_handle,
+                            ble::gap::timeout_reason    reason) override
+    {
+        super::timeout_expiration(connection_handle, reason);
+        if (reason == ble::gap::timeout_reason::connection)
+        {
+            this->scanning().start();
+        }
+    }
+
 private:
     ble::gap::scanning& scanning_;
 };

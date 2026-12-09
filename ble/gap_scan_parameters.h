@@ -53,15 +53,15 @@ public:
     }
 
     /**
-     * @param scan_interval The scan interval in 0.625 usec increments.
-     * @param scan_window   The scan window   in 0.625 usec increments.
+     * @param scan_interval The scan interval in 0.625 msec increments.
+     * @param scan_window   The scan window   in 0.625 msec increments.
      */
     scan_parameters(uint16_t scan_interval, uint16_t scan_window):
         interval(scan_interval), window(scan_window)
     {
     }
 
-    uint16_t const interval;    ///< 0.625 usec units
+    uint16_t const interval;    ///< 0.625 msec units
     uint16_t const window;
 };
 

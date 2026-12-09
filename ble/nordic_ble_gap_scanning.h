@@ -16,7 +16,7 @@ namespace nordic
 {
 
 /**
- * @class ble_gap_scanning
+ * @class nordic::ble_gap_scanning
  * Implement ble::gap::scanning for the Nordic softdevice using the simplest
  * options:
  *  + No extended scan capabilities enabled,
@@ -32,15 +32,23 @@ public:
     ble_gap_scanning& operator=(ble_gap_scanning const&)    = delete;
     ble_gap_scanning& operator=(ble_gap_scanning&&)         = delete;
 
+    /// How long a connect attempt waits for the peer to advertise,
+    /// in 10 msec units: 5 seconds.
+    static constexpr uint16_t const connect_timeout = 500u;
+
+    /** Scan with the default interval and window: fast scanning. */
     ble_gap_scanning();
 
-    /** ctor which allows for the setting of the scan interval and window. */
+    /**
+     * Scan with the interval and window specified, in 0.625 msec units.
+     * The window must not exceed the interval.
+     */
     ble_gap_scanning(uint16_t scanning_interval, uint16_t scanning_window);
 
     /**
-     * Start ble_gap_scanning.
-     * The ble_gap_scanning data contained in the public member scanning_data
-     * will be used when ble_gap_scanning starts.
+     * Start scanning. Each advertising report is delivered as a
+     * gap::event_observer::advertising_report(); scanning then pauses
+     * until resume() is called.
      */
     virtual std::errc start() override;
 
@@ -50,16 +58,18 @@ public:
      */
     virtual std::errc resume() override;
 
-    /** Stop ble_gap_scanning. */
+    /** Stop scanning. */
     virtual std::errc stop() override;
 
     /**
-     * Connect to a peripheral from a central.
+     * Connect to a peripheral from a central. Scanning stops. If the peer
+     * does not advertise within connect_timeout, the attempt ends with a
+     * gap::event_observer::timeout_expiration(), reason connection.
      *
-     * @param peer_address
-     * @param connection_parameters
+     * @param peer_address          The address of the peripheral.
+     * @param connection_parameters The connection parameters requested.
      *
-     * @return std::errc
+     * @return std::errc The resulting error code; zero for success.
      */
     virtual std::errc connect(
         ble::gap::address               const&  peer_address,
