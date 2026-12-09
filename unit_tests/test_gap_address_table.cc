@@ -67,8 +67,7 @@ TEST(gap_address_table, type_is_part_of_equality)
 {
     address_table<4u> table;
 
-    // The octets are equal before the type sets the MSbits; use octets which
-    // the random_static type does not modify.
+    // The same octets with different types.
     std::array<uint8_t, address::octet_length> octets;
     octets.fill(0xC1u);
     address const addr_public(octets, address::type::public_device);
@@ -149,4 +148,48 @@ TEST(gap_address, copy_and_equality)
     copy = addr;
     EXPECT_EQ(copy, addr);
     EXPECT_EQ(address(addr), addr);
+}
+
+TEST(gap_address, octets_are_kept_as_given)
+{
+    std::array<uint8_t, address::octet_length> const octets = {
+        0x11u, 0x22u, 0x33u, 0x44u, 0x55u, 0x26u };
+
+    for (auto const type : { address::type::public_device,
+                             address::type::random_static,
+                             address::type::random_private_resolvable,
+                             address::type::random_private_non_resolvable,
+                             address::type::anonymous })
+    {
+        EXPECT_EQ(address(octets, type).octets, octets);
+        EXPECT_EQ(address(octets.data(), static_cast<uint8_t>(type)).octets, octets);
+    }
+}
+
+TEST(gap_address, is_valid)
+{
+    auto const with_msbyte = [](uint8_t msbyte, enum address::type type) {
+        std::array<uint8_t, address::octet_length> octets = {
+            0x11u, 0x22u, 0x33u, 0x44u, 0x55u, msbyte };
+        return address(octets, type);
+    };
+
+    for (uint8_t const msbyte : { 0x00u, 0x3Fu, 0x40u, 0x7Fu, 0xC0u, 0xFFu })
+    {
+        EXPECT_TRUE(with_msbyte(msbyte, address::type::public_device).is_valid());
+        EXPECT_FALSE(with_msbyte(msbyte, address::type::anonymous).is_valid());
+    }
+
+    EXPECT_TRUE (with_msbyte(0xC5u, address::type::random_static).is_valid());
+    EXPECT_FALSE(with_msbyte(0x45u, address::type::random_static).is_valid());
+
+    EXPECT_TRUE (with_msbyte(0x45u, address::type::random_private_resolvable).is_valid());
+    EXPECT_FALSE(with_msbyte(0x05u, address::type::random_private_resolvable).is_valid());
+
+    EXPECT_TRUE (with_msbyte(0x05u, address::type::random_private_non_resolvable).is_valid());
+    EXPECT_FALSE(with_msbyte(0x85u, address::type::random_private_non_resolvable).is_valid());
+
+    // A type value which is not one of the address types.
+    std::array<uint8_t, address::octet_length> const octets{};
+    EXPECT_FALSE(address(octets.data(), 0x10u).is_valid());
 }

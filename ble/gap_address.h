@@ -37,7 +37,7 @@ struct address
      * @enum type
      * The bluetooth BD_ADDR type.
      *
-     * @see * BLUETOOTH SPECIFICATION Version 5.0 | Vol 6, Part B page 2556
+     * @see BLUETOOTH SPECIFICATION Version 5.0 | Vol 6, Part B page 2556
      * 1.3 DEVICE ADDRESS
      */
     enum class type: uint8_t
@@ -57,6 +57,12 @@ struct address
         /// 1.3.2.2 Private Device Address Generation
         /// 1.3.2.3 Private Device Address Resolution
         random_private_non_resolvable   = 0x03,
+
+        /// No address: an extended advertiser may omit its address.
+        /// Bluetooth core specification Version 5.0 | Vol 2, Part E,
+        /// 7.7.65.13 LE Extended Advertising Report Event: 0xFF;
+        /// the Nordic softdevice reports it as 0x7F.
+        anonymous                       = 0x7F,
     };
 
     ~address()                                  = default;
@@ -69,15 +75,17 @@ struct address
     /// The default address is the all zeros public device address.
     address(): type(type::public_device), octets{} {}
 
+    /// The octets are kept as given; see is_valid().
     address(std::array<uint8_t, octet_length> const& addr, type addr_type)
     :   type(addr_type),
-        octets{addr[0], addr[1], addr[2], addr[3], addr[4], msbyte(addr[5])}
+        octets(addr)
     {
     }
 
+    /// The octets are kept as given; see is_valid().
     address(uint8_t const *addr, uint8_t addr_type):
         type(static_cast<enum type>(addr_type)),
-        octets{addr[0], addr[1], addr[2], addr[3], addr[4], msbyte(addr[5])}
+        octets{addr[0], addr[1], addr[2], addr[3], addr[4], addr[5]}
     {
     }
 
@@ -89,42 +97,31 @@ struct address
 
     bool operator!=(address const& other) const { return not(*this == other); }
 
-    enum type                         type;
-    std::array<uint8_t, octet_length> octets;
-
-private:
     /**
-     * Modify the MSByte of the address octets based on the address type.
-     * @param bd_addr_type The bluetooth address type.
+     * @return bool true if the two most significant bits of the address,
+     * octets[5], match the random address type:
+     * - random_static:                 '11' (1.3.2.1 Static Device Address)
+     * - random_private_resolvable:     '01' (1.3.2.2 Private Device Address)
+     * - random_private_non_resolvable: '00' (1.3.2.2 Private Device Address)
+     * A public device address may have any value. An anonymous address or
+     * a type value which is not one of the address types is not valid.
      */
-    uint8_t msbyte(uint8_t octet)
+    bool is_valid() const
     {
+        uint8_t const msbits = this->octets[octet_length - 1u] & 0xC0u;
         switch (this->type)
         {
-        case type::public_device:
-            // Public device address. Address octets are unmodified.
-            return octet;
-
-        case type::random_static:
-            // 1.3.2.1 Static Device Address: The upper 2 MSbits must be '11'.
-            octet |= 0xC0u;
-            return octet;
-
-        case type::random_private_resolvable:
-            // 1.3.2.2 Private Device Address: The upper 2 MSbits must be '01'.
-            octet &= 0x3Fu;
-            octet |= 0x40u;
-            return octet;
-
-        case type::random_private_non_resolvable:
-            // 1.3.2.2 Private Device Address: The upper 2 MSbits must be '00'.
-            octet &= 0x3Fu;
-            return octet;
-
-        default:
-            return octet;
+        case type::public_device:                   return true;
+        case type::random_static:                   return msbits == 0xC0u;
+        case type::random_private_resolvable:       return msbits == 0x40u;
+        case type::random_private_non_resolvable:   return msbits == 0x00u;
+        case type::anonymous:                       return false;
+        default:                                    return false;
         }
     }
+
+    enum type                         type;
+    std::array<uint8_t, octet_length> octets;
 };
 
 } // namespace gap
