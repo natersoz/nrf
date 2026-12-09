@@ -65,7 +65,7 @@ static bool nordic_req_event_handler(nrf_sdh_req_evt_t req_event_id, void *conte
 
 // For whatever reason clang-tidy is not accepting the reason in parens.
 // NOLINTNEXTLINE clang-diagnostic-unused-const-variable
-static nrf_sdh_req_observer_t sdh_req_observer
+static nrf_sdh_req_observer_t const sdh_req_observer
     IN_SECTION(".sdh_req_observers") =
 {
     .handler    = nordic_req_event_handler,

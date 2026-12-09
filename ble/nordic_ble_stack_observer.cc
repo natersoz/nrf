@@ -1,5 +1,5 @@
 /**
- * @file nordic_ble_stack_observer.cc
+ * @file ble/nordic_ble_stack_observer.cc
  * @copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
  */
 
@@ -14,6 +14,7 @@
 #include "logger.h"
 #include "project_assert.h"
 
+#include <cstddef>
 #include <cstdint>
 
 /// The largest MTU that nordic::ble_stack::set_mtu_max_size() allows.
@@ -62,7 +63,7 @@ static void event_notify(ble_evt_t const* ble_event_ptr)
     {
         // No need to check for all-FF's as uninitialized FLASH.
         // The section is only as long as the number of nodes placed in it.
-        if (observer and observer->handler)
+        if (observer->handler)
         {
             observer->handler(ble_event_ptr, observer->p_context);
         }
@@ -155,7 +156,7 @@ static void nordic_stack_event_handler(void* context)
 
 // For whatever reason clang-tidy is not accepting the reason in parens.
 // NOLINTNEXTLINE clang-diagnostic-unused-const-variable
-static nrf_sdh_stack_observer_t sdh_stack_event_observer
+static nrf_sdh_stack_observer_t const sdh_stack_event_observer
     IN_SECTION(".sdh_stack_observers") =
 {
     .handler    = nordic_stack_event_handler,

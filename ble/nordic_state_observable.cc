@@ -55,7 +55,7 @@ static void nordic_state_event_handler(nrf_sdh_state_evt_t state_event_id, void 
 
 // For whatever reason clang-tidy is not accepting the reason in parens.
 // NOLINTNEXTLINE clang-diagnostic-unused-const-variable
-static nrf_sdh_state_observer_t sdh_state_observer
+static nrf_sdh_state_observer_t const sdh_state_observer
     IN_SECTION(".sdh_state_observers") =
 {
     .handler    = nordic_state_event_handler,

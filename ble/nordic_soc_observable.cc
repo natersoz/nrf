@@ -60,7 +60,7 @@ static void nordic_soc_event_handler(uint32_t soc_event_id, void *context)
 
 // For whatever reason clang-tidy is not accepting the reason in parens.
 // NOLINTNEXTLINE clang-diagnostic-unused-const-variable
-static nrf_sdh_soc_evt_observer_t sdh_soc_observer
+static nrf_sdh_soc_evt_observer_t const sdh_soc_observer
     IN_SECTION(".sdh_soc_observers") =
 {
     .handler    = nordic_soc_event_handler,

@@ -9,6 +9,8 @@
 #include "ble/uuid.h"
 #include "ble/profile_connectable_accessor.h"
 
+#include <cstdint>
+
 namespace ble
 {
 namespace gattc

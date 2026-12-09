@@ -19,7 +19,7 @@
 namespace nordic
 {
 
-ble::att::op_code nordic_write_type_opcode(uint8_t write_type)
+static ble::att::op_code nordic_write_type_opcode(uint8_t write_type)
 {
     switch (write_type)
     {
@@ -34,7 +34,7 @@ ble::att::op_code nordic_write_type_opcode(uint8_t write_type)
     }
 
     logger::instance().error("unhandled nordic write type: %u", write_type);
-    return static_cast<ble::att::op_code>(0u);
+    return ble::att::op_code::invalid;
 }
 
 /**
@@ -113,7 +113,7 @@ void ble_gatts_event_notify(ble::gatts::event_observer&     observer,
     case BLE_GATTS_EVT_WRITE:
         // Write operation performed.
         // See @ref ble_gatts_evt_write_t.
-        logger::instance().debug(
+        logger.debug(
             "GATTS write: c: 0x%04x, h: 0x%04x, u: 0x%04x, o: %u, ar: %u, off: %u, len: %u",
              event_data.conn_handle,
              event_data.params.write.handle,
@@ -139,7 +139,7 @@ void ble_gatts_event_notify(ble::gatts::event_observer&     observer,
         {
             // Prepared writes are not supported. Do not write the data: it must
             // wait for the execute request, and may yet be cancelled.
-            logger::instance().warn(
+            logger.warn(
                 "GATTS prepared write ignored: c: 0x%04x, h: 0x%04x, op: %u",
                 event_data.conn_handle,
                 event_data.params.write.handle,
@@ -162,7 +162,7 @@ void ble_gatts_event_notify(ble::gatts::event_observer&     observer,
         // Reply with @ref sd_ble_gatts_rw_authorize_reply.
         if (event_data.params.authorize_request.type == BLE_GATTS_AUTHORIZE_TYPE_READ)
         {
-            logger::instance().debug(
+            logger.debug(
                 "GATTS rd_ar: c: 0x%04x, h: 0x%04x, u: 0x%04x, o: %u",
                 event_data.conn_handle,
                 event_data.params.authorize_request.request.read.handle,
@@ -176,7 +176,7 @@ void ble_gatts_event_notify(ble::gatts::event_observer&     observer,
         }
         else if (event_data.params.authorize_request.type == BLE_GATTS_AUTHORIZE_TYPE_WRITE)
         {
-            logger::instance().debug(
+            logger.debug(
                 "GATTS wr_ar: c: 0x%04x, h: 0x%04x, u: 0x%04x, o: %u, ar: %u, off: %u, len: %u",
                 event_data.conn_handle,
                 event_data.params.authorize_request.request.write.handle,
@@ -206,7 +206,7 @@ void ble_gatts_event_notify(ble::gatts::event_observer&     observer,
         // Note: This is a Nordic specific GATTS operation and not part of
         // the Bluetooth Core specification. Handle it within this module.
         // See comments in handle_system_attribute_missing();
-        logger::instance().debug(
+        logger.debug(
             "BLE_GATTS_EVT_SYS_ATTR_MISSING: c: 0x%04x, hint: 0x%02x",
             event_data.conn_handle,
             event_data.params.sys_attr_missing.hint);
@@ -218,7 +218,7 @@ void ble_gatts_event_notify(ble::gatts::event_observer&     observer,
 
     case BLE_GATTS_EVT_HVC:
         // Handle Value Confirmation.
-        logger::instance().debug(
+        logger.debug(
             "GATTS handle value confirmation: c: 0x%04x, h: 0x%04x",
             event_data.conn_handle,
             event_data.params.hvc.handle);
@@ -231,7 +231,7 @@ void ble_gatts_event_notify(ble::gatts::event_observer&     observer,
     case BLE_GATTS_EVT_SC_CONFIRM:
         // Service Changed Confirmation.
         // No additional event structure applies.
-        logger::instance().debug(
+        logger.debug(
             "GATTS service change confirmation: c: 0x%04x",
             event_data.conn_handle);
 
@@ -242,7 +242,7 @@ void ble_gatts_event_notify(ble::gatts::event_observer&     observer,
     case BLE_GATTS_EVT_EXCHANGE_MTU_REQUEST:
         // Exchange MTU Request.
         // Reply with @ref sd_ble_gatts_exchange_mtu_reply.
-        logger::instance().debug(
+        logger.debug(
             "GATTS exchange mtu request: c: 0x%04x, client_rx_mtu: %u",
             event_data.conn_handle,
             event_data.params.exchange_mtu_request.client_rx_mtu);
@@ -254,7 +254,7 @@ void ble_gatts_event_notify(ble::gatts::event_observer&     observer,
 
     case BLE_GATTS_EVT_TIMEOUT:
         // Peer failed to respond to an ATT request in time.
-        logger::instance().debug(
+        logger.debug(
             "GATTS timeout: c: 0x%04x, source: %u",
             event_data.conn_handle,
             event_data.params.timeout.src);
@@ -266,7 +266,7 @@ void ble_gatts_event_notify(ble::gatts::event_observer&     observer,
 
     case BLE_GATTS_EVT_HVN_TX_COMPLETE:
         // Handle Value Notification transmission complete.
-        logger::instance().debug(
+        logger.debug(
             "GATTS hvn tx completed: c: 0x%04x, n: %u",
             event_data.conn_handle,
             event_data.params.hvn_tx_complete.count);

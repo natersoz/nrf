@@ -9,9 +9,7 @@
 #include "ble/att.h"
 #include "ble/nordic_ble_att.h"
 #include "ble/nordic_ble_event_observer.h"
-#include "ble/profile_connectable.h"
 #include "ble/gattc_event_observer.h"
-#include "ble/gattc_operations.h"
 #include "logger.h"
 
 #include <ble_gatt.h>

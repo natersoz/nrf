@@ -6,7 +6,7 @@
 #include "ble/profile_connectable.h"
 #include "ble/gap_event_observable.h"
 
-#include "nordic_ble_event_observer.h"
+#include "ble/nordic_ble_event_observer.h"
 #include "section_macros.h"
 #include "project_assert.h"
 #include "logger.h"
@@ -359,7 +359,7 @@ static_assert(NRF_SDH_BLE_OBSERVER_PRIO_LEVELS == 4);
 
 // For whatever reason clang-tidy is not accepting the reason in parens.
 // NOLINTNEXTLINE clang-diagnostic-unused-const-variable
-static nrf_sdh_ble_evt_observer_t sdh_ble_event_observer
+static nrf_sdh_ble_evt_observer_t const sdh_ble_event_observer
     IN_SECTION(".sdh_ble_observers3") =
 {
     .handler    = nordic_ble_event_handler,
