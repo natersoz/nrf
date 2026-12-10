@@ -210,6 +210,12 @@ static std::errc gattc_write(char const*        name,
                      name, connection_handle, attribute_handle,
                      error_code, nordic_error_string(error_code));
     }
+    else if (write_op == BLE_GATT_OP_EXEC_WRITE_REQ)
+    {
+        // Recorded for the Write Response; see gattc_execute_write_cancelled().
+        gattc_execute_write_sent(connection_handle,
+                                 flags == BLE_GATT_EXEC_WRITE_FLAG_PREPARED_CANCEL);
+    }
 
     return nordic_to_system_error(error_code);
 }

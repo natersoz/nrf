@@ -198,6 +198,12 @@ enum class op_code: uint8_t
     write_execute_request       = 0x18,
     write_execute_response      = 0x19,
 
+    /// @note 'write_execute_cancel' is not part of Core specification.
+    /// An Execute Write Request carries a flag which either executes or
+    /// cancels the prepared writes; on the air both are op code 0x18.
+    /// It is added here so that a client can tell a cancel from an execute.
+    write_execute_cancel        = 0xff,
+
     handle_value_notification   = 0x1b,
     handle_value_indication     = 0x1d,
     handle_value_confirmation   = 0x1e,

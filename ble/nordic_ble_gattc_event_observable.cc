@@ -9,13 +9,35 @@
 #include "ble/att.h"
 #include "ble/nordic_ble_att.h"
 #include "ble/nordic_ble_event_observer.h"
+#include "ble/nordic_ble_gattc_operations.h"
 #include "ble/gattc_event_observer.h"
 #include "logger.h"
 
 #include <ble_gatt.h>
 
+#include <array>
+
 namespace nordic
 {
+
+/// For each connection handle, whether the last Execute Write Request sent
+/// cancelled the prepared writes. Connection handles are assigned by the
+/// softdevice from 0 up to the number of links configured.
+static std::array<bool volatile, 8u> execute_write_cancelled{};
+
+void gattc_execute_write_sent(uint16_t connection_handle, bool cancelled)
+{
+    if (connection_handle < execute_write_cancelled.size())
+    {
+        execute_write_cancelled[connection_handle] = cancelled;
+    }
+}
+
+bool gattc_execute_write_cancelled(uint16_t connection_handle)
+{
+    return (connection_handle < execute_write_cancelled.size())
+        ? execute_write_cancelled[connection_handle] : false;
+}
 
 void ble_gattc_event_notify(ble::gattc::event_observer&     observer,
                             enum BLE_GATTC_EVTS             event_type,
@@ -113,12 +135,19 @@ void ble_gattc_event_notify(ble::gattc::event_observer&     observer,
         {
             ble_gattc_evt_write_rsp_t const& write_rsp = event_data.params.write_rsp;
 
+            // The softdevice reports a cancel as an execute.
+            ble::att::op_code write_op_code = nordic::to_att_write_op_code(write_rsp.write_op);
+            if ((write_op_code == ble::att::op_code::write_execute_request) and
+                nordic::gattc_execute_write_cancelled(event_data.conn_handle))
+            {
+                write_op_code = ble::att::op_code::write_execute_cancel;
+            }
+
             observer.write_response(
                 event_data.conn_handle,
                 error_code,
                 event_data.error_handle,
-                is_success ? nordic::to_att_write_op_code(write_rsp.write_op)
-                           : ble::att::op_code::invalid,
+                is_success ? write_op_code : ble::att::op_code::invalid,
                 is_success ? write_rsp.handle : ble::att::handle_invalid,
                 is_success ? write_rsp.data   : nullptr,
                 is_success ? write_rsp.offset : 0u,

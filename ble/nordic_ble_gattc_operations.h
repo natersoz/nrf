@@ -147,4 +147,24 @@ private:
     ble::att::length_t mtu_size_requested_ = 0u;
 };
 
+/**
+ * The softdevice's Write Response event reports BLE_GATT_OP_EXEC_WRITE_REQ
+ * for both an execute and a cancel of the prepared writes; it does not
+ * carry the flags of the request.
+ *
+ * @param connection_handle The connection on which the write was sent.
+ * @return bool true if the last Execute Write Request sent on the
+ *              connection cancelled the prepared writes.
+ */
+bool gattc_execute_write_cancelled(uint16_t connection_handle);
+
+/**
+ * Record that an Execute Write Request was sent on the connection.
+ * Defined with the GATTC event handling, which reads it.
+ *
+ * @param connection_handle The connection on which the request was sent.
+ * @param cancelled         true if the request cancelled the prepared writes.
+ */
+void gattc_execute_write_sent(uint16_t connection_handle, bool cancelled);
+
 } // namespace nordic
