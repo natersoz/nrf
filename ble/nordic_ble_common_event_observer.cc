@@ -1,11 +1,14 @@
 /**
- * @file ble/common_event_observer.cc
+ * @file ble/nordic_ble_common_event_observer.cc
  * @copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
+ *
+ * The default ble::common::event_observer implementation; it replies to the
+ * Nordic softdevice, hence the file name.
  */
 
 #include "ble/common_event_observer.h"
 #include "logger.h"
-#include "project_assert.h"
+#include "nordic_error.h"
 
 #include <nrf_error.h>
 #include <ble.h>
@@ -17,16 +20,25 @@ namespace common
 
 void event_observer::memory_request(uint16_t            connection_handle,
                                     memory_type         memory_type,
-                                    size_t              length,
-                                    uint16_t            alignment)
+                                    std::size_t         memory_length,
+                                    uint16_t            memory_alignment)
 {
-    (void)length;
-    (void)alignment;
-    logger::instance().debug("memory_request(0x%04x, %u)", connection_handle, memory_type);
+    (void)memory_length;
+    (void)memory_alignment;
 
-    uint32_t error_code = sd_ble_user_mem_reply(connection_handle, nullptr);
-    ASSERT(error_code == NRF_SUCCESS);
-    (void)error_code;
+    logger &logger = logger::instance();
+    logger.debug("memory_request(0x%04x, %u)", connection_handle,
+                 static_cast<unsigned int>(memory_type));
+
+    // No memory is supplied: queued writes are handled by the application.
+    uint32_t const error_code = sd_ble_user_mem_reply(connection_handle, nullptr);
+    if (error_code != NRF_SUCCESS)
+    {
+        // The peer may have disconnected before the reply.
+        logger.error("sd_ble_user_mem_reply(0x%04x) failed: 0x%04x '%s'",
+                     connection_handle, error_code,
+                     nordic_error_string(error_code));
+    }
 }
 
 void event_observer::memory_release(uint16_t            connection_handle,

@@ -31,15 +31,20 @@ public:
     event_observer& operator=(event_observer&&)       = delete;
 
     /**
-     * The BLE stack has request a block of memory.
+     * The BLE stack has requested a block of memory.
+     * The default implementation supplies no memory, leaving queued writes
+     * to the application.
+     *
      * @param connection_handle The associated connection handle.
      * @param memory_type       @see ble::common::memory_type
-     * @param memory_length     The number of bytes to allocate.
-     * @param memory_alignment  The alignment required by the allocation.
+     * @param memory_length     The number of bytes to allocate;
+     *                          0 when the stack does not say.
+     * @param memory_alignment  The alignment required by the allocation;
+     *                          1 when the stack does not say.
      */
     virtual void memory_request(uint16_t        connection_handle,
                                 memory_type     memory_type,
-                                size_t          memory_length,
+                                std::size_t     memory_length,
                                 uint16_t        memory_alignment);
 
     /**

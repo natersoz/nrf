@@ -13,18 +13,21 @@ void ble_common_event_notify(ble::common::event_observer&   observer,
                              enum BLE_COMMON_EVTS           event_type,
                              ble_common_evt_t const&        event_data)
 {
-    auto const memory_type = static_cast<ble::common::memory_type>(
-        event_data.params.user_mem_request.type);
-
     switch (event_type)
     {
     case BLE_EVT_USER_MEM_REQUEST:
-        observer.memory_request(event_data.conn_handle, memory_type, 0u, 1u);
+        // The softdevice does not say how much memory it wants;
+        // the length and alignment are left to the observer.
+        observer.memory_request(event_data.conn_handle,
+                                static_cast<ble::common::memory_type>(
+                                    event_data.params.user_mem_request.type),
+                                0u, 1u);
         break;
 
     case BLE_EVT_USER_MEM_RELEASE:
         observer.memory_release(event_data.conn_handle,
-                                memory_type,
+                                static_cast<ble::common::memory_type>(
+                                    event_data.params.user_mem_release.type),
                                 event_data.params.user_mem_release.mem_block.p_mem,
                                 event_data.params.user_mem_release.mem_block.len);
         break;
