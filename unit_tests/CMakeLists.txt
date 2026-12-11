@@ -85,6 +85,11 @@ add_gtest(test_gap_address_table
     ${PROJECT_ROOT}/utility/int_to_string.cc
 )
 
+add_gtest(test_ltv_encode
+    test_ltv_encode.cc
+    ${PROJECT_ROOT}/ble/ltv_encode.cc
+)
+
 add_gtest(test_ble_service_container
     test_ble_service_container.cc
     ${PROJECT_ROOT}/ble/gatt_attribute.cc

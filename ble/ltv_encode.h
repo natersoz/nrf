@@ -1,5 +1,5 @@
 /**
- * @file ltv_encode.h
+ * @file ble/ltv_encode.h
  * @copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
  *
  * BLE advertising Length/Type/Value (LTV) encoding.
@@ -13,7 +13,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <string>
 #include <boost/endian/conversion.hpp>
 
 namespace ble
@@ -27,25 +26,33 @@ namespace gap
  */
 static constexpr size_t const ltv_header_length = 2u * sizeof(uint8_t);
 
+/// The length octet counts the type octet, so the value is at most 254 octets.
+static constexpr size_t const ltv_value_length_max = UINT8_MAX - sizeof(gap::type);
+
+/**
+ * Each ltv_encode function appends one element (length, type, value) and
+ * returns the number of octets appended. When the whole element does not fit
+ * nothing is appended and 0 is returned.
+ */
+
+/// Append length octets of data; the caller has checked that they fit.
 void ltv_encode_push_back(gap::advertising_data&    encoded,
                           void const*               data,
                           size_t                    length);
 
-size_t ltv_encode(gap::advertising_data&    encoded,
-                  gap::type                 type,
-                  std::string const&        string);
+/// Whether an element with a value of length octets fits in encoded.
+bool ltv_encode_fits(gap::advertising_data const& encoded, size_t length);
 
+/// Encode a null terminated string, without its terminator.
 size_t ltv_encode(gap::advertising_data&    encoded,
                   gap::type                 type,
                   char const*               char_string);
 
-size_t ltv_encode_address(gap::advertising_data&    encoded,
-                          bool                      address_is_random,
-                          void const*               address_pointer);
-
+/// Encode gap::type::device_address: 6 octets then the random flag octet.
 size_t ltv_encode_address(gap::advertising_data&    encoded,
                           ble::gap::address const&  address);
 
+/// Encode data_length values of data_type, each little endian.
 template <typename data_type>
 std::size_t ltv_encode(gap::advertising_data&       encoded,
                        gap::type                    type,
@@ -53,7 +60,7 @@ std::size_t ltv_encode(gap::advertising_data&       encoded,
                        std::size_t                  data_length)
 {
     std::size_t const length = data_length * sizeof(data_type);
-    if (encoded.capacity() - encoded.size() < length + ltv_header_length)
+    if (not ltv_encode_fits(encoded, length))
     {
         return 0u;
     }
@@ -71,50 +78,14 @@ std::size_t ltv_encode(gap::advertising_data&       encoded,
     return std::distance(begin_pointer, encoded.end_pointer());
 }
 
+/// Encode one value of data_type, little endian.
 template <typename data_type>
 std::size_t ltv_encode(gap::advertising_data&       encoded,
                        gap::type                    type,
                        data_type const&             data)
 {
-    std::size_t const length = sizeof(data_type);
-    if (encoded.capacity() - encoded.size() < length + ltv_header_length)
-    {
-        return 0u;
-    }
-
-    auto const begin_pointer = encoded.end_pointer();
-    encoded.push_back(static_cast<uint8_t>(length + sizeof(gap::type)));
-    encoded.push_back(static_cast<uint8_t>(type));
-
-    auto data_little = boost::endian::native_to_little(data);
-    ltv_encode_push_back(encoded, &data_little, sizeof(data_little));
-
-    return std::distance(begin_pointer, encoded.end_pointer());
+    return ltv_encode(encoded, type, &data, 1u);
 }
-
-#if 0
-template <typename data_type>
-size_t ltv_encode(ble::advertising_data_t &encoded, gap::typetype, data_type const &container)
-{
-    size_t const length = container.size() * sizeof(data_type);
-    if (encoded.capacity() - encoded.size() < length + ltv_header_length)
-    {
-        return 0u;
-    }
-
-    auto const begin = encoded.end();
-    encoded.push_back(static_cast<uint8_t>(type));
-    encoded.push_back(static_cast<uint8_t>(length));
-
-    for (auto const &data : container)
-    {
-        auto data_little = boost::endian::native_to_little(data);
-        ltv_encode_push_back(encoded, &data_little, sizeof(data_little));
-    }
-
-    return std::distance(begin, encoded.end());
-}
-#endif
 
 } // namespace gap
 } // namespace ble
