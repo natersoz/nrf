@@ -12,6 +12,7 @@
 #include <nrf_soc.h>
 
 #include "ble/nordic_ble_event_strings.h"
+#include "nordic_error.h"
 #include "section_macros.h"
 #include "logger.h"
 #include "project_assert.h"
@@ -30,7 +31,7 @@ extern uint32_t const __stop_sdh_soc_observers[];
  */
 static void nordic_soc_stack_event_handler(void* context)
 {
-    (void) context;
+    (void)context;
 
     auto const* const observers_begin =
         reinterpret_cast<nrf_sdh_soc_evt_observer_t*>(__start_sdh_soc_observers);
@@ -58,12 +59,15 @@ static void nordic_soc_stack_event_handler(void* context)
 
     if (event_result != NRF_ERROR_NOT_FOUND)
     {
-        logger::instance().error("sd_evt_get() failed: 0x%x", event_result);
+        // The only other documented result is NRF_ERROR_INVALID_ADDR,
+        // a programming error; so this asserts.
+        logger::instance().error("sd_evt_get() failed: 0x%04x '%s'",
+                                 event_result, nordic_error_string(event_result));
         ASSERT(0);
     }
 }
 
-// For whatever reason clang-tidy is not accepting the reason in parens.
+// clang-tidy requires the check name without a parenthesised reason.
 // NOLINTNEXTLINE clang-diagnostic-unused-const-variable
 static nrf_sdh_stack_observer_t const sdh_soc_stack_event_observer
     IN_SECTION(".sdh_stack_observers") =

@@ -357,7 +357,7 @@ static void nordic_ble_event_handler(ble_evt_t const *ble_event, void *context)
 // processed the event before the application is notified of it.
 static_assert(NRF_SDH_BLE_OBSERVER_PRIO_LEVELS == 4);
 
-// For whatever reason clang-tidy is not accepting the reason in parens.
+// clang-tidy requires the check name without a parenthesised reason.
 // NOLINTNEXTLINE clang-diagnostic-unused-const-variable
 static nrf_sdh_ble_evt_observer_t const sdh_ble_event_observer
     IN_SECTION(".sdh_ble_observers3") =

@@ -154,7 +154,7 @@ static void nordic_stack_event_handler(void* context)
     }
 }
 
-// For whatever reason clang-tidy is not accepting the reason in parens.
+// clang-tidy requires the check name without a parenthesised reason.
 // NOLINTNEXTLINE clang-diagnostic-unused-const-variable
 static nrf_sdh_stack_observer_t const sdh_stack_event_observer
     IN_SECTION(".sdh_stack_observers") =

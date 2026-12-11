@@ -53,7 +53,7 @@ static void nordic_state_event_handler(nrf_sdh_state_evt_t state_event_id, void 
     observable->notify(state_event_id);
 }
 
-// For whatever reason clang-tidy is not accepting the reason in parens.
+// clang-tidy requires the check name without a parenthesised reason.
 // NOLINTNEXTLINE clang-diagnostic-unused-const-variable
 static nrf_sdh_state_observer_t const sdh_state_observer
     IN_SECTION(".sdh_state_observers") =

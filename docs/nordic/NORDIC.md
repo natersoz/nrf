@@ -83,13 +83,12 @@ See also the macros defined in nrf_section.h:
 
 + Nordic 'SoC' events are enumerated with `enum NRF_SOC_EVTS` in file
   `components/softdevice/s132/headers/nrf_soc.h`.
-+ Within the class structure of this code base these events can be observered
-  through the use of classes:
-
-        | file                      |   class                  |
-        |---------------------------|--------------------------|
-        | nordic_soc_observable.h   | nordic::soc_observable   |
-        | nordic_soc_observer.h     | nordic::soc_observer     |
++ ble/nordic_soc_stack_observer.cc retrieves the SoC events with
+  `sd_evt_get()` and calls each observer in this section; it takes the place
+  of the SDK file nrf_sdh_soc.c.
++ Observers register with the SDK macro `NRF_SDH_SOC_OBSERVER()`; e.g. the
+  SDK's flash storage `nrf_fstorage_sd.c`, which the peer manager uses.
+  They are called in the softdevice event interrupt.
 
 #### `.sdh_ble_observers`
 
