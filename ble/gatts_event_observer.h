@@ -86,8 +86,9 @@ public:
 
     /**
      * The client did not respond to an ATT request, such as an indication,
-     * in time. No further ATT procedure can be performed on the connection,
-     * so the default implementation disconnects it.
+     * in time. No further ATT procedure can be performed on the connection.
+     * The event dispatcher disconnects it after the observers are notified,
+     * so an override need not disconnect.
      *
      * @param connection_handle The connection which timed out.
      * @param timeout_source    Always BLE_GATT_TIMEOUT_SRC_PROTOCOL (0).

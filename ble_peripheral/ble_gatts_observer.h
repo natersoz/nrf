@@ -33,7 +33,7 @@ public:
     void init();
 
 protected:
-    void write(uint16_t             conection_handle,
+    void write(uint16_t             connection_handle,
                uint16_t             attribute_handle,
                ble::att::op_code    write_type,
                bool                 authorization_required,
@@ -41,7 +41,7 @@ protected:
                ble::att::length_t   length,
                void const*          data) override;
 
-    void write_cancel(uint16_t             conection_handle,
+    void write_cancel(uint16_t             connection_handle,
                       uint16_t             attribute_handle,
                       ble::att::op_code    write_type,
                       bool                 authorization_required,
@@ -49,16 +49,16 @@ protected:
                       ble::att::length_t   length,
                       void const*          data) override;
 
-    void service_change_confirmation(uint16_t conection_handle) override;
+    void service_change_confirmation(uint16_t connection_handle) override;
 
-    void handle_value_confirmation(uint16_t conection_handle,
+    void handle_value_confirmation(uint16_t connection_handle,
                                    uint16_t attribute_handle) override;
 
-    void exchange_mtu_request(uint16_t conection_handle,
+    void exchange_mtu_request(uint16_t connection_handle,
                               uint16_t client_rx_mtu_size) override;
 
-    void timeout(uint16_t conection_handle, uint8_t timeout_source) override;
+    void timeout(uint16_t connection_handle, uint8_t timeout_source) override;
 
-    void handle_value_notifications_tx_completed(uint16_t   conection_handle,
+    void handle_value_notifications_tx_completed(uint16_t   connection_handle,
                                                  uint8_t    count) override;
 };

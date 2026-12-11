@@ -246,13 +246,13 @@ TEST_F(GattsServerTest, OtherConnectionsAreNotAnswered)
     EXPECT_TRUE(gatts_operations.mtu_replies.empty());
 }
 
-TEST_F(GattsServerTest, TimeoutDisconnects)
+TEST_F(GattsServerTest, TimeoutLeavesDisconnectToDispatcher)
 {
+    // The event dispatcher disconnects after an ATT timeout; the observer
+    // must not request a second disconnect.
     observer.timeout(connection_handle + 1u, 0u);   // Another connection.
-    EXPECT_TRUE(gap_operations.disconnects.empty());
-
     observer.timeout(connection_handle, 0u);
-    EXPECT_EQ(gap_operations.disconnects, (std::vector<uint16_t>{connection_handle}));
+    EXPECT_TRUE(gap_operations.disconnects.empty());
 }
 
 TEST_F(GattsServerTest, MtuReplyIsClamped)

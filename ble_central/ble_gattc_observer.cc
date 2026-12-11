@@ -72,6 +72,10 @@ void ble_gattc_observer::read_multi_response(
                                error_handle,
                                data,
                                length);
+
+    ble_gap_connection& gap_connection =
+        static_cast<ble_gap_connection&>(this->get_connectable()->gap);
+    gap_connection.gattc_procedure_complete();
 }
 
 void ble_gattc_observer::write_response(
@@ -92,6 +96,10 @@ void ble_gattc_observer::write_response(
                           data,
                           offset,
                           length);
+
+    ble_gap_connection& gap_connection =
+        static_cast<ble_gap_connection&>(this->get_connectable()->gap);
+    gap_connection.gattc_procedure_complete();
 }
 
 void ble_gattc_observer::handle_notification(

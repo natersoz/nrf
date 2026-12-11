@@ -36,6 +36,11 @@ public:
     event_observer& operator=(event_observer const&) = delete;
     event_observer& operator=(event_observer&&)      = delete;
 
+    /**
+     * Read Using Characteristic UUID response: called once for each handle and
+     * value pair returned. When the server returned no value, called once with
+     * error_code ble::att::error_code::attribute_not_found.
+     */
     virtual void read_characteristic_by_uuid_response(
         uint16_t                    connection_handle,
         ble::att::error_code        error_code,
@@ -53,6 +58,7 @@ public:
             (void)length;
         }
 
+    /** Read Response or Read Blob Response; offset is that of the request. */
     virtual void read_response(
         uint16_t                    connection_handle,
         ble::att::error_code        error_code,
@@ -72,6 +78,7 @@ public:
             (void)length;
         }
 
+    /** Read Multiple Response: the values, concatenated without lengths. */
     virtual void read_multi_response(
         uint16_t                    connection_handle,
         ble::att::error_code        error_code,
@@ -87,6 +94,11 @@ public:
             (void)length;
         }
 
+    /**
+     * Write, Prepare Write or Execute Write Response. write_op_code is the
+     * request being answered; a cancelled Execute Write is reported as
+     * ble::att::op_code::write_execute_cancel.
+     */
     virtual void write_response(
         uint16_t                    connection_handle,
         ble::att::error_code        error_code,
@@ -108,6 +120,7 @@ public:
             (void)length;
         }
 
+    /** Handle Value Notification from the server; nothing is sent in reply. */
     virtual void handle_notification(
         uint16_t                    connection_handle,
         ble::att::error_code        error_code,
@@ -139,6 +152,10 @@ public:
         ble::att::length_t          length
         );
 
+    /**
+     * Exchange MTU Response. Upon failure server_rx_mtu_size is
+     * ble::att::mtu_length_minimum.
+     */
     virtual void exchange_mtu_response(
         uint16_t                    connection_handle,
         ble::att::error_code        error_code,
@@ -152,6 +169,13 @@ public:
             (void)server_rx_mtu_size;
         }
 
+    /**
+     * The server did not respond to a request in time. No further ATT
+     * procedure can be performed on the connection; the event dispatcher
+     * disconnects it after the observers are notified.
+     * error_code is always ble::att::error_code::unknown and error_handle
+     * carries no meaning.
+     */
     virtual void timeout(
         uint16_t                    connection_handle,
         ble::att::error_code        error_code,
@@ -163,6 +187,10 @@ public:
             (void)error_handle;
         }
 
+    /**
+     * Write Without Response transmission complete.
+     * @param count The number of Write Commands whose transmission completed.
+     */
     virtual void write_command_tx_completed(
         uint16_t                    connection_handle,
         ble::att::error_code        error_code,
