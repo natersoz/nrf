@@ -9,7 +9,6 @@
 #include "ble/gap_advertising_data.h"
 #include "ble/nordic_ble_peer.h"
 #include "ble/service/custom_uuid.h"
-#include "utility/array_u8_to_chars.h"
 
 #include "logger.h"
 #include "std_error.h"
@@ -288,11 +287,8 @@ void ble_gap_connection::log_advertising_report(
         }
     }
 
-    constexpr std::size_t const address_conv_length =
-        utility::array_uint8_conversion_size<ble::gap::address::octet_length>;
-    char peer_buffer[address_conv_length];
-    utility::to_chars(peer_address.octets,
-                      std::begin(peer_buffer), std::end(peer_buffer));
+    char peer_buffer[ble::gap::address::chars_length];
+    peer_address.to_chars(std::begin(peer_buffer), std::end(peer_buffer));
 
     logger::instance().info(
         "gap::advertising_report: new: %s (type: %u), rssi: %d, scan_resp: %u, "

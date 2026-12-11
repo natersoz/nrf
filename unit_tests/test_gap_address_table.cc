@@ -193,3 +193,20 @@ TEST(gap_address, is_valid)
     std::array<uint8_t, address::octet_length> const octets{};
     EXPECT_FALSE(address(octets.data(), 0x10u).is_valid());
 }
+
+TEST(gap_address, to_chars_most_significant_octet_first)
+{
+    std::array<uint8_t, address::octet_length> const octets = {
+        0x2eu, 0xaeu, 0xf6u, 0xd4u, 0x25u, 0xc7u };
+    address const addr(octets, address::type::random_static);
+
+    char buffer[address::chars_length];
+    std::to_chars_result const result =
+        addr.to_chars(std::begin(buffer), std::end(buffer));
+    EXPECT_EQ(result.ec, std::errc{});
+    EXPECT_STREQ(buffer, "c7:25:d4:f6:ae:2e");
+
+    char short_buffer[address::chars_length - 1u];
+    EXPECT_EQ(addr.to_chars(std::begin(short_buffer), std::end(short_buffer)).ec,
+              std::errc::value_too_large);
+}

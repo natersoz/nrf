@@ -4,24 +4,19 @@
  */
 
 #include "ble/gap_event_logger.h"
-#include "utility/array_u8_to_chars.h"
 
 namespace ble
 {
 namespace gap
 {
 
-static constexpr size_t const address_conv_length =
-    utility::array_uint8_conversion_size<gap::address::octet_length>;
 
 void event_logger::connect(uint16_t connection_handle,
                            gap::address const& peer_address,
                            uint8_t peer_address_id)
 {
-    char peer_buffer[address_conv_length];
-
-    utility::to_chars(peer_address.octets,
-                      std::begin(peer_buffer), std::end(peer_buffer));
+    char peer_buffer[gap::address::chars_length];
+    peer_address.to_chars(std::begin(peer_buffer), std::end(peer_buffer));
 
     logger::instance().write(this->log_level,
                              "gap::connect: h: 0x%04x, peer:(%s, id: %u)",

@@ -14,6 +14,8 @@
 #include "make_array.h"
 #include "logger.h"
 
+#include <cstdio>
+
 namespace nordic
 {
 
@@ -69,9 +71,10 @@ void ble_gap_event_notify(
     {
     case BLE_GAP_EVT_CONNECTED:
         {
-            logger.debug("GAP connect: h: 0x%04x, role: %u, peer: ",
-                event_data.conn_handle, event_data.params.connected.role);
-            log_address(logger::level::debug,
+            char prefix[48u];
+            snprintf(prefix, sizeof(prefix), "GAP connect: h: 0x%04x, role: %u, peer: ",
+                     event_data.conn_handle, event_data.params.connected.role);
+            log_address(logger::level::debug, prefix,
                         event_data.params.connected.peer_addr);
 
             ble::gap::address peer_address(
@@ -467,11 +470,11 @@ void ble_gap_event_notify(
                 event_data.params.scan_req_report.peer_addr.addr,
                 event_data.params.scan_req_report.peer_addr.addr_type);
 
-            logger.debug(
-                "GAP scan request report: h: 0x%04x, rssi: %d, peer: ",
-                event_data.conn_handle, event_data.params.scan_req_report.rssi);
-
-            log_address(logger::level::debug,
+            char prefix[64u];
+            snprintf(prefix, sizeof(prefix),
+                     "GAP scan request report: h: 0x%04x, rssi: %d, peer: ",
+                     event_data.conn_handle, event_data.params.scan_req_report.rssi);
+            log_address(logger::level::debug, prefix,
                         event_data.params.scan_req_report.peer_addr);
 
             observer.scan_report_request(

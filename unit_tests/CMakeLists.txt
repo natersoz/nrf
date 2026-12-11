@@ -82,6 +82,7 @@ add_gtest(test_bit_manip
 
 add_gtest(test_gap_address_table
     test_gap_address_table.cc
+    ${PROJECT_ROOT}/utility/int_to_string.cc
 )
 
 add_gtest(test_ble_service_container

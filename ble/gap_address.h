@@ -4,9 +4,13 @@
  */
 
 #pragma once
+
+#include "utility/array_u8_to_chars.h"
+
+#include <array>
+#include <charconv>
 #include <cstdint>
 #include <cstddef>
-#include <array>
 
 namespace ble
 {
@@ -118,6 +122,29 @@ struct address
         case type::anonymous:                       return false;
         default:                                    return false;
         }
+    }
+
+    /// The length of the buffer required by to_chars(), including the
+    /// null terminator: "c7:25:d4:f6:ae:2e".
+    static constexpr size_t const chars_length =
+        utility::array_uint8_conversion_size<octet_length>;
+
+    /**
+     * Into the buffer [begin, end) write the address as text, most
+     * significant octet first; octets[5] is printed first. This is the
+     * order other tools (sniffers, phones) display the address in.
+     *
+     * @return std::to_chars_result The result of the conversion;
+     *         errc::value_too_large if the buffer is shorter than chars_length.
+     */
+    std::to_chars_result to_chars(char* begin, char* end) const
+    {
+        std::array<uint8_t, octet_length> msb_first;
+        for (size_t index = 0u; index < octet_length; ++index)
+        {
+            msb_first[index] = this->octets[octet_length - 1u - index];
+        }
+        return utility::to_chars(msb_first, begin, end);
     }
 
     enum type                         type;
