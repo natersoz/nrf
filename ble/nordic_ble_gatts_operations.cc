@@ -46,15 +46,26 @@ static std::errc handle_value_send(uint8_t              type,
     char const* const name =
         (type == BLE_GATT_HVX_NOTIFICATION) ? "notify" : "indicate";
 
-    // A full queue is expected when sending quickly; it is not logged as an error.
+    // A full queue is expected when sending quickly. NRF_ERROR_INVALID_STATE
+    // is returned while an ATT MTU exchange is ongoing. Neither is an error:
+    // the value may be sent later.
+    bool const is_pending = (error_code == NRF_ERROR_RESOURCES) or
+                            (error_code == NRF_ERROR_INVALID_STATE);
+
     logger::level const level =
-        (error_code == NRF_SUCCESS)         ? logger::level::debug :
-        (error_code == NRF_ERROR_RESOURCES) ? logger::level::debug :
-                                              logger::level::warning;
+        ((error_code == NRF_SUCCESS) or is_pending) ? logger::level::debug
+                                                    : logger::level::warning;
 
     logger::instance().write(
-        level, "%s: sd_ble_gatts_hvx(c: 0x%04x, h: 0x%04x, ptr: 0x%p, len: %u): 0x%04x",
-        name, connection_handle, attribute_handle, data, length, error_code);
+        level, "%s: sd_ble_gatts_hvx(c: 0x%04x, h: 0x%04x, ptr: 0x%p, len: %u): 0x%04x '%s'",
+        name, connection_handle, attribute_handle, data, length,
+        error_code, nordic_error_string(error_code));
+
+    if (is_pending)
+    {
+        // @see ble::gatts::is_send_pending().
+        return std::errc::resource_unavailable_try_again;
+    }
 
     return nordic_to_system_error(error_code);
 }

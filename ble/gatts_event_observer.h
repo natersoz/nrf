@@ -84,6 +84,14 @@ public:
         uint16_t            connection_handle,
         att::length_t       client_rx_mtu_size);
 
+    /**
+     * The client did not respond to an ATT request, such as an indication,
+     * in time. No further ATT procedure can be performed on the connection,
+     * so the default implementation disconnects it.
+     *
+     * @param connection_handle The connection which timed out.
+     * @param timeout_source    Always BLE_GATT_TIMEOUT_SRC_PROTOCOL (0).
+     */
     virtual void timeout(
         uint16_t            connection_handle,
         uint8_t             timeout_source);

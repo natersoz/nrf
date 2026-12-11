@@ -245,8 +245,22 @@ void event_observer::timeout(uint16_t connection_handle, uint8_t timeout_source)
         return;
     }
 
-    /// @todo implementation
-    (void)timeout_source;
+    // No further ATT procedure can be performed on this connection; notify
+    // and indicate fail with std::errc::timed_out until it is disconnected.
+    // @see BLUETOOTH SPECIFICATION Version 5.0 | Vol 3, Part F
+    //      3.3.3 Transaction, which says the link may then be disconnected.
+    logger::instance().warn("GATTS timeout: c: 0x%04x, source: %u; disconnecting",
+                               connection_handle, timeout_source);
+
+    ble::gap::operations::status const status =
+        connectable->gap.operations().disconnect(
+            connection_handle, ble::hci::error_code::remote_user_terminated_connection);
+
+    if (status != ble::gap::operations::status::success)
+    {
+        logger::instance().error("GATTS timeout: disconnect(c: 0x%04x) failed: %u",
+                                 connection_handle, static_cast<unsigned int>(status));
+    }
 }
 
 // BLE_GATTS_EVT_HVN_TX_COMPLETE

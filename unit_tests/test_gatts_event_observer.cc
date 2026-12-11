@@ -39,7 +39,11 @@ struct fake_gap_operations: public ble::gap::operations
     status connect(ble::gap::address const&,
                    ble::gap::connection_parameters const&) override { return status::success; }
     status connect_cancel() override { return status::success; }
-    status disconnect(uint16_t, ble::hci::error_code) override { return status::success; }
+    std::vector<uint16_t> disconnects;
+    status disconnect(uint16_t handle, ble::hci::error_code) override {
+        this->disconnects.push_back(handle);
+        return status::success;
+    }
     status connection_parameter_update_request(
         uint16_t, ble::gap::connection_parameters const&) override { return status::success; }
     status link_layer_length_update_request(
@@ -240,6 +244,15 @@ TEST_F(GattsServerTest, OtherConnectionsAreNotAnswered)
 
     EXPECT_TRUE(gatts_operations.authorize_replies.empty());
     EXPECT_TRUE(gatts_operations.mtu_replies.empty());
+}
+
+TEST_F(GattsServerTest, TimeoutDisconnects)
+{
+    observer.timeout(connection_handle + 1u, 0u);   // Another connection.
+    EXPECT_TRUE(gap_operations.disconnects.empty());
+
+    observer.timeout(connection_handle, 0u);
+    EXPECT_EQ(gap_operations.disconnects, (std::vector<uint16_t>{connection_handle}));
 }
 
 TEST_F(GattsServerTest, MtuReplyIsClamped)

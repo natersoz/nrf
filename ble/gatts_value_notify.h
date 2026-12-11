@@ -27,9 +27,21 @@ namespace gatts
  * @param length         The length of the value in octets.
  *
  * @return std::errc     The result of gatts::operations::notify() or indicate().
+ * @retval std::errc{}    The value was queued to be sent.
  * @retval std::errc::not_connected There is no client.
  * @retval std::errc::operation_not_permitted The client has enabled neither
  *         notifications nor indications.
+ * @retval std::errc::resource_unavailable_try_again The notification queue is
+ *         full, or an ATT MTU exchange is ongoing; @see is_send_pending().
+ * @retval std::errc::device_or_resource_busy An indication awaits its
+ *         confirmation; @see is_send_pending().
+ * @retval std::errc::permission_denied The client's system attributes, such
+ *         as its CCCD values, have not yet been set.
+ * @retval std::errc::timed_out A GATT procedure timed out; nothing more can be
+ *         sent on this connection.
+ *
+ * @note The stored value of the characteristic may be updated by the stack
+ * even when the value is not sent.
  */
 std::errc value_notify(ble::gatt::characteristic&   characteristic,
                        ble::gatt::cccd const&       cccd,
