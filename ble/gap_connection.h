@@ -84,10 +84,16 @@ public:
         void set_completion_notification(completion_notify* notify);
 
     protected:
+        /**
+         * Set one pending flag. The timer starts when an update becomes
+         * pending and stops when the last pending update clears, upon which
+         * the completion notification is made.
+         */
+        void set_pending(bool& pending_flag, bool is_pending, char const* name);
+
         /// @todo these timer functions are not yet implemented.
-        void set_pending_state_update(bool is_pending);
-        virtual void timer_start() {};
-        virtual void timer_stop() {};
+        virtual void timer_start() {}
+        virtual void timer_stop() {}
 
     private:
         bool                gatt_mtu_exchange_pending_;
@@ -111,9 +117,9 @@ public:
     connection(ble::gap::operations& gap_operations):
         super(),
         handle_(handle_invalid),
-        mtu_size_(ble::att::mtu_length_minimum),
         operations_(gap_operations),
-        connection_parameters_()
+        connection_parameters_(),
+        negotiation_state_()
     {}
 
     /** Constructor which specifies the connection parameters. */
@@ -121,7 +127,6 @@ public:
                ble::gap::connection_parameters const&   connection_parameters):
         super(),
         handle_(handle_invalid),
-        mtu_size_(ble::att::mtu_length_minimum),
         operations_(gap_operations),
         connection_parameters_(connection_parameters),
         negotiation_state_()
@@ -162,7 +167,8 @@ protected:
 
     /**
      * @note This method overrides ble::gap::event_observer::connect()
-     * with the default behavior of setting this classes' connection handle
+     * with the default behavior of setting this class's connection handle
+     * and clearing the negotiation state.
      * A client wishing to connect would call this->operations_.connect();
      *
      * @param connection_handle The connection handle of the new connection.
@@ -177,8 +183,9 @@ protected:
 
     /**
      * @note This method overrides ble::gap::event_observer::disconnect()
-     * with the default behavior of invalidating the connection handle.
-     * A client wishing to connect would call this->operations_.disconnect();
+     * with the default behavior of invalidating the connection handle,
+     * clearing the negotiation state and, for a GATT server, the CCCDs.
+     * A client wishing to disconnect would call this->operations_.disconnect();
      *
      * @param connection_handle The connection that was disconnected.
      * @param error_code        The reason for disconnection.
@@ -226,7 +233,6 @@ private:
     using super = ble::gap::event_observer;
 
     uint16_t                        handle_;
-    ble::att::length_t              mtu_size_;
     ble::gap::operations&           operations_;
     ble::gap::connection_parameters connection_parameters_;
     negotiation_state               negotiation_state_;

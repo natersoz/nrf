@@ -1,5 +1,5 @@
 /**
- * @file test_gap_connection.cc
+ * @file unit_tests/test_gap_connection.cc
  * @copyright (c) 2026, natersoz. Distributed under the Apache 2.0 license.
  */
 
@@ -130,6 +130,69 @@ TEST(GapConnection, AcceptsConnectionParameterUpdateRequest)
     EXPECT_EQ(reply.params.supervision_timeout, requested.supervision_timeout);
     EXPECT_TRUE(operations.phy_replies.empty());
     EXPECT_TRUE(operations.length_replies.empty());
+}
+
+namespace
+{
+
+using negotiation_state = ble::gap::connection::negotiation_state;
+
+/// Counts the completion notifications.
+struct counting_notify: public negotiation_state::completion_notify
+{
+    unsigned int count = 0u;
+    void notify(reason completion_reason) override {
+        EXPECT_EQ(completion_reason, reason::complete);
+        ++count;
+    }
+};
+
+/// Records whether the negotiation timer runs.
+struct timed_negotiation_state: public negotiation_state
+{
+    bool timer_running = false;
+    void timer_start() override { timer_running = true; }
+    void timer_stop()  override { timer_running = false; }
+};
+
+} // anonymous namespace
+
+TEST(GapNegotiationState, CompletesOnceWhenTheLastUpdateClears)
+{
+    timed_negotiation_state state;
+    counting_notify         notify;
+    state.set_completion_notification(&notify);
+
+    state.set_gap_connection_parameters_pending(true);
+    state.set_gatt_mtu_exchange_pending(true);
+    EXPECT_TRUE(state.is_any_update_pending());
+    EXPECT_TRUE(state.timer_running);
+
+    state.set_gatt_mtu_exchange_pending(false);
+    EXPECT_EQ(notify.count, 0u);
+    EXPECT_TRUE(state.timer_running);           // Parameters still pending.
+
+    state.set_gap_connection_parameters_pending(false);
+    EXPECT_EQ(notify.count, 1u);
+    EXPECT_FALSE(state.is_any_update_pending());
+    EXPECT_FALSE(state.timer_running);
+
+    // Clearing what is not pending does not complete again.
+    state.set_gap_connection_parameters_pending(false);
+    state.set_phy_layer_update_pending(false);
+    EXPECT_EQ(notify.count, 1u);
+}
+
+TEST(GapNegotiationState, ClearAllDoesNotNotify)
+{
+    negotiation_state state;
+    counting_notify   notify;
+    state.set_completion_notification(&notify);
+
+    state.set_link_layer_update_pending(true);
+    state.clear_all_pending();
+    EXPECT_FALSE(state.is_any_update_pending());
+    EXPECT_EQ(notify.count, 0u);
 }
 
 TEST(GapSecurity, PairingFailureValuesAreUnique)

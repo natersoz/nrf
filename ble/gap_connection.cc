@@ -18,7 +18,7 @@ namespace gap
         (void)peer_address;
         (void)peer_address_id;
         this->set_handle(connection_handle);
-        this->get_connectable()->gap.get_negotiation_state().clear_all_pending();
+        this->negotiation_state_.clear_all_pending();
     }
 
     void connection::disconnect(uint16_t                connection_handle,
@@ -27,13 +27,14 @@ namespace gap
         (void)connection_handle;
         (void)error_code;
         this->set_handle(ble::gap::handle_invalid);
-        this->get_connectable()->gap.get_negotiation_state().clear_all_pending();
+        this->negotiation_state_.clear_all_pending();
 
         // The service container of a GATT server holds its own services. That
         // of a client holds services discovered on the peer.
-        if (this->get_connectable()->gatts.event_observer)
+        ble::profile::connectable* const connectable = this->get_connectable();
+        if (connectable and connectable->gatts.event_observer)
         {
-            this->get_connectable()->service_container.cccd_reset();
+            connectable->service_container.cccd_reset();
         }
     }
 

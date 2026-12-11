@@ -53,8 +53,18 @@ void ble_gap_connection::connect(uint16_t                    connection_handle,
     this->get_negotiation_state().set_gap_connection_parameters_pending(true);
     this->get_negotiation_state().set_gatt_mtu_exchange_pending(true);
 
-    this->operations().connection_parameter_update_request(
-        this->get_connection_handle(), this->get_connection_parameters());
+    ble::gap::operations::status const param_status =
+        this->operations().connection_parameter_update_request(
+            this->get_connection_handle(), this->get_connection_parameters());
+    if (param_status != ble::gap::operations::status::success)
+    {
+        // No update event follows a refused request; continue with the
+        // current parameters so that service discovery is not held up.
+        logger::instance().warn("connection_parameter_update_request: h: 0x%04x "
+                                "failed: %u", connection_handle,
+                                static_cast<unsigned int>(param_status));
+        this->get_negotiation_state().set_gap_connection_parameters_pending(false);
+    }
     this->exchange_mtu_request();
 
     // Encrypt the link with the stored keys of a bonded peer;
@@ -405,6 +415,14 @@ void ble_gap_connection::exchange_mtu_request()
     if (this->mtu_exchange_deferred_)
     {
         logger::instance().info("MTU exchange request deferred: busy");
+    }
+    else if (error_code != std::errc{})
+    {
+        // No response follows a refused request; continue with the minimum
+        // MTU so that service discovery is not held up.
+        logger::instance().warn("MTU exchange request failed: %d; using the minimum",
+                                static_cast<int>(error_code));
+        this->get_negotiation_state().set_gatt_mtu_exchange_pending(false);
     }
 }
 

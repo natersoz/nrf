@@ -61,80 +61,23 @@ bool connection::negotiation_state::is_phy_layer_update_pending() const
 
 void connection::negotiation_state::set_gatt_mtu_exchange_pending(bool is_pending)
 {
-    bool const updates_are_pending   = this->is_any_update_pending();
-    this->gatt_mtu_exchange_pending_ = is_pending;
-    this->set_pending_state_update(is_pending);
-
-    logger &logger = logger::instance();
-    logger.debug("set_gatt_mtu_exchange_pending: %u, any pending: %u, callback: %p",
-                 is_pending, this->is_any_update_pending(), this->completion_notification_);
-
-    // If this change in negotiation state cleared all pending updates then
-    // notify the negotiation state observer.
-    if (updates_are_pending and not this->is_any_update_pending())
-    {
-        if (this->completion_notification_)
-        {
-            this->completion_notification_->notify(completion_notify::reason::complete);
-        }
-    }
+    this->set_pending(this->gatt_mtu_exchange_pending_, is_pending, "gatt_mtu_exchange");
 }
 
 void connection::negotiation_state::set_gap_connection_parameters_pending(bool is_pending)
 {
-    bool const updates_are_pending = this->is_any_update_pending();
-    this->gap_connection_parameters_update_pending_ = is_pending;
-    this->set_pending_state_update(is_pending);
-
-    logger &logger = logger::instance();
-    logger.debug("set_gap_connection_parameters_pending: %u, any pending: %u, callback: %p",
-                 is_pending, this->is_any_update_pending(), this->completion_notification_);
-
-    if (updates_are_pending and not this->is_any_update_pending())
-    {
-        if (this->completion_notification_)
-        {
-            this->completion_notification_->notify(completion_notify::reason::complete);
-        }
-    }
+    this->set_pending(this->gap_connection_parameters_update_pending_, is_pending,
+                      "gap_connection_parameters");
 }
 
 void connection::negotiation_state::set_link_layer_update_pending(bool is_pending)
 {
-    bool const updates_are_pending   = this->is_any_update_pending();
-    this->link_layer_update_pending_ = is_pending;
-    this->set_pending_state_update(is_pending);
-
-    logger &logger = logger::instance();
-    logger.debug("set_link_layer_update_pending: %u, any pending: %u, callback: %p",
-                 is_pending, this->is_any_update_pending(), this->completion_notification_);
-
-    if (updates_are_pending and not this->is_any_update_pending())
-    {
-        if (this->completion_notification_)
-        {
-            this->completion_notification_->notify(completion_notify::reason::complete);
-        }
-    }
+    this->set_pending(this->link_layer_update_pending_, is_pending, "link_layer_update");
 }
 
 void connection::negotiation_state::set_phy_layer_update_pending(bool is_pending)
 {
-    bool const updates_are_pending  = this->is_any_update_pending();
-    this->phy_layer_update_pending_ = is_pending;
-    this->set_pending_state_update(is_pending);
-
-    logger &logger = logger::instance();
-    logger.debug("set_phy_layer_update_pending: %u, any pending: %u, callback: %p",
-                 is_pending, this->is_any_update_pending(), this->completion_notification_);
-
-    if (updates_are_pending and not this->is_any_update_pending())
-    {
-        if (this->completion_notification_)
-        {
-            this->completion_notification_->notify(completion_notify::reason::complete);
-        }
-    }
+    this->set_pending(this->phy_layer_update_pending_, is_pending, "phy_layer_update");
 }
 
 void connection::negotiation_state::set_completion_notification(completion_notify *notify)
@@ -142,17 +85,30 @@ void connection::negotiation_state::set_completion_notification(completion_notif
     this->completion_notification_ = notify;
 }
 
-void connection::negotiation_state::set_pending_state_update(bool is_pending)
+void connection::negotiation_state::set_pending(bool&       pending_flag,
+                                                bool        is_pending,
+                                                char const* name)
 {
+    bool const updates_were_pending = this->is_any_update_pending();
+    pending_flag = is_pending;
+    bool const updates_are_pending  = this->is_any_update_pending();
+
+    logger::instance().debug("set_%s_pending: %u, any pending: %u, callback: %p",
+                             name, is_pending, updates_are_pending,
+                             this->completion_notification_);
+
     if (is_pending)
     {
-        timer_start();
+        this->timer_start();
     }
-    else
+    else if (updates_were_pending and not updates_are_pending)
     {
-        if (this->is_any_update_pending())
+        // This change cleared the last pending update: stop the timer and
+        // notify the negotiation state observer.
+        this->timer_stop();
+        if (this->completion_notification_)
         {
-            timer_stop();
+            this->completion_notification_->notify(completion_notify::reason::complete);
         }
     }
 }
