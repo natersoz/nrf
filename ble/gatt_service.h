@@ -56,7 +56,7 @@ public:
      * Init the service type is primary; it can be changed later.
      */
     service():
-        decl(ble::gatt::attribute_type::primary_service, 0u),
+        decl(ble::gatt::attribute_type::primary_service, properties::read),
         uuid(),
         connectable_(nullptr)
     {
@@ -95,7 +95,7 @@ public:
     /**
      * Instantiate a BLE GATT Service.
      *
-     * @param service_uuid The 128-bit service UUID.
+     * @param service_uuid The 16-bit assigned number of the service.
      * @param attr_type must be one of:
      *        - ble::gatt::attribute_type::primary_service
      *        - ble::gatt::attribute_type::secondary_service
@@ -115,6 +115,11 @@ public:
         return this->connectable_;
     }
 
+    /**
+     * Add a characteristic to the service. Add every characteristic before
+     * the service is added to the BLE stack; later additions are not
+     * registered with it. A characteristic may belong to one service only.
+     */
     void characteristic_add(characteristic &characteristic_to_add);
 
     attribute const* find_attribute(uint16_t handle) const;

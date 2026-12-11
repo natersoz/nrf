@@ -147,3 +147,27 @@ TEST(BleService, CustomService)
     ble::gatt::service_write(os, custom_service);
     os.write("\n", 1u);
 }
+
+TEST(BleService, DeclarationToChars)
+{
+    using ble::gatt::properties;
+    uint16_t const props = properties::read | properties::write |
+                           properties::write_without_response |
+                           properties::write_with_signature |
+                           properties::write_reliable | properties::write_aux;
+    ble::gatt::declaration const decl(ble::gatt::attribute_type::characteristic, props);
+
+    // The longest conversion fits exactly, null terminated; ptr is the terminator.
+    char buffer[ble::gatt::declaration::conversion_length];
+    std::fill(std::begin(buffer), std::end(buffer), 'x');
+    std::to_chars_result const result = decl.to_chars(std::begin(buffer), std::end(buffer));
+    EXPECT_EQ(result.ec, std::errc{});
+    EXPECT_EQ(result.ptr, std::end(buffer) - 1);
+    EXPECT_EQ(*result.ptr, '\0');
+    EXPECT_STREQ(buffer, "type: 0x2803 props: 0x03ce -rw--NSRA");
+
+    // One byte short.
+    std::to_chars_result const short_result =
+        decl.to_chars(std::begin(buffer), std::end(buffer) - 1);
+    EXPECT_EQ(short_result.ec, std::errc::value_too_large);
+}

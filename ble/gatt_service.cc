@@ -10,14 +10,6 @@
 #include <algorithm>
 #include <type_traits>
 
-/**
- * @note Having difficulty implementing a single find function that performs
- * both const and non-const operations.
- *
- * When casting service::characteristic_list_type::const_iterator to
- * its non-const counterpart, error: no conversion available.
- */
-
 namespace ble
 {
 namespace gatt
@@ -25,6 +17,9 @@ namespace gatt
 
 void service::characteristic_add(characteristic &characteristic_to_add)
 {
+    // A characteristic belongs to one service; pushing a linked hook into a
+    // second list corrupts both lists.
+    ASSERT(not characteristic_to_add.hook.is_linked());
     characteristic_to_add.service_ = this;
     this->characteristic_list.push_back(characteristic_to_add);
 }

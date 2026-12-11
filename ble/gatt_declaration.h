@@ -92,12 +92,14 @@ struct properties
     /**
      * Convert properties to a string.
      * The conversion form is: "0x0000 brwniNSRA"
-     * (17 bytes including the null terminator).
+     * (at most 17 bytes including the null terminator).
      *
      * @param begin The buffer into which the conversion will take place.
      * @param end   One past the valid buffer size; i.e. begin + length.
+     *              The buffer must hold conversion_length bytes.
      *
-     * @return std::to_chars_result The conversion result
+     * @return std::to_chars_result The conversion result. ptr points to the
+     *         null terminator, one past the last character converted.
      */
     std::to_chars_result to_chars(char *begin, char *end) const;
     static constexpr size_t const conversion_length = 17u;
@@ -134,12 +136,14 @@ struct declaration
     /**
      * Convert ble::gatt::declaration to a string.
      * The conversion form is: "type: 0x0000 props: ", gatt::properties
-     * 13 + properties::conversion_length, includes null terminator.
+     * 20 + properties::conversion_length, includes null terminator.
      *
      * @param begin The buffer into which the conversion will take place.
      * @param end   One past the valid buffer size; i.e. begin + length.
+     *              The buffer must hold conversion_length bytes.
      *
-     * @return std::to_chars_result The conversion result
+     * @return std::to_chars_result The conversion result. ptr points to the
+     *         null terminator, one past the last character converted.
      */
     std::to_chars_result to_chars(char *begin, char *end) const;
     static constexpr size_t const conversion_length = 20u +

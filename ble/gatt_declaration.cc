@@ -8,6 +8,7 @@
 #include "std_error.h"
 
 #include <iterator>
+#include <type_traits>
 
 namespace ble
 {
@@ -16,7 +17,9 @@ namespace gatt
 
 std::to_chars_result properties::to_chars(char *begin, char *end) const
 {
-    if (end - begin < 6)
+    // Room for the longest conversion, including the null terminator.
+    using signed_size_t = std::make_signed<std::size_t>::type;
+    if (end - begin < static_cast<signed_size_t>(conversion_length))
     {
         return std::to_chars_result{begin, std::errc::value_too_large};
     }
@@ -25,13 +28,7 @@ std::to_chars_result properties::to_chars(char *begin, char *end) const
     *begin++ = 'x';
 
     uint16_t const props = this->get();
-    std::size_t const count = int_to_hex(begin, end - begin, props, 4u);
-    begin += count;
-
-    if (end - begin < 10)       // We need 10 more characters to complete
-    {                           // the conversion.
-        return std::to_chars_result {begin, std::errc::value_too_large};
-    }
+    begin += int_to_hex(begin, end - begin, props, 4u);
 
     *begin++ = ' ';
 
@@ -53,9 +50,9 @@ std::to_chars_result properties::to_chars(char *begin, char *end) const
     if (props & ble::gatt::properties::write_reliable)          { *begin++ = 'R'; }
     if (props & ble::gatt::properties::write_aux)               { *begin++ = 'A'; }
 
-    // If there is room, write the null terminator.
-    if (end - begin > 1) { *begin++ = 0; }
-
+    // Null terminate; like std::to_chars() ptr points to the terminator,
+    // one past the last character converted.
+    *begin = 0;
     return std::to_chars_result {begin, errc_success};
 }
 
