@@ -67,8 +67,11 @@ void event_observer::write(uint16_t            connection_handle,
 
     if (not attribute->decl.properties.is_writable())
     {
+        // The BLE stack enforces the same properties; a read-only value
+        // may be held in const storage.
         logger.warn("GATTS write(0x%04x, 0x%04x): not writeable",
                     connection_handle, attribute_handle);
+        return;
     }
 
     ble::att::length_t const written = attribute->write(

@@ -76,7 +76,12 @@ struct properties
         return prop_bits;
     }
 
-    bool is_writable()   const { return this->get() & write; }
+    /// Any form of write: Write Request or Command, signed, reliable or,
+    /// for the user description, auxiliary.
+    bool is_writable()   const {
+        return this->get() & (write | write_without_response |
+                              write_with_signature | write_reliable | write_aux);
+    }
     bool is_readable()   const { return this->get() &  read; }
     bool is_read_write() const { return this->is_readable() and
                                         this->is_writable(); }

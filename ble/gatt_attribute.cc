@@ -17,14 +17,7 @@ namespace gatt
 
 void* attribute::data_pointer()
 {
-    void *ptr = const_cast<void*>(std::as_const(*this).data_pointer());
-    if (ptr == nullptr)
-    {
-        logger::instance().warn(
-            "attribute type: 0x%04x, ptr: 0x%p, data_pointer() returns null",
-            static_cast<uint16_t>(this->decl.attribute_type), this);
-    }
-    return ptr;
+    return const_cast<void*>(std::as_const(*this).data_pointer());
 }
 
 ble::att::length_t attribute::write(ble::att::op_code   write_type,
@@ -33,37 +26,37 @@ ble::att::length_t attribute::write(ble::att::op_code   write_type,
                                     void const*         data)
 {
     (void) write_type;
-    uint8_t *dst_beg = static_cast<uint8_t*>(this->data_pointer());
-
-    if (dst_beg)
+    uint8_t* const dst = static_cast<uint8_t*>(this->data_pointer());
+    if (dst == nullptr)
     {
-        // The attribute data buffer end pointer.
-        // Writing to this location or beyond is an overflow.
-        uint8_t* const dst_end = dst_beg + this->data_length_max();
-
-        // The attribute data iter locations which data will be written based
-        // on the caller request.
-        dst_beg += offset;
-        uint8_t* const dst_last = std::min(dst_beg + length, dst_end);
-
-        // Limit copy length to what is available.
-        std::ptrdiff_t const copy_length = dst_last - dst_beg;
-        if (copy_length > 0)
-        {
-            uint8_t const* data_in = static_cast<uint8_t const*>(data);
-            std::copy(data_in, data_in + copy_length, dst_beg);
-            return static_cast<att::length_t>(copy_length);
-        }
-        else
-        {
-            logger::instance().warn("attribute::write: %d <= 0", copy_length);
-            return 0u;
-        }
+        logger::instance().warn("attribute::write(type: 0x%04x, h: 0x%04x): no data",
+                                static_cast<unsigned int>(this->decl.attribute_type),
+                                this->decl.handle);
+        return 0u;
     }
 
-    logger::instance().warn("attribute::write(0x%04x) to null",
-                            this->decl.attribute_type);
-    return 0u;
+    if (length == 0u)
+    {
+        return 0u;
+    }
+
+    // Limit the copy to the room available beyond the offset.
+    ble::att::length_t const length_max = this->data_length_max();
+    if (offset >= length_max)
+    {
+        logger::instance().warn(
+            "attribute::write(type: 0x%04x, h: 0x%04x): offset %u >= max %u",
+            static_cast<unsigned int>(this->decl.attribute_type),
+            this->decl.handle, offset, length_max);
+        return 0u;
+    }
+
+    ble::att::length_t const copy_length = std::min<ble::att::length_t>(
+        length, length_max - offset);
+
+    uint8_t const* const data_in = static_cast<uint8_t const*>(data);
+    std::copy(data_in, data_in + copy_length, dst + offset);
+    return copy_length;
 }
 
 } // namespace gatt

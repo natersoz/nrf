@@ -24,8 +24,10 @@ namespace gatt
  *   - A set of properties.
  *   - The handle of this attribute.
  *   - The attribute type, @see enum attribute_type.
- * - A uuid.
  * - Data which can be manipulated according to the properties.
+ *
+ * The UUID belongs to the characteristic or descriptor which inherits from
+ * attribute.
  */
 struct attribute
 {
@@ -58,7 +60,8 @@ struct attribute
      *
      * @return ble::att::length_t The number of octets (bytes) written.
      * @retval truncated length if data_length_max() is exceeded.
-     * @retval 0u If the operation is not permitted.
+     * @retval 0u If length is zero, the offset is at or beyond
+     *            data_length_max(), or the attribute has no data.
      */
     virtual ble::att::length_t write(ble::att::op_code    write_type,
                                      ble::att::length_t   offset,
@@ -74,8 +77,11 @@ struct attribute
     virtual void const* data_pointer() const { return nullptr; }
 
     /**
-     * Provide non-const access to the attribute data;
-     * @todo This needs to properly deal with the case where the data contained is const.
+     * Provide non-const access to the attribute data, used to write it.
+     * The const data_pointer() is cast to non-const: a writable attribute must
+     * return writable storage. A read-only attribute may return const storage,
+     * such as a string in flash; it is protected from writes by its properties,
+     * which the BLE stack and gatts::event_observer::write() enforce.
      * @note This method is non-virtual intentionally.
      */
     void* data_pointer();
@@ -83,7 +89,13 @@ struct attribute
     virtual att::length_t data_length()     const { return 0u; }
     virtual att::length_t data_length_max() const { return this->data_length(); }
 
-    bool data_length_is_variable() const {
+    /**
+     * Whether the value length may vary up to data_length_max().
+     * Read once, when the attribute is added to the BLE stack. The default
+     * compares the current length with the maximum, so an attribute whose
+     * value may be full when it is added must override this.
+     */
+    virtual bool data_length_is_variable() const {
         return this->data_length() != this->data_length_max();
     }
 

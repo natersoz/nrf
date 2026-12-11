@@ -145,8 +145,7 @@ public:
     /**
      * The value holds the samples of the most recent conversion: one sample
      * per converted channel. It is empty until the first conversion.
-     * Since data_length() differs from data_length_max() the value is
-     * variable length and a notification sends only the converted channels.
+     * A notification sends only the converted channels.
      */
     virtual att::length_t data_length() const override {
         return this->data_length_;
@@ -156,6 +155,9 @@ public:
     virtual att::length_t data_length_max() const override {
         return this->data_.size() * sizeof(sample_type);
     }
+
+    /// The value length follows the number of channels converted.
+    virtual bool data_length_is_variable() const override { return true; }
 
     /**
      * Associate an implementation of the adc_sensor_acquisition class with this

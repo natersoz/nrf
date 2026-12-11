@@ -369,6 +369,38 @@ TEST_F(CccdTest, DisconnectClearsCccds)
     EXPECT_EQ(cccd_2.written, bits{});
 }
 
+TEST_F(CccdTest, AttributeWriteIsLimitedToTheValue)
+{
+    uint8_t const data[] = {0x01u, 0x02u, 0x03u};
+
+    EXPECT_EQ(cccd_1.write(op_code::write_request, 0u, 0u, data), 0u);
+    EXPECT_EQ(cccd_1.write(op_code::write_request, 2u, 1u, data), 0u);  // At the end.
+    EXPECT_EQ(cccd_1.write(op_code::write_request, 9u, 1u, data), 0u);  // Beyond it.
+    EXPECT_EQ(cccd_1.configuration_bits, 0u);
+
+    EXPECT_EQ(cccd_1.write(op_code::write_request, 1u, 3u, data), 1u);  // Truncated.
+    EXPECT_EQ(cccd_1.configuration_bits, 0x0100u);
+    EXPECT_EQ(cccd_1.write(op_code::write_request, 0u, 3u, data), 2u);
+    EXPECT_EQ(cccd_1.configuration_bits, 0x0201u);
+}
+
+TEST_F(CccdTest, ReadOnlyAttributeIsNotWritten)
+{
+    cccd_1.decl.handle = 0x0010u;
+    cccd_2.decl.handle = 0x0020u;
+    cccd_2.decl.properties.set(ble::gatt::properties::read);
+
+    uint16_t const enable = ble::gatt::cccd::notification_enable;
+    for (uint16_t const handle : {cccd_1.decl.handle, cccd_2.decl.handle})
+    {
+        observer.write(connection_handle, handle, op_code::write_request, false,
+                       0u, sizeof(enable), &enable);
+    }
+
+    EXPECT_EQ(cccd_1.written, (bits{1u}));
+    EXPECT_EQ(cccd_2.written, bits{});
+}
+
 /// A GATT client only.
 class GattcClientTest: public GattsEventObserverTest
 {
