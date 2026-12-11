@@ -63,14 +63,19 @@ namespace ble_gap {
         authenticated_payload = 3
     }
     class gap_address["address"] {
-        <<struct>>
+        <<struct · copyable>>
         +octet_length : size_t const = 6$
         +length : size_t const = 7$
-        +type : type const
-        +octets : std::array‹uint8_t, 6› const
+        +chars_length : size_t const = 18$
+        +type : type
+        +octets : std::array‹uint8_t, 6›
+        +address()
         +address(std::array‹uint8_t, 6› const&, type)
         +address(uint8_t const*, uint8_t addr_type)
-        -msbyte(uint8_t) uint8_t
+        +operator==(address const&) : bool
+        +operator!=(address const&) : bool
+        +is_valid() bool
+        +to_chars(char* begin, char* end) std::to_chars_result
     }
     class gap_address_type["address::type : uint8_t"] {
         <<enumeration>>
@@ -78,6 +83,25 @@ namespace ble_gap {
         random_static = 0x01
         random_private_resolvable = 0x02
         random_private_non_resolvable = 0x03
+        anonymous = 0x7F
+    }
+    class gap_address_table["address_table‹N, time_type›"] {
+        -entries_ : std::array‹entry, N›
+        -count_ : size_t
+        +insert(address const&, time_type now) bool
+        +find(address const&) entry const∗
+        +clear()
+        +size() size_t
+        +capacity() size_t$
+        +begin() entry const∗
+        +end() entry const∗
+        -find_entry(address const&) entry∗
+        -least_recent(time_type now) entry∗
+    }
+    class gap_address_table_entry["address_table::entry"] {
+        <<struct · copyable>>
+        +address : address
+        +time : time_type
     }
     class gap_connection_parameters["connection_parameters"] {
         <<struct · copyable>>
@@ -146,15 +170,16 @@ namespace ble_gap {
         +interval : uint16_t
         +interval_msec(uint32_t) uint16_t$
         +advertising(uint16_t interval)
-        +start()*
-        +stop()*
+        +start() std::errc*
+        +stop() std::errc*
     }
     class gap_scanning["scanning"] {
         <<abstract>>
-        +repsonse_max_length : att::length_t const = 31$
+        +response_max_length : att::length_t const = 31$
         +scan_parameters : scan_parameters
         +scanning(scan_parameters const&)
         +start() std::errc*
+        +resume() std::errc*
         +stop() std::errc*
         +connect(address const&, connection_parameters const&) std::errc*
     }
@@ -166,6 +191,7 @@ namespace ble_gap {
         +connection_parameter_update_request(conn_handle, connection_parameters const&) status*
         +link_layer_length_update_request(...) status*
         +phy_update_request(conn_handle, phy_layer_parameters rx, phy_layer_parameters tx) status*
+        +connection_secure(conn_handle) status*
         +pairing_request(conn_handle, bool create_bond, security::pairing_request const&) status*
         +pairing_response(conn_handle, bool create_bond, security::pairing_response const&) status*
         +security_authentication_key_response(conn_handle, uint8_t key_type, uint8_t* key_data) status*
@@ -181,6 +207,7 @@ namespace ble_gap {
         no_authentication_resource
         busy
         no_ble_slots
+        storage_full
         unimplemented
         unknown_error
     }
@@ -219,7 +246,7 @@ namespace ble_gap {
         +log_level : logger::level
         +event_logger()
         +event_logger(logger::level)
-        ‥ overrides every event_observer callback ‥
+        ‥ overrides every event_observer callback but advertising_report ‥
     }
     class gap_connection["connection"] {
         -handle_ : uint16_t
@@ -241,6 +268,7 @@ namespace ble_gap {
         #disconnect(conn_handle, hci::error_code) «override»
         #phy_update_request(...) «override»
         #link_layer_update_request(...) «override»
+        #connection_parameter_update_request(conn_handle, connection_parameters const&) «override»
     }
     class gap_negotiation_state["connection::negotiation_state"] {
         -gatt_mtu_exchange_pending_ : bool
@@ -285,6 +313,7 @@ namespace ble_gap {
         +central_connection(operations&, scanning&, connection_parameters const&)
         +scanning() scanning&
         #disconnect(...) «override» : restarts scanning
+        #timeout_expiration(...) «override» : restarts scanning
         +get_role() «override»
     }
 }
@@ -385,6 +414,8 @@ namespace ble_gap_security {
 }
 
 gap_address -- gap_address_type : nested
+gap_address_table -- gap_address_table_entry : nested
+gap_address_table_entry *-- gap_address
 gap_advertising_data -- gap_advertising_data_iterator : nested
 gap_advertising_data -- gap_advertising_data_container : nested
 ext_less_than_comparable <|-- gap_advertising_data_iterator

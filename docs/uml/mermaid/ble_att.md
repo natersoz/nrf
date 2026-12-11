@@ -91,6 +91,7 @@ namespace ble_att {
         handle_value_notification = 0x1b
         handle_value_indication = 0x1d
         handle_value_confirmation = 0x1e
+        write_execute_cancel = 0xff
     }
     class att_uuid["uuid"] {
         <<struct>>
@@ -319,6 +320,7 @@ namespace ble_common {
         +~event_observer()*
         +memory_request(conn_handle, memory_type, size_t length, uint16_t alignment)
         +memory_release(conn_handle, memory_type, void* address, size_t length)
+        ‥ default replies with no memory: the application handles queued writes ‥
     }
 }
 

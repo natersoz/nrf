@@ -33,10 +33,11 @@ namespace nordic {
         ‥ gap::operations overrides ‥
     }
     class nrd_ble_gap_advertising["ble_gap_advertising"] {
+        +interval_default : uint16_t const = 100 msec$
         -advertising_handle_ : uint8_t
-        +ble_gap_advertising(uint16_t interval)
-        +start() «override»
-        +stop() «override»
+        +ble_gap_advertising(uint16_t interval = interval_unspecified)
+        +start() std::errc «override»
+        +stop() std::errc «override»
     }
     class nrd_gap_advertising_params_t["gap_advertising_params_t"] {
         <<struct · copyable>>
@@ -45,8 +46,9 @@ namespace nordic {
         +gap_advertising_params_t(uint16_t interval)
     }
     class nrd_ble_gap_scanning["ble_gap_scanning"] {
+        +connect_timeout : uint16_t const = 500$
         -scan_parameters_ : ble_gap_scan_parameters
-        -response_data_ : uint8_t[repsonse_max_length]
+        -response_data_ : uint8_t[response_max_length]
         -nordic_response_data_ : ble_data_t
         +ble_gap_scanning()
         +ble_gap_scanning(uint16_t interval, uint16_t window)
@@ -73,55 +75,9 @@ namespace nordic {
     class nrd_ble_gattc_operations["ble_gattc_operations"] {
         -mtu_size_requested_ : att::length_t
         ‥ gattc::operations overrides ‥
-        +preload_custom_uuid(att::uuid const&) std::errc
     }
     class nrd_ble_gatts_operations["ble_gatts_operations"] {
         ‥ gatts::operations overrides ‥
-    }
-    class nrd_req_observer["req_observer"] {
-        <<interface>>
-        -hook_ : list_member_hook
-        -observable_ : req_observable volatile∗
-        +notify(nrf_sdh_req_evt_t) bool*
-        +is_attached() bool
-    }
-    class nrd_req_observable["req_observable"] {
-        <<singleton>>
-        -observer_list_ : observer_list
-        +instance() req_observable&$
-        +attach(req_observer&)
-        +detach(req_observer&)
-        +notify(nrf_sdh_req_evt_t) bool
-    }
-    class nrd_soc_observer["soc_observer"] {
-        <<interface>>
-        -hook_ : list_member_hook
-        -observable_ : soc_observable volatile∗
-        +notify(NRF_SOC_EVTS)*
-        +is_attached() bool
-    }
-    class nrd_soc_observable["soc_observable"] {
-        <<singleton>>
-        -observer_list_ : observer_list
-        +instance() soc_observable&$
-        +attach(soc_observer&)
-        +detach(soc_observer&)
-        +notify(NRF_SOC_EVTS)
-    }
-    class nrd_state_observer["state_observer"] {
-        <<interface>>
-        -hook_ : list_member_hook
-        -observable_ : state_observable volatile∗
-        +notify(nrf_sdh_state_evt_t)*
-        +is_attached() bool
-    }
-    class nrd_state_observable["state_observable"] {
-        <<singleton>>
-        -observer_list_ : observer_list
-        +instance() state_observable&$
-        +attach(state_observer&)
-        +detach(state_observer&)
-        +notify(nrf_sdh_state_evt_t)
     }
     class nrd_saadc_aliases["SAADC aliases"] {
         <<typedef>>
@@ -138,9 +94,6 @@ ext_ble_gap_adv_params_t <|-- nrd_gap_advertising_params_t
 nrd_ble_gap_scanning *-- nrd_ble_gap_scan_parameters
 ext_ble_gap_scan_params_t <|-- nrd_ble_gap_scan_parameters
 ext_ble_gap_addr_t <|-- nrd_ble_gap_address
-nrd_req_observable o-- "*" nrd_req_observer
-nrd_soc_observable o-- "*" nrd_soc_observer
-nrd_state_observable o-- "*" nrd_state_observer
 
 classDef external fill:#eeeeee,stroke:#999999,color:#666666
 cssClass "ext_ble_gap_addr_t,ext_ble_gap_scan_params_t,ext_ble_gap_adv_params_t" external

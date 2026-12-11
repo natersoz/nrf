@@ -118,6 +118,7 @@ package "ble::att" {
         handle_value_notification = 0x1b
         handle_value_indication = 0x1d
         handle_value_confirmation = 0x1e
+        write_execute_cancel = 0xff
     }
 
     struct "uuid" as att_uuid {
@@ -322,6 +323,7 @@ package "ble::common" {
         +{abstract} ~event_observer()
         +memory_request(conn_handle, memory_type, size_t length, uint16_t alignment)
         +memory_release(conn_handle, memory_type, void* address, size_t length)
+        .. default replies with no memory: the application handles queued writes ..
     }
 }
 
@@ -397,21 +399,46 @@ package "ble::gap" {
         authenticated_payload = 3
     }
 
-    struct "address" as gap_address {
+    struct "address" as gap_address <<copyable>> {
         {static} +octet_length : size_t const = 6
         {static} +length : size_t const = 7
-        +type : type const
-        +octets : std::array<uint8_t, 6> const
+        {static} +chars_length : size_t const = 18
+        +type : type
+        +octets : std::array<uint8_t, 6>
         --
+        +address()
         +address(std::array<uint8_t, 6> const&, type)
         +address(uint8_t const*, uint8_t addr_type)
-        -msbyte(uint8_t) : uint8_t
+        +operator==(address const&) : bool
+        +operator!=(address const&) : bool
+        +is_valid() : bool
+        +to_chars(char* begin, char* end) : std::to_chars_result
     }
     enum "address::type : uint8_t" as gap_address_type {
         public_device = 0x00
         random_static = 0x01
         random_private_resolvable = 0x02
         random_private_non_resolvable = 0x03
+        anonymous = 0x7F
+    }
+
+    class "address_table<N, time_type>" as gap_address_table {
+        -entries_ : std::array<entry, N>
+        -count_ : size_t
+        --
+        +insert(address const&, time_type now) : bool
+        +find(address const&) : entry const*
+        +clear()
+        +size() : size_t
+        {static} +capacity() : size_t
+        +begin() : entry const*
+        +end() : entry const*
+        -find_entry(address const&) : entry*
+        -least_recent(time_type now) : entry*
+    }
+    struct "address_table::entry" as gap_address_table_entry <<copyable>> {
+        +address : address
+        +time : time_type
     }
 
     struct "connection_parameters" as gap_connection_parameters <<copyable>> {
@@ -485,16 +512,17 @@ package "ble::gap" {
         --
         {static} +interval_msec(uint32_t) : uint16_t
         +advertising(uint16_t interval)
-        +{abstract} start()
-        +{abstract} stop()
+        +{abstract} start() : std::errc
+        +{abstract} stop() : std::errc
     }
 
     abstract class "scanning" as gap_scanning {
-        {static} +repsonse_max_length : att::length_t const = 31
+        {static} +response_max_length : att::length_t const = 31
         +scan_parameters : scan_parameters
         --
         +scanning(scan_parameters const&)
         +{abstract} start() : std::errc
+        +{abstract} resume() : std::errc
         +{abstract} stop() : std::errc
         +{abstract} connect(address const&, connection_parameters const&) : std::errc
     }
@@ -506,6 +534,7 @@ package "ble::gap" {
         +{abstract} connection_parameter_update_request(conn_handle, connection_parameters const&) : status
         +{abstract} link_layer_length_update_request(...) : status
         +{abstract} phy_update_request(conn_handle, phy_layer_parameters rx, phy_layer_parameters tx) : status
+        +{abstract} connection_secure(conn_handle) : status
         +{abstract} pairing_request(conn_handle, bool create_bond, security::pairing_request const&) : status
         +{abstract} pairing_response(conn_handle, bool create_bond, security::pairing_response const&) : status
         +{abstract} security_authentication_key_response(conn_handle, uint8_t key_type, uint8_t* key_data) : status
@@ -520,6 +549,7 @@ package "ble::gap" {
         no_authentication_resource
         busy
         no_ble_slots
+        storage_full
         unimplemented
         unknown_error
     }
@@ -564,7 +594,7 @@ package "ble::gap" {
         --
         +event_logger()
         +event_logger(logger::level)
-        .. overrides every event_observer callback ..
+        .. overrides every event_observer callback but advertising_report ..
     }
 
     class "connection" as gap_connection {
@@ -588,6 +618,7 @@ package "ble::gap" {
         #disconnect(conn_handle, hci::error_code) <<override>>
         #phy_update_request(...) <<override>>
         #link_layer_update_request(...) <<override>>
+        #connection_parameter_update_request(conn_handle, connection_parameters const&) <<override>>
     }
     class "connection::negotiation_state" as gap_negotiation_state {
         -gatt_mtu_exchange_pending_ : bool
@@ -634,6 +665,7 @@ package "ble::gap" {
         +central_connection(operations&, scanning&, connection_parameters const&)
         +scanning() : scanning&
         #disconnect(...) <<override>> : restarts scanning
+        #timeout_expiration(...) <<override>> : restarts scanning
         +get_role() <<override>>
     }
 }
@@ -1313,7 +1345,11 @@ package "ble::service::custom" {
         +cccd : adc_samples_cccd<sample_type, channel_count>
         -adc_sensor_acq_ : adc_sensor_acquisition<sample_type>*
         -data_ : std::array<sample_type, channel_count>
+        -data_length_ : att::length_t
         --
+        +data_pointer() : void const* <<override>>
+        +data_length() : att::length_t <<override>>
+        +data_length_max() : att::length_t <<override>>
         +set_adc_sensor_acq(adc_sensor_acquisition<sample_type>&)
         +adc_sensor_acq() : adc_sensor_acquisition<sample_type>*
         +sample_conversion_complete(sample_type const*, uint16_t length)
@@ -1348,11 +1384,12 @@ package "nordic" {
         .. gap::operations overrides ..
     }
     class "ble_gap_advertising" as nrd_ble_gap_advertising {
+        {static} +interval_default : uint16_t const = 100 msec
         -advertising_handle_ : uint8_t
         --
-        +ble_gap_advertising(uint16_t interval)
-        +start() <<override>>
-        +stop() <<override>>
+        +ble_gap_advertising(uint16_t interval = interval_unspecified)
+        +start() : std::errc <<override>>
+        +stop() : std::errc <<override>>
     }
     struct "gap_advertising_params_t" as nrd_gap_advertising_params_t <<copyable>> {
         {static} +interval_unspecified : uint16_t const = 0xFFFF
@@ -1361,8 +1398,9 @@ package "nordic" {
         +gap_advertising_params_t(uint16_t interval)
     }
     class "ble_gap_scanning" as nrd_ble_gap_scanning {
+        {static} +connect_timeout : uint16_t const = 500
         -scan_parameters_ : ble_gap_scan_parameters
-        -response_data_ : uint8_t[repsonse_max_length]
+        -response_data_ : uint8_t[response_max_length]
         -nordic_response_data_ : ble_data_t
         --
         +ble_gap_scanning()
@@ -1391,56 +1429,9 @@ package "nordic" {
         -mtu_size_requested_ : att::length_t
         --
         .. gattc::operations overrides ..
-        +preload_custom_uuid(att::uuid const&) : std::errc
     }
     class "ble_gatts_operations" as nrd_ble_gatts_operations {
         .. gatts::operations overrides ..
-    }
-
-    interface "req_observer" as nrd_req_observer {
-        -hook_ : list_member_hook
-        -observable_ : req_observable volatile*
-        --
-        +{abstract} notify(nrf_sdh_req_evt_t) : bool
-        +is_attached() : bool
-    }
-    class "req_observable" as nrd_req_observable <<singleton>> {
-        -observer_list_ : observer_list
-        --
-        {static} +instance() : req_observable&
-        +attach(req_observer&)
-        +detach(req_observer&)
-        +notify(nrf_sdh_req_evt_t) : bool
-    }
-    interface "soc_observer" as nrd_soc_observer {
-        -hook_ : list_member_hook
-        -observable_ : soc_observable volatile*
-        --
-        +{abstract} notify(NRF_SOC_EVTS)
-        +is_attached() : bool
-    }
-    class "soc_observable" as nrd_soc_observable <<singleton>> {
-        -observer_list_ : observer_list
-        --
-        {static} +instance() : soc_observable&
-        +attach(soc_observer&)
-        +detach(soc_observer&)
-        +notify(NRF_SOC_EVTS)
-    }
-    interface "state_observer" as nrd_state_observer {
-        -hook_ : list_member_hook
-        -observable_ : state_observable volatile*
-        --
-        +{abstract} notify(nrf_sdh_state_evt_t)
-        +is_attached() : bool
-    }
-    class "state_observable" as nrd_state_observable <<singleton>> {
-        -observer_list_ : observer_list
-        --
-        {static} +instance() : state_observable&
-        +attach(state_observer&)
-        +detach(state_observer&)
-        +notify(nrf_sdh_state_evt_t)
     }
 
     class "SAADC aliases" as nrd_saadc_aliases <<typedef>> {
@@ -1472,6 +1463,8 @@ common_event_observer ..> common_memory_type
 
 ' ---- ble::gap ----
 gap_address +-- gap_address_type
+gap_address_table +-- gap_address_table_entry
+gap_address_table_entry *-- gap_address
 gap_advertising_data +-- gap_advertising_data_iterator
 gap_advertising_data +-- gap_advertising_data_container
 ext_less_than_comparable <|-- gap_advertising_data_iterator
@@ -1661,10 +1654,6 @@ nrd_ble_gap_address ..> gap_address
 gattc_discovery_operations <|.. nrd_ble_gattc_discovery_operations
 gattc_operations <|-- nrd_ble_gattc_operations
 gatts_operations <|-- nrd_ble_gatts_operations
-
-nrd_req_observable o-- "*" nrd_req_observer
-nrd_soc_observable o-- "*" nrd_soc_observer
-nrd_state_observable o-- "*" nrd_state_observer
 
 nrd_saadc_aliases ..> cust_adc_sensor_acquisition : <<bind>>
 nrd_saadc_aliases ..> cust_adc_samples_characteristic : <<bind>>

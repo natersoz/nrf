@@ -192,6 +192,10 @@ namespace ble_service_custom {
         +cccd : adc_samples_cccd‹sample_type, channel_count›
         -adc_sensor_acq_ : adc_sensor_acquisition‹sample_type›∗
         -data_ : std::array‹sample_type, channel_count›
+        -data_length_ : att::length_t
+        +data_pointer() void const* «override»
+        +data_length() att::length_t «override»
+        +data_length_max() att::length_t «override»
         +set_adc_sensor_acq(adc_sensor_acquisition‹sample_type›&)
         +adc_sensor_acq() adc_sensor_acquisition‹sample_type›∗
         +sample_conversion_complete(sample_type const*, uint16_t length)
