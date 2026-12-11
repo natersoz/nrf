@@ -148,16 +148,12 @@ Notes:
         NRF_SDH_EVT_ENABLE_REQUEST,     //!< Request to enable the SoftDevice.
         NRF_SDH_EVT_DISABLE_REQUEST,    //!< Request to disable the SoftDevice.
 
-+ Within the class structure of this code base these events can be observered
-  through the use of classes:
-
-        | file                      |   class                  |
-        |---------------------------|--------------------------|
-        | nordic_req_observable.h   | nordic::req_observable   |
-        | nordic_req_observer.h     | nordic::req_observer     |
-
-+ An observer of these events can block a softdevice state change;
-  effectively denying the state change request.
++ Observers register with the SDK macro `NRF_SDH_REQUEST_OBSERVER()`; e.g. the
+  SDK's flash storage `nrf_fstorage_sd.c` holds off a disable while a flash
+  operation is pending.
++ An observer which is not ready returns false. The state change is not
+  denied, it is deferred: the observer must later call
+  `nrf_sdh_request_continue()` to resume it.
 
 #### `.sdh_state_observers`
 
@@ -174,13 +170,10 @@ Notes:
         NRF_SDH_EVT_STATE_DISABLE_PREPARE,  //!< SoftDevice is going to be disabled.
         NRF_SDH_EVT_STATE_DISABLED,         //!< SoftDevice is disabled.
 
-+ Within the class structure of this code base these events can be observered
-  through the use of classes:
-
-        | file                      |   class                  |
-        |---------------------------|--------------------------|
-        | nordic_state_observable.h | nordic::state_observable |
-        | nordic_state_observer.h   | nordic::state_observer   |
++ Observers register with the SDK macro `NRF_SDH_STATE_OBSERVER()`; e.g. the
+  SDK's flash storage `nrf_fstorage_sd.c`.
++ Both request and state observers are called from the context which calls
+  `nrf_sdh_enable_request()` or `nrf_sdh_disable_request()`; here, main.
 
 
 #### `.sdh_stack_observers`
