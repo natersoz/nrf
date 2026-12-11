@@ -11,6 +11,7 @@
 #include <nrf_sdh_soc.h>
 #include <nrf_soc.h>
 
+#include "ble/nordic_ble_event_strings.h"
 #include "section_macros.h"
 #include "logger.h"
 #include "project_assert.h"
@@ -41,7 +42,9 @@ static void nordic_soc_stack_event_handler(void* context)
 
     while ((event_result = sd_evt_get(&event_id)) == NRF_SUCCESS)
     {
-        logger::instance().debug("Nordic SoC event: 0x%02x", event_id);
+        logger::instance().debug("Nordic SoC event: 0x%02x %s", event_id,
+                                 nordic::nrf_soc_event_string(
+                                     static_cast<enum NRF_SOC_EVTS>(event_id)));
 
         for (auto const* observer = observers_begin;
              observer < observers_end; ++observer)

@@ -9,9 +9,8 @@
 #include <ble_gatts.h>
 #include <ble_gattc.h>
 
-// A really cheezy macro that converts a case statement enum-ish type
-// into a string literal return value
-#define CASE_STR(item)      case item: return #item;
+// Expand an enum value into a case label which returns its name.
+#define CASE_STR(item)      case item: return #item
 
 namespace nordic
 {
@@ -22,7 +21,7 @@ char const* ble_event_string(enum BLE_COMMON_EVTS ble_event)
     {
         CASE_STR(BLE_EVT_USER_MEM_REQUEST);
         CASE_STR(BLE_EVT_USER_MEM_RELEASE);
-        default:    return "BLE_EVT_INVALID";
+        default:    return "BLE_EVT_UNKNOWN";
     }
 }
 
@@ -53,7 +52,7 @@ char const* ble_gap_event_string(enum BLE_GAP_EVTS ble_gap_event)
         CASE_STR(BLE_GAP_EVT_DATA_LENGTH_UPDATE);
         CASE_STR(BLE_GAP_EVT_QOS_CHANNEL_SURVEY_REPORT);
         CASE_STR(BLE_GAP_EVT_ADV_SET_TERMINATED);
-        default:    return "BLE_GAP_EVT_INVALID";
+        default:    return "BLE_GAP_EVT_UNKNOWN";
     }
 }
 
@@ -69,7 +68,7 @@ char const* ble_gatts_event_string(enum BLE_GATTS_EVTS ble_gatts_event)
         CASE_STR(BLE_GATTS_EVT_EXCHANGE_MTU_REQUEST);
         CASE_STR(BLE_GATTS_EVT_TIMEOUT);
         CASE_STR(BLE_GATTS_EVT_HVN_TX_COMPLETE);
-        default:    return "BLE_GATTS_EVT_INVALID";
+        default:    return "BLE_GATTS_EVT_UNKNOWN";
     }
 }
 
@@ -90,7 +89,7 @@ char const* ble_gattc_event_string(enum BLE_GATTC_EVTS ble_gattc_event)
         CASE_STR(BLE_GATTC_EVT_EXCHANGE_MTU_RSP);
         CASE_STR(BLE_GATTC_EVT_TIMEOUT);
         CASE_STR(BLE_GATTC_EVT_WRITE_CMD_TX_COMPLETE);
-        default:    return "BLE_GATTC_EVT_INVALID";
+        default:    return "BLE_GATTC_EVT_UNKNOWN";
     }
 }
 
@@ -106,7 +105,7 @@ char const* ble_l2cap_event_string(enum BLE_L2CAP_EVTS ble_l2cap_event)
         CASE_STR(BLE_L2CAP_EVT_CH_CREDIT);
         CASE_STR(BLE_L2CAP_EVT_CH_RX);
         CASE_STR(BLE_L2CAP_EVT_CH_TX);
-        default:    return "BLE_L2CAP_EVT_INVALID";
+        default:    return "BLE_L2CAP_EVT_UNKNOWN";
     }
 }
 
@@ -123,8 +122,7 @@ char const* nrf_soc_event_string(enum NRF_SOC_EVTS nrf_soc_event)
         CASE_STR(NRF_EVT_RADIO_SIGNAL_CALLBACK_INVALID_RETURN);
         CASE_STR(NRF_EVT_RADIO_SESSION_IDLE);
         CASE_STR(NRF_EVT_RADIO_SESSION_CLOSED);
-        CASE_STR(NRF_EVT_NUMBER_OF_EVTS);
-        default:    return "NRF_SOC_EVT_INVALID";
+        default:    return "NRF_SOC_EVT_UNKNOWN";
     }
 }
 
@@ -154,10 +152,18 @@ char const* event_string(uint16_t nordic_event)
         auto const ble_gatts_event = static_cast<BLE_GATTS_EVTS>(nordic_event);
         return nordic::ble_gatts_event_string(ble_gatts_event);
     }
+    else if ((nordic_event >= BLE_L2CAP_EVT_BASE) and
+             (nordic_event <= BLE_L2CAP_EVT_LAST))
+    {
+        auto const ble_l2cap_event = static_cast<BLE_L2CAP_EVTS>(nordic_event);
+        return nordic::ble_l2cap_event_string(ble_l2cap_event);
+    }
     else
     {
-        return "NORDIC_INVALID_EVENT";
+        return "NORDIC_BLE_EVT_UNKNOWN";
     }
 }
+
+#undef CASE_STR
 
 } // namespace nordic
