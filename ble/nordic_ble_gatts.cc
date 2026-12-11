@@ -342,16 +342,13 @@ static uint32_t gatts_characteristic_add(uint16_t service_handle,
                                                 ble::gatt::properties::indicate));
     bool const has_sccd = bool(property_bits & ble::gatt::properties::broadcast);
 
-    if (has_cccd != (cccd != nullptr))
+    if ((has_cccd != (cccd != nullptr)) or (has_sccd != (sccd != nullptr)))
     {
-        logger.warn("characteristic 0x%04x: properties: 0x%04x, cccd: %u",
-                    characteristic.uuid.get_u16(), property_bits, cccd != nullptr);
-    }
-
-    if (has_sccd != (sccd != nullptr))
-    {
-        logger.warn("characteristic 0x%04x: properties: 0x%04x, sccd: %u",
-                    characteristic.uuid.get_u16(), property_bits, sccd != nullptr);
+        char uuid_char_buffer[ble::att::uuid::conversion_length];
+        characteristic.uuid.to_chars(std::begin(uuid_char_buffer), std::end(uuid_char_buffer));
+        logger.warn("characteristic %s: properties: 0x%04x, cccd: %u, sccd: %u",
+                    uuid_char_buffer, property_bits,
+                    cccd != nullptr, sccd != nullptr);
     }
 
     // If not specified, the permissions of these descriptors are derived from
@@ -523,6 +520,17 @@ static uint32_t nordic_add_gap_service(ble::gatt::service const& service)
 
         ble::gatt::characteristic const& node =
             static_cast<ble::gatt::characteristic const&>(attr_node);
+
+        // The GAP service holds only 16-bit Bluetooth assigned characteristics.
+        if (not (node.uuid.is_ble() and (node.uuid.get_u32() <= UINT16_MAX)))
+        {
+            char uuid_char_buffer[ble::att::uuid::conversion_length];
+            node.uuid.to_chars(std::begin(uuid_char_buffer), std::end(uuid_char_buffer));
+            logger.warn("GAP service: characteristic %s ignored: not 16-bit",
+                        uuid_char_buffer);
+            continue;
+        }
+
         auto const uuid = static_cast<ble::gatt::characteristic_type>(node.uuid.get_u16());
         switch(uuid)
         {

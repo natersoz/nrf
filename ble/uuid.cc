@@ -1,11 +1,12 @@
 /**
- * @file uuid.cc
+ * @file ble/uuid.cc
  * @copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
  */
 
 #include "ble/uuid.h"
 #include "int_to_string.h"
-#include <array>
+#include "std_error.h"
+
 #include <type_traits>
 
 namespace ble
@@ -51,114 +52,28 @@ uuid::uuid(uint32_t uuid_32):
 {
 }
 
-
 uuid::uuid(ble::gatt::attribute_type attr_type):
-    boost::uuids::uuid {{
-        static_cast<uint8_t>(static_cast<uint32_t>(attr_type) >> 24u),
-        static_cast<uint8_t>(static_cast<uint32_t>(attr_type) >> 16u),
-        static_cast<uint8_t>(static_cast<uint32_t>(attr_type) >>  8u),
-        static_cast<uint8_t>(static_cast<uint32_t>(attr_type) >>  0u),
-        base.data[base_offset +  0u],
-        base.data[base_offset +  1u],
-        base.data[base_offset +  2u],
-        base.data[base_offset +  3u],
-        base.data[base_offset +  4u],
-        base.data[base_offset +  5u],
-        base.data[base_offset +  6u],
-        base.data[base_offset +  7u],
-        base.data[base_offset +  8u],
-        base.data[base_offset +  9u],
-        base.data[base_offset + 10u],
-        base.data[base_offset + 11u],
-    }}
+    uuid(static_cast<uint32_t>(attr_type))
 {
 }
 
 uuid::uuid(ble::gatt::descriptor_type descriptor_type):
-    boost::uuids::uuid {{
-        static_cast<uint8_t>(static_cast<uint32_t>(descriptor_type) >> 24u),
-        static_cast<uint8_t>(static_cast<uint32_t>(descriptor_type) >> 16u),
-        static_cast<uint8_t>(static_cast<uint32_t>(descriptor_type) >>  8u),
-        static_cast<uint8_t>(static_cast<uint32_t>(descriptor_type) >>  0u),
-        base.data[base_offset +  0u],
-        base.data[base_offset +  1u],
-        base.data[base_offset +  2u],
-        base.data[base_offset +  3u],
-        base.data[base_offset +  4u],
-        base.data[base_offset +  5u],
-        base.data[base_offset +  6u],
-        base.data[base_offset +  7u],
-        base.data[base_offset +  8u],
-        base.data[base_offset +  9u],
-        base.data[base_offset + 10u],
-        base.data[base_offset + 11u],
-    }}
+    uuid(static_cast<uint32_t>(descriptor_type))
 {
 }
 
 uuid::uuid(ble::gatt::characteristic_type characteristic_type):
-    boost::uuids::uuid {{
-        static_cast<uint8_t>(static_cast<uint32_t>(characteristic_type) >> 24u),
-        static_cast<uint8_t>(static_cast<uint32_t>(characteristic_type) >> 16u),
-        static_cast<uint8_t>(static_cast<uint32_t>(characteristic_type) >>  8u),
-        static_cast<uint8_t>(static_cast<uint32_t>(characteristic_type) >>  0u),
-        base.data[base_offset +  0u],
-        base.data[base_offset +  1u],
-        base.data[base_offset +  2u],
-        base.data[base_offset +  3u],
-        base.data[base_offset +  4u],
-        base.data[base_offset +  5u],
-        base.data[base_offset +  6u],
-        base.data[base_offset +  7u],
-        base.data[base_offset +  8u],
-        base.data[base_offset +  9u],
-        base.data[base_offset + 10u],
-        base.data[base_offset + 11u],
-    }}
+    uuid(static_cast<uint32_t>(characteristic_type))
 {
 }
 
 uuid::uuid(ble::gatt::service_type service_type):
-    boost::uuids::uuid {{
-        static_cast<uint8_t>(static_cast<uint32_t>(service_type) >> 24u),
-        static_cast<uint8_t>(static_cast<uint32_t>(service_type) >> 16u),
-        static_cast<uint8_t>(static_cast<uint32_t>(service_type) >>  8u),
-        static_cast<uint8_t>(static_cast<uint32_t>(service_type) >>  0u),
-        base.data[base_offset +  0u],
-        base.data[base_offset +  1u],
-        base.data[base_offset +  2u],
-        base.data[base_offset +  3u],
-        base.data[base_offset +  4u],
-        base.data[base_offset +  5u],
-        base.data[base_offset +  6u],
-        base.data[base_offset +  7u],
-        base.data[base_offset +  8u],
-        base.data[base_offset +  9u],
-        base.data[base_offset + 10u],
-        base.data[base_offset + 11u],
-    }}
+    uuid(static_cast<uint32_t>(service_type))
 {
 }
 
 uuid::uuid(ble::gatt::units_type units_type):
-    boost::uuids::uuid {{
-        static_cast<uint8_t>(static_cast<uint32_t>(units_type) >> 24u),
-        static_cast<uint8_t>(static_cast<uint32_t>(units_type) >> 16u),
-        static_cast<uint8_t>(static_cast<uint32_t>(units_type) >>  8u),
-        static_cast<uint8_t>(static_cast<uint32_t>(units_type) >>  0u),
-        base.data[base_offset +  0u],
-        base.data[base_offset +  1u],
-        base.data[base_offset +  2u],
-        base.data[base_offset +  3u],
-        base.data[base_offset +  4u],
-        base.data[base_offset +  5u],
-        base.data[base_offset +  6u],
-        base.data[base_offset +  7u],
-        base.data[base_offset +  8u],
-        base.data[base_offset +  9u],
-        base.data[base_offset + 10u],
-        base.data[base_offset + 11u],
-    }}
+    uuid(static_cast<uint32_t>(units_type))
 {
 }
 
@@ -229,14 +144,9 @@ static void byte_conv(char *out_ptr, uint8_t const *data_ptr, size_t length)
 std::to_chars_result uuid::to_chars(char *begin, char *end) const
 {
     using signed_size_t = std::make_signed<size_t>::type;
-    std::to_chars_result result;
-
-    ptrdiff_t buffer_length = end - begin;
-    if (buffer_length < static_cast<signed_size_t>(conversion_length))
+    if (end - begin < static_cast<signed_size_t>(conversion_length))
     {
-        result.ec = std::errc::value_too_large;
-        result.ptr = begin;
-        return result;
+        return std::to_chars_result{begin, std::errc::value_too_large};
     }
 
     // The form is: "00000000-0000-1000-8000-00805F9B34FB"
@@ -252,9 +162,9 @@ std::to_chars_result uuid::to_chars(char *begin, char *end) const
         *out_ptr++ = '-';
     }
 
-    *(--out_ptr) = 0u;
-    result.ptr = out_ptr;
-    return result;
+    // Replace the trailing hyphen with the null terminator.
+    *(--out_ptr) = 0;
+    return std::to_chars_result{out_ptr, errc_success};
 }
 
 } // namespace att

@@ -133,3 +133,20 @@ TEST(UUID, BLE_base)
         generate("00002902-0000-1000-8000-00805f9b34fc")).is_ble());
     EXPECT_FALSE(ble::att::uuid().is_ble());
 }
+
+TEST(UUID, ToCharsResult)
+{
+    ble::att::uuid const uuid_16(0x2a19u);
+
+    char buffer[ble::att::uuid::conversion_length];
+    std::to_chars_result const result = uuid_16.to_chars(std::begin(buffer), std::end(buffer));
+    EXPECT_EQ(result.ec, std::errc{});
+    EXPECT_EQ(result.ptr, std::end(buffer) - 1);
+    EXPECT_EQ(*result.ptr, '\0');
+    EXPECT_STREQ(buffer, "00002a19-0000-1000-8000-00805f9b34fb");
+
+    std::to_chars_result const short_result =
+        uuid_16.to_chars(std::begin(buffer), std::end(buffer) - 1);
+    EXPECT_EQ(short_result.ec, std::errc::value_too_large);
+    EXPECT_EQ(short_result.ptr, std::begin(buffer));
+}

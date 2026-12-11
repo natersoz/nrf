@@ -1,5 +1,5 @@
 /**
- * @file uuid.h
+ * @file ble/uuid.h
  * @copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
  */
 
@@ -18,7 +18,7 @@ namespace att
 {
 
 /**
- * @struct ble::uuid
+ * @struct ble::att::uuid
  * The bluetooth base UUID:
  * 00000000-0000-1000-8000-00805F9B34FB
  *
@@ -27,13 +27,8 @@ namespace att
  * 00002A01-0000-1000-8000-00805F9B34FB
  * @note UUIDs are generally encoded in big-endian order.
  *       That is how this class contains the UUID: big-endian.
- * @note Nordic uses little endian format within softdevice calls.
- *       There is logic to this since uint16_t uuid values are little endian
- *       on the Nordic platform. So 128-bit is consistent with 16-bit.
- * @see  ble_types.h, comments for ble_uuid128_t.
- * @see  ble.h comments sd_ble_uuid_decode().
- * Little endian Bytes 12, 13 are compared for matching.
- * These are the least significant bytes for little endian 128-bit order.
+ * @note The Nordic softdevice holds 128-bit UUIDs little endian;
+ *       use reverse() to convert. @see ble_types.h ble_uuid128_t.
  *
  * 0x1800 through 0x26FF are for Services
  * 0x2700 through 0x27FF are for Units
@@ -69,8 +64,7 @@ struct uuid: public boost::uuids::uuid
      * @cite Heydon, Robin "Bluetooth Low Energy: The Developer's Handbook"
      *       10.2.3. Attribute Type, p. 190
      *
-     * @param uuid_32 The short uuid, either 16-bit or 32-bit will work,
-     *                in native CPU format (little-endian most likely).
+     * @param uuid_32 The short uuid, either 16-bit or 32-bit.
      */
     uuid(uint32_t uuid_32);
 
@@ -116,7 +110,8 @@ struct uuid: public boost::uuids::uuid
 
     /**
      * @return uint16_t The unsigned 16-bit value corresponding to a BLE
-     * shortened uuid.
+     * shortened uuid. Only meaningful when is_ble() and get_u32() is at most
+     * UINT16_MAX; otherwise it is two octets from within the uuid.
      */
     uint16_t get_u16() const;
 
@@ -143,6 +138,9 @@ struct uuid: public boost::uuids::uuid
      * @param end   One past the valid buffer size; i.e. begin + length.
      *
      * @return std::to_chars_result The result of the character conversion.
+     *         ptr points to the null terminator, one past the last character
+     *         converted. ec is std::errc::value_too_large when the buffer is
+     *         shorter than conversion_length; nothing is then written.
      */
     std::to_chars_result to_chars(char *begin, char *end) const;
 
@@ -151,7 +149,7 @@ struct uuid: public boost::uuids::uuid
      * in order for the conversion to succeed.
      * 16 bytes * 2 chars / byte = 32 chars.
      *  4 hyphens                =  4 chars.
-     *  null terminator          1  1 char.
+     *  null terminator          =  1 char.
      */
     static constexpr size_t const conversion_length = 37u;
 };
