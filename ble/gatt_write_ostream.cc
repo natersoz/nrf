@@ -1,5 +1,5 @@
 /**
- * @file ble/gatt_write_ostream.h
+ * @file ble/gatt_write_ostream.cc
  * @copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
  */
 
@@ -11,19 +11,34 @@
 #include "stream.h"
 #include "vwritef.h"
 
+#include <algorithm>
 #include <cstring>
+#include <iterator>
 
 namespace ble
 {
 namespace gatt
 {
 
-static void write_padding(io::output_stream& os, size_t count, char pad_char = ' ')
+/// The column width of the text preceding an attribute's declaration.
+/// "service:        " (16) + 8 hex digits + a 28 character name, or
+/// "service:        " (16) + a 36 character 128-bit UUID string.
+static constexpr std::size_t const label_width       = 52u;
+static constexpr std::size_t const type_name_width   = 28u;
+static constexpr std::size_t const descriptor_indent = 4u;
+
+static void write_padding(io::output_stream& os, std::size_t count, char pad_char = ' ')
 {
-    for (; count > 0; --count )
+    for (; count > 0u; --count)
     {
         os.write(&pad_char, sizeof(pad_char));
     }
+}
+
+/// Pad from the column already written to the end of the label column.
+static void write_label_padding(io::output_stream& os, std::size_t written)
+{
+    write_padding(os, label_width - std::min(written, label_width));
 }
 
 static void declaration_write(io::output_stream&            os,
@@ -38,73 +53,99 @@ static void declaration_write(io::output_stream&            os,
 static void attribute_base_write(io::output_stream&          os,
                                  ble::gatt::attribute const& attribute)
 {
+    os.write(" ", 1u);
     declaration_write(os, attribute.decl);
     writef(os, " data_length: %3u / %3u", attribute.data_length(),
                                           attribute.data_length_max());
 }
 
+/**
+ * Write the UUID of a service or characteristic.
+ * A Bluetooth SIG UUID is written as 8 hex digits followed by its type name,
+ * right aligned; any other UUID is written as its full string.
+ *
+ * @return std::size_t The number of characters written.
+ */
+static std::size_t uuid_write(io::output_stream&    os,
+                              ble::att::uuid const& uuid,
+                              char const*           type_name)
+{
+    if (uuid.is_ble())
+    {
+        std::size_t written = writef(os, "%08x", uuid.get_u32());
+        std::size_t const name_length = std::strlen(type_name);
+        std::size_t const n_padding   =
+            type_name_width - std::min(name_length, type_name_width);
+        write_padding(os, n_padding);
+        os.write(type_name, name_length);
+        return written + n_padding + name_length;
+    }
+
+    char buffer[ble::att::uuid::conversion_length];
+    std::size_t const length = uuid.to_chars(
+        std::begin(buffer), std::end(buffer)).ptr - std::begin(buffer);
+    os.write(buffer, length);
+    return length;
+}
+
 static void descriptor_cccd_write(io::output_stream&     os,
                                   ble::gatt::cccd const& descriptor)
 {
-    write_padding(os, 4u);
-    writef(os, "cccd: 0x%04x %c%c",
-           descriptor.configuration_bits,
-           (descriptor.notifications_enabled() ? 'n' : '-'),
-           (descriptor.indications_enabled()   ? 'i' : '-'));
-    write_padding(os, 34u);
-
+    write_padding(os, descriptor_indent);
+    std::size_t const written = descriptor_indent + writef(
+        os, "cccd: 0x%04x %c%c",
+        descriptor.configuration_bits,
+        (descriptor.notifications_enabled() ? 'n' : '-'),
+        (descriptor.indications_enabled()   ? 'i' : '-'));
+    write_label_padding(os, written);
     attribute_base_write(os, descriptor);
 }
 
 static void descriptor_cpfd_write(io::output_stream&     os,
                                   ble::gatt::cpfd const& descriptor)
 {
-    writef(os, "cpfd: format: 0x%04x, exponent: %u, units: %u",
-           static_cast<uint16_t>(descriptor.format),
-           static_cast<int>(descriptor.exponent),
-           static_cast<int>(descriptor.units));
-
+    write_padding(os, descriptor_indent);
+    std::size_t const written = descriptor_indent + writef(
+        os, "cpfd: fmt: 0x%02x exp: %d %s",
+        static_cast<unsigned int>(descriptor.format),
+        static_cast<int>(descriptor.exponent),
+        ble::gatt::to_string(descriptor.units));
+    write_label_padding(os, written);
     attribute_base_write(os, descriptor);
 }
 
 static void descriptor_cud_write(io::output_stream&    os,
                                  ble::gatt::cud const& descriptor)
 {
-    writef(os, "cpfd: '");
+    write_padding(os, descriptor_indent);
+    std::size_t written = descriptor_indent + writef(os, "cud: '");
     os.write(descriptor.user_string_ptr, descriptor.user_string_length);
-    writef(os, "' ");
+    written += descriptor.user_string_length;
+    written += writef(os, "'");
+    write_label_padding(os, written);
+    attribute_base_write(os, descriptor);
+}
+
+/// Descriptors without a specific writer: write the descriptor type name.
+static void descriptor_write(io::output_stream&          os,
+                             ble::gatt::attribute const& descriptor)
+{
+    write_padding(os, descriptor_indent);
+    std::size_t const written = descriptor_indent + writef(
+        os, "descriptor: %s", ble::gatt::to_string(descriptor.decl.attribute_type));
+    write_label_padding(os, written);
     attribute_base_write(os, descriptor);
 }
 
 static void characteristic_write(io::output_stream&               os,
                                  ble::gatt::characteristic const& characteristic)
 {
-    writef(os, "characteristic: ");
-    if (characteristic.uuid.is_ble())
-    {
-        uint32_t const uuid_32 = characteristic.uuid.get_u32();
-        writef(os, "%08x", uuid_32);
-
-        ble::gatt::characteristic_type const characteristic_type =
-            static_cast<ble::gatt::characteristic_type>(uuid_32);
-
-        char const *char_type = ble::gatt::to_string(characteristic_type);
-        std::size_t const char_length = strnlen(char_type, os.write_avail());
-        std::size_t const char_width  = 28u;
-        std::size_t const n_padding   = char_width - std::min(char_length,
-                                                              char_width);
-        write_padding(os, n_padding);
-        os.write(char_type, char_length);
-    }
-    else
-    {
-        char buffer[ble::att::uuid::conversion_length];
-        std::size_t const length = characteristic.uuid.to_chars(
-            std::begin(buffer), std::end(buffer)).ptr - std::begin(buffer);
-        os.write(buffer, length);
-    }
-
-    os.write(" ", 1u);
+    std::size_t written = writef(os, "characteristic: ");
+    written += uuid_write(
+        os, characteristic.uuid,
+        ble::gatt::to_string(static_cast<ble::gatt::characteristic_type>(
+            characteristic.uuid.get_u32())));
+    write_label_padding(os, written);
 
     attribute_base_write(os, characteristic);
     for (ble::gatt::attribute const &attribute : characteristic.descriptor_list)
@@ -116,71 +157,41 @@ static void characteristic_write(io::output_stream&               os,
 
 void attribute_write(io::output_stream& os, ble::gatt::attribute const& attribute)
 {
-    if (attribute.decl.attribute_type == ble::gatt::attribute_type::characteristic)
+    switch (attribute.decl.attribute_type)
     {
-        ble::gatt::characteristic const& characteristic =
-            static_cast<ble::gatt::characteristic const&>(attribute);
-        characteristic_write(os, characteristic);
-    }
-    else if (attribute.decl.attribute_type == ble::gatt::attribute_type::cccd)
-    {
-        ble::gatt::cccd const& descriptor =
-            static_cast<ble::gatt::cccd const&>(attribute);
-        descriptor_cccd_write(os, descriptor);
-    }
-    else if (attribute.decl.attribute_type == ble::gatt::attribute_type::cpfd)
-    {
-        ble::gatt::cpfd const& descriptor =
-            static_cast<ble::gatt::cpfd const&>(attribute);
-        descriptor_cpfd_write(os, descriptor);
-    }
-    else if (attribute.decl.attribute_type == ble::gatt::attribute_type::cud)
-    {
-        ble::gatt::cud const& descriptor =
-            static_cast<ble::gatt::cud const&>(attribute);
-        descriptor_cud_write(os, descriptor);
-    }
-    else
-    {
+    case ble::gatt::attribute_type::characteristic:
+        characteristic_write(
+            os, static_cast<ble::gatt::characteristic const&>(attribute));
+        break;
+    case ble::gatt::attribute_type::cccd:
+        descriptor_cccd_write(
+            os, static_cast<ble::gatt::cccd const&>(attribute));
+        break;
+    case ble::gatt::attribute_type::cpfd:
+        descriptor_cpfd_write(
+            os, static_cast<ble::gatt::cpfd const&>(attribute));
+        break;
+    case ble::gatt::attribute_type::cud:
+        descriptor_cud_write(
+            os, static_cast<ble::gatt::cud const&>(attribute));
+        break;
+    default:
+        descriptor_write(os, attribute);
+        break;
     }
 }
 
 void service_write(io::output_stream& os, ble::gatt::service const& service)
 {
-    writef(os, "service:        ");
-    if (service.uuid.is_ble())
-    {
-        uint32_t const uuid_32 = service.uuid.get_u32();
-        writef(os, "%08x", uuid_32);
-
-        ble::gatt::service_type const service_type =
-            static_cast<ble::gatt::service_type>(uuid_32);
-
-        char const *svc_type = ble::gatt::to_string(service_type);
-        std::size_t const svc_length = strnlen(svc_type, os.write_avail());
-        std::size_t const svc_width  = 28u;
-        std::size_t const n_padding  = svc_width - std::min(svc_length,
-                                                            svc_width);
-        write_padding(os, n_padding);
-        os.write(svc_type, svc_length);
-    }
-    else
-    {
-        char buffer[ble::att::uuid::conversion_length];
-        std::size_t const length = service.uuid.to_chars(
-            std::begin(buffer), std::end(buffer)).ptr - std::begin(buffer);
-        os.write(buffer, length);
-    }
+    std::size_t written = writef(os, "service:        ");
+    written += uuid_write(
+        os, service.uuid,
+        ble::gatt::to_string(static_cast<ble::gatt::service_type>(
+            service.uuid.get_u32())));
+    write_label_padding(os, written);
 
     os.write(" ", 1u);
     declaration_write(os, service.decl);
-#if 0
-    for (ble::gatt::attribute const &attribute : service.characteristic_list)
-    {
-        os.write("\n", 1u);
-        attribute_write(os, attribute);
-    }
-#endif
 }
 
 void service_container_write(io::output_stream&                  os,

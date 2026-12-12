@@ -15,6 +15,11 @@
 #include "ble/gatt_write_ostream.h"
 #include "std_stream.h"
 #include "null_stream.h"
+#include "buffer_stream.h"
+
+#include "ble/gatt_descriptors.h"
+
+#include <string>
 
 static io::nullout_stream os;   // Change to io::stdout_stream for debug output
 
@@ -170,4 +175,54 @@ TEST(BleService, DeclarationToChars)
     std::to_chars_result const short_result =
         decl.to_chars(std::begin(buffer), std::end(buffer) - 1);
     EXPECT_EQ(short_result.ec, std::errc::value_too_large);
+}
+
+TEST(BleService, AttributeWriteDescriptors)
+{
+    ble::att::uuid const uuid_characteristic({
+        0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17,
+        0x18, 0x19, 0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x1F,
+    });
+
+    ble::gatt::characteristic characteristic(
+        uuid_characteristic,
+        ble::gatt::properties::read | ble::gatt::properties::notify);
+
+    constexpr char const user_string[] = "temp";
+    ble::gatt::cccd cccd(characteristic);
+    ble::gatt::cpfd cpfd(characteristic, ble::gatt::format::uint16, -2,
+                         ble::gatt::units_type::degree_Celsius);
+    ble::gatt::cud  cud(characteristic, user_string, std::size(user_string) - 1u);
+    ble::gatt::sccd sccd(characteristic);
+
+    cccd.configuration_bits = ble::gatt::cccd::notification_enable;
+
+    characteristic.descriptor_add(cccd);
+    characteristic.descriptor_add(cpfd);
+    characteristic.descriptor_add(cud);
+    characteristic.descriptor_add(sccd);
+
+    io::buffer_stream bos;
+    ble::gatt::attribute_write(bos, characteristic);
+    os.write(bos.text.data(), bos.text.size());
+
+    std::string const& text = bos.text;
+    EXPECT_NE(text.find("\n    cccd: 0x0001 n- "), std::string::npos) << text;
+    EXPECT_NE(text.find("\n    cpfd: fmt: 0x06 exp: -2 degree_Celsius "),
+              std::string::npos) << text;
+    EXPECT_NE(text.find("\n    cud: 'temp' "), std::string::npos) << text;
+    EXPECT_NE(text.find("\n    descriptor: sccd "),
+              std::string::npos) << text;
+    EXPECT_EQ(text.find("\n\n"), std::string::npos) << text;
+
+    // The declarations line up in one column after the label.
+    std::size_t line_start = 0u;
+    while (line_start < text.size())
+    {
+        std::size_t line_end = text.find('\n', line_start);
+        if (line_end == std::string::npos) { line_end = text.size(); }
+        std::string const line = text.substr(line_start, line_end - line_start);
+        EXPECT_EQ(line.find(" type: 0x"), 52u) << line;
+        line_start = line_end + 1u;
+    }
 }
