@@ -5,14 +5,12 @@
 
 #pragma once
 
-#include "ble/uuid.h"
 #include "ble/att.h"
 #include "ble/gatt_attribute.h"
-#include "ble/gatt_declaration.h"
 #include "ble/gatt_enum_types.h"
 
+#include <cstddef>
 #include <cstdint>
-#include <boost/intrusive/list.hpp>
 
 namespace ble
 {
@@ -47,7 +45,8 @@ struct descriptor_base: public ble::gatt::attribute
      */
     descriptor_base():
         attribute(attribute_type::undefined, 0u),
-        characteristic_ptr(nullptr)
+        characteristic_ptr(nullptr),
+        typed(false)
     {
     }
 
@@ -56,11 +55,25 @@ struct descriptor_base: public ble::gatt::attribute
                     uint16_t                    property_bits)
     :
         attribute(attr_type, property_bits),
-        characteristic_ptr(&characteristic)
+        characteristic_ptr(&characteristic),
+        typed(true)
     {
     }
 
+    /**
+     * Whether this descriptor was constructed as the class which its
+     * attribute type names: cccd, sccd, cpfd, cud or another derived class.
+     * A GATT client creates its descriptors with the default constructor and
+     * sets the attribute type when the descriptor is discovered; such a
+     * descriptor is a plain descriptor_base and must not be cast to the class
+     * which its attribute type names.
+     */
+    bool is_typed() const { return this->typed; }
+
     characteristic* characteristic_ptr;
+
+private:
+    bool const typed;
 };
 
 struct cud: public descriptor_base
@@ -87,7 +100,7 @@ struct cud: public descriptor_base
     }
 
     virtual void const* data_pointer() const override {
-        return reinterpret_cast<void const*>(user_string_ptr);
+        return static_cast<void const*>(user_string_ptr);
     }
 
     virtual att::length_t data_length() const override {
@@ -101,10 +114,20 @@ struct cud: public descriptor_base
 using characteristic_user_descriptor = cud;
 
 /**
- * @class cpfd, characteristic presentation format descriptor
+ * @struct cpfd, characteristic presentation format descriptor
  */
 struct cpfd: public descriptor_base
 {
+    /// The descriptor value length: format, exponent, unit, name space and
+    /// description. Bluetooth Core Specification Vol 3, Part G, 3.3.3.5.
+    static constexpr std::size_t const value_length = 7u;
+
+    /// The name space of the Bluetooth SIG Assigned Numbers.
+    static constexpr uint8_t  const name_space_bluetooth_sig = 0x01u;
+
+    /// The description "unknown" within the Bluetooth SIG name space.
+    static constexpr uint16_t const description_unknown      = 0x0000u;
+
     virtual ~cpfd() override      = default;
 
     cpfd()                        = delete;
@@ -117,8 +140,8 @@ struct cpfd: public descriptor_base
          ble::gatt::format          presentation_format,
          int8_t                     presentation_exponent,
          ble::gatt::units_type      presentation_units,
-         uint8_t                    presentation_name_space = 0u,
-         uint16_t                   presentation_description = 0u)
+         uint8_t                    presentation_name_space  = name_space_bluetooth_sig,
+         uint16_t                   presentation_description = description_unknown)
     :
          descriptor_base(
             characteristic,
@@ -130,35 +153,53 @@ struct cpfd: public descriptor_base
         name_space(presentation_name_space),
         description(presentation_description)
     {
+        uint16_t const unit = static_cast<uint16_t>(this->units);
+        this->value[0] = static_cast<uint8_t>(this->format);
+        this->value[1] = static_cast<uint8_t>(this->exponent);
+        this->value[2] = static_cast<uint8_t>(unit);
+        this->value[3] = static_cast<uint8_t>(unit >> 8u);
+        this->value[4] = this->name_space;
+        this->value[5] = static_cast<uint8_t>(this->description);
+        this->value[6] = static_cast<uint8_t>(this->description >> 8u);
     }
 
     cpfd(ble::gatt::characteristic& characteristic,
          ble::gatt::format          presentation_format,
          ble::gatt::units_type      presentation_units)
     :
-         descriptor_base(
-            characteristic,
-            ble::gatt::attribute_type::characteristic_presentation_format,
-            ble::gatt::properties::read),
-        format(presentation_format),
-        exponent(0),
-        units(presentation_units),
-        name_space(0u),
-        description(0u)
+        cpfd(characteristic, presentation_format, 0, presentation_units)
     {
+    }
+
+    virtual void const* data_pointer() const override {
+        return static_cast<void const*>(this->value);
+    }
+
+    virtual att::length_t data_length() const override {
+        return value_length;
     }
 
     ble::gatt::format       const format;
     int8_t                  const exponent;
     ble::gatt::units_type   const units;
-    uint8_t                 const name_space;   ///< 1: Bluetooth SIG Assigned Numbers
-    uint16_t                const description;  ///< No one seems to know what this does.
+    uint8_t                 const name_space;   ///< 0x01: Bluetooth SIG Assigned Numbers.
+
+    /**
+     * An enumerated value from the name space, which tells apart several
+     * characteristics of the same type, such as "first", "left" or "inside".
+     * 0x0000 is "unknown" in the Bluetooth SIG name space.
+     */
+    uint16_t                const description;
+
+private:
+    /// The descriptor value as sent over the air, little endian.
+    uint8_t value[value_length];
 };
 
 using characteristic_presentation_format_descriptor = cpfd;
 
 /**
- * @class cccd, client characteristic configuration descriptor
+ * @struct cccd, client characteristic configuration descriptor
  */
 struct cccd: public descriptor_base
 {
@@ -192,7 +233,7 @@ struct cccd: public descriptor_base
     }
 
     virtual void const* data_pointer() const override {
-        return reinterpret_cast<void const*>(&configuration_bits);
+        return static_cast<void const*>(&configuration_bits);
     }
 
     virtual att::length_t data_length() const override {
@@ -212,7 +253,7 @@ struct cccd: public descriptor_base
 using client_characteristic_configuration_descriptor = cccd;
 
 /**
- * @class sccd, server characteristic configuration descriptor
+ * @struct sccd, server characteristic configuration descriptor
  */
 struct sccd: public descriptor_base
 {
@@ -241,7 +282,7 @@ struct sccd: public descriptor_base
     }
 
     virtual void const* data_pointer() const override {
-        return reinterpret_cast<void const*>(&configuration_bits);
+        return static_cast<void const*>(&configuration_bits);
     }
 
     virtual att::length_t data_length() const override {

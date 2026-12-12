@@ -157,12 +157,25 @@ static void characteristic_write(io::output_stream&               os,
 
 void attribute_write(io::output_stream& os, ble::gatt::attribute const& attribute)
 {
-    switch (attribute.decl.attribute_type)
+    if (attribute.decl.attribute_type == ble::gatt::attribute_type::characteristic)
     {
-    case ble::gatt::attribute_type::characteristic:
         characteristic_write(
             os, static_cast<ble::gatt::characteristic const&>(attribute));
-        break;
+        return;
+    }
+
+    // A descriptor discovered by a GATT client is a plain descriptor_base;
+    // only a typed descriptor may be cast to the class its type names.
+    ble::gatt::descriptor_base const& descriptor_base =
+        static_cast<ble::gatt::descriptor_base const&>(attribute);
+    if (not descriptor_base.is_typed())
+    {
+        descriptor_write(os, attribute);
+        return;
+    }
+
+    switch (attribute.decl.attribute_type)
+    {
     case ble::gatt::attribute_type::cccd:
         descriptor_cccd_write(
             os, static_cast<ble::gatt::cccd const&>(attribute));

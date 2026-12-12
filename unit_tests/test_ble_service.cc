@@ -19,6 +19,7 @@
 
 #include "ble/gatt_descriptors.h"
 
+#include <cstring>
 #include <string>
 
 static io::nullout_stream os;   // Change to io::stdout_stream for debug output
@@ -225,4 +226,54 @@ TEST(BleService, AttributeWriteDescriptors)
         EXPECT_EQ(line.find(" type: 0x"), 52u) << line;
         line_start = line_end + 1u;
     }
+}
+
+TEST(BleService, CpfdValue)
+{
+    ble::att::uuid const uuid_characteristic({
+        0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17,
+        0x18, 0x19, 0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x1F,
+    });
+
+    ble::gatt::characteristic characteristic(
+        uuid_characteristic, ble::gatt::properties::read);
+
+    ble::gatt::cpfd const cpfd(characteristic, ble::gatt::format::uint16, -2,
+                               ble::gatt::units_type::degree_Celsius);
+
+    uint8_t const expected[] = { 0x06, 0xFE, 0x2F, 0x27, 0x01, 0x00, 0x00 };
+    ASSERT_EQ(cpfd.data_length(), std::size(expected));
+    ASSERT_NE(cpfd.data_pointer(), nullptr);
+    EXPECT_EQ(std::memcmp(cpfd.data_pointer(), expected, std::size(expected)), 0);
+    EXPECT_EQ(cpfd.name_space, ble::gatt::cpfd::name_space_bluetooth_sig);
+    EXPECT_TRUE(cpfd.is_typed());
+}
+
+TEST(BleService, AttributeWriteDiscoveredDescriptor)
+{
+    ble::att::uuid const uuid_characteristic({
+        0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17,
+        0x18, 0x19, 0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x1F,
+    });
+
+    ble::gatt::characteristic characteristic(
+        uuid_characteristic,
+        ble::gatt::properties::read | ble::gatt::properties::notify);
+
+    // As a GATT client creates a descriptor during discovery: a plain
+    // descriptor_base whose attribute type is set afterwards.
+    ble::gatt::descriptor_base discovered;
+    discovered.decl.attribute_type = ble::gatt::attribute_type::cccd;
+    discovered.decl.handle         = 0x0010u;
+    discovered.characteristic_ptr  = &characteristic;
+    characteristic.descriptor_add(discovered);
+
+    EXPECT_FALSE(discovered.is_typed());
+
+    io::buffer_stream bos;
+    ble::gatt::attribute_write(bos, characteristic);
+    os.write(bos.text.data(), bos.text.size());
+
+    EXPECT_NE(bos.text.find("\n    descriptor: cccd "), std::string::npos) << bos.text;
+    EXPECT_EQ(bos.text.find("cccd: 0x"), std::string::npos) << bos.text;
 }

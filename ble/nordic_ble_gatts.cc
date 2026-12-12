@@ -314,8 +314,13 @@ static uint32_t gatts_characteristic_add(uint16_t service_handle,
     for (ble::gatt::attribute &node : characteristic.descriptor_list)
     {
         // Note: with --rtti turned off in the compiler we have to use
-        // static_cast<> instead of dynamic_cast<>.
-        switch (node.decl.attribute_type)
+        // static_cast<> instead of dynamic_cast<>. Only a typed descriptor is
+        // the class which its attribute type names.
+        bool const is_typed =
+            static_cast<ble::gatt::descriptor_base&>(node).is_typed();
+
+        switch (is_typed ? node.decl.attribute_type
+                         : ble::gatt::attribute_type::undefined)
         {
         case ble::gatt::attribute_type::characteristic_user_description:
             userd = static_cast<ble::gatt::characteristic_user_descriptor*>(&node);
