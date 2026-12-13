@@ -292,8 +292,13 @@ def parse_appearance_yaml(text):
     return [(c, n, [tuple(s) for s in subs]) for c, n, subs in categories]
 
 
+def ascii_text(text):
+    """Fold text to ASCII: the source files are ASCII only."""
+    return unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
+
+
 def identifier(text):
-    text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
+    text = ascii_text(text)
     name = re.sub(r"[^0-9A-Za-z]+", "_", text).strip("_").lower()
     if not name:
         raise ValueError(f"cannot form an identifier from '{text}'")
@@ -410,7 +415,7 @@ def format_enum(enum_name, underlying, doc, entries, trailer=None,
     for name, value, comment in entries:
         lhs = f"    {name:<{name_width - 1}} = 0x{value:0{hex_digits}X},"
         if comment:
-            lhs = f"{lhs:<{comment_column - 1}} ///< {comment}"
+            lhs = f"{lhs:<{comment_column - 1}} ///< {ascii_text(comment)}"
         lines.append(lhs.rstrip())
     if trailer:
         lines.append("")
