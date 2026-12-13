@@ -143,3 +143,11 @@ TEST(AdvertisingData, PushBackLtvCopiesTheWholeObject)
     data.push_back(ble::gap::ltv_data(raw));
     EXPECT_EQ(octets(data), (std::vector<uint8_t>(std::begin(raw), std::end(raw))));
 }
+
+TEST(LtvEncode, NullStringEncodesNothing)
+{
+    ble::gap::advertising_data data;
+    EXPECT_EQ(ble::gap::ltv_encode(data, ble::gap::type::local_name_complete,
+                                   static_cast<char const*>(nullptr)), 0u);
+    EXPECT_EQ(data.size(), 0u);
+}

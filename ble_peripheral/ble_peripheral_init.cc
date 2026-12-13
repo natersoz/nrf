@@ -27,7 +27,6 @@
 #include "ble/nordic_ble_gatts_operations.h"
 #include "ble/nordic_ble_peer.h"
 #include "ble/nordic_ble_stack.h"
-#include "nordic/device_address.h"
 
 #include "ble_gap_connection.h"
 #include "ble_gatts_observer.h"
@@ -41,8 +40,6 @@ static nordic::ble_gap_advertising gap_advertising(advertising_interval);
 
 static constexpr char   const device_name[]       = "periph";
 static constexpr size_t const device_name_length  = std::size(device_name) - 1u;
-static constexpr char   const short_name[]        = "periph";
-static constexpr size_t const short_name_length   = std::size(short_name) - 1u;
 
 static size_t set_advertising_data(ble::gap::advertising_data &data)
 {
@@ -60,12 +57,11 @@ static size_t set_advertising_data(ble::gap::advertising_data &data)
                                    ble::gap::type::flags,
                                    le_discovery);
 
+    // The whole name fits, so it is the complete local name. The advertising
+    // PDU carries the device address; it is not repeated in the data.
     length += ble::gap::ltv_encode(data,
-                                   ble::gap::type::local_name_short,
-                                   short_name, short_name_length);
-
-    length += ble::gap::ltv_encode_address(data,
-                                           nordic::get_device_address());
+                                   ble::gap::type::local_name_complete,
+                                   device_name, device_name_length);
 
     length += ble::gap::ltv_encode(data,
                                    ble::gap::type::uuid_service_16_incomplete,

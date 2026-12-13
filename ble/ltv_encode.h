@@ -24,10 +24,10 @@ namespace gap
  * The number of bytes required to carry the type and length values.
  * This plus the size of the payload will be the resulting encoded length.
  */
-static constexpr size_t const ltv_header_length = 2u * sizeof(uint8_t);
+inline constexpr size_t const ltv_header_length = 2u * sizeof(uint8_t);
 
 /// The length octet counts the type octet, so the value is at most 254 octets.
-static constexpr size_t const ltv_value_length_max = UINT8_MAX - sizeof(gap::type);
+inline constexpr size_t const ltv_value_length_max = UINT8_MAX - sizeof(gap::type);
 
 /**
  * Each ltv_encode function appends one element (length, type, value) and
@@ -43,12 +43,17 @@ void ltv_encode_push_back(gap::advertising_data&    encoded,
 /// Whether an element with a value of length octets fits in encoded.
 bool ltv_encode_fits(gap::advertising_data const& encoded, size_t length);
 
-/// Encode a null terminated string, without its terminator.
+/// Encode a null terminated string, without its terminator; nullptr encodes
+/// nothing.
 size_t ltv_encode(gap::advertising_data&    encoded,
                   gap::type                 type,
                   char const*               char_string);
 
-/// Encode gap::type::device_address: 6 octets then the random flag octet.
+/**
+ * Encode gap::type::device_address: 6 octets then the random flag octet.
+ * @note This data type is for out of band data, such as for pairing; it is
+ * not used in advertising data, whose PDU carries the device address.
+ */
 size_t ltv_encode_address(gap::advertising_data&    encoded,
                           ble::gap::address const&  address);
 

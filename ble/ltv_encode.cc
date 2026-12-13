@@ -35,6 +35,11 @@ size_t ltv_encode(gap::advertising_data&    encoded,
                   gap::type                 type,
                   char const*               char_string)
 {
+    if (char_string == nullptr)
+    {
+        return 0u;
+    }
+
     size_t const length = std::strlen(char_string);
     if (not ltv_encode_fits(encoded, length))
     {
