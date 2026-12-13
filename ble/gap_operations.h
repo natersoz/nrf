@@ -17,7 +17,7 @@ namespace gap
  * @interface ble::gap::operations
  *
  * A generic BLE set of GAP commands for sending GAP requests and responses.
- * This is a pure virtual interface intended to be override by a
+ * This is a pure virtual interface intended to be overridden by a
  * specific silicon vendor implementation; like Nordic's softdevice.
  *
  * The class pairs with the ble::gap::event_observer within the context of a
@@ -65,10 +65,16 @@ public:
     operations& operator=(operations const&)  = delete;
     operations& operator=(operations&&)       = delete;
 
+    /**
+     * Connect to a peer. A BLE stack which connects while scanning may not
+     * implement this and return status::unimplemented;
+     * @see ble::gap::scanning::connect().
+     */
     virtual status connect(
         ble::gap::address               const&  peer_address,
         ble::gap::connection_parameters const&  connection_parameters) = 0;
 
+    /// Cancel a connect attempt which has not yet connected.
     virtual status connect_cancel() = 0;
 
     virtual status disconnect(uint16_t              connection_handle,
@@ -179,16 +185,17 @@ public:
      * @ref BLE_GAP_EVT_PASSKEY_DISPLAY
      *
      * keytype:                         key_data
-     * BLE_GAP_AUTH_KEY_TYPE_PASSKEY:   then a 6-byte ASCII digits ['0;:'9']
+     * BLE_GAP_AUTH_KEY_TYPE_PASSKEY:   6 ASCII digits ['0':'9']
      * BLE_GAP_AUTH_KEY_TYPE_OOB:       16-byte OOB, little endian.
      *
-     * @param connection_handle
-     * @param key_data
+     * @param connection_handle The connection.
+     * @param key_type          The type of key_data.
+     * @param key_data          The key; not modified.
      */
     virtual status security_authentication_key_response(
-        uint16_t connection_handle,
-        uint8_t  key_type,
-        uint8_t* key_data) = 0;
+        uint16_t        connection_handle,
+        uint8_t         key_type,
+        uint8_t const*  key_data) = 0;
 
     /**
      * BLUETOOTH SPECIFICATION Version 5.0 | Vol 3, Part H page 2348
@@ -203,15 +210,6 @@ public:
     virtual status pairing_dhkey_response(
         uint16_t               connection_handle,
         security::dhkey const& dhkey) = 0;
-
-/*
-    virtual status sd_ble_gap_sec_info_reply(
-        uint16_t                connection_handle,
-        ble_gap_enc_info_t      gap_enc_info,
-        ble_gap_irk_t           gap_irk,
-        ble_gap_sign_info_t     sign_info) = 0;
-*/
-
 };
 
 } // namespace gap

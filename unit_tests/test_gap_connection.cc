@@ -59,7 +59,7 @@ struct fake_gap_operations: public ble::gap::operations
                             ble::gap::security::pairing_response const&) override {
         return status::success;
     }
-    status security_authentication_key_response(uint16_t, uint8_t, uint8_t*) override {
+    status security_authentication_key_response(uint16_t, uint8_t, uint8_t const*) override {
         return status::success;
     }
     status pairing_dhkey_response(uint16_t,

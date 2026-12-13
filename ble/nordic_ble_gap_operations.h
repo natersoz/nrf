@@ -43,10 +43,13 @@ public:
     ble_gap_operations& operator=(ble_gap_operations const&)  = delete;
     ble_gap_operations& operator=(ble_gap_operations&&)       = delete;
 
+    /// Not implemented: a central connects with
+    /// nordic::ble_gap_scanning::connect().
     virtual status connect(
         ble::gap::address               const&  peer_address,
         ble::gap::connection_parameters const&  connection_parameters) override;
 
+    /// Cancel the connect attempt of nordic::ble_gap_scanning::connect().
     virtual status connect_cancel() override;
 
     virtual status disconnect(
@@ -112,13 +115,14 @@ public:
      * BLE_GAP_AUTH_KEY_TYPE_PASSKEY:   then a 6-byte ASCII digits ['0':'9']
      * BLE_GAP_AUTH_KEY_TYPE_OOB:       16-byte OOB, little endian.
      *
-     * @param connection_handle
-     * @param key_data
+     * @param connection_handle The connection.
+     * @param key_type          The type of key_data.
+     * @param key_data          The key; not modified.
      */
     virtual status security_authentication_key_response(
-        uint16_t connection_handle,
-        uint8_t  key_type,
-        uint8_t* key_data) override;
+        uint16_t        connection_handle,
+        uint8_t         key_type,
+        uint8_t const*  key_data) override;
 
     /**
      * BLUETOOTH SPECIFICATION Version 5.0 | Vol 3, Part H page 2348
@@ -134,13 +138,6 @@ public:
     virtual status pairing_dhkey_response(
         uint16_t                         connection_handle,
         ble::gap::security::dhkey const& dhkey) override;
-/*
-    virtual status sd_ble_gap_sec_info_reply(
-        uint16_t                connection_handle,
-        ble_gap_enc_info_t      gap_enc_info,
-        ble_gap_irk_t           gap_irk,
-        ble_gap_sign_info_t     sign_info) override;
-*/
 };
 
 } // namespace nordic

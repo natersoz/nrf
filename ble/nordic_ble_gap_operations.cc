@@ -14,6 +14,7 @@
 #include <sdk_errors.h>
 
 #include <algorithm>
+#include <array>
 #include <iterator>
 
 namespace nordic
@@ -76,7 +77,9 @@ status ble_gap_operations::connect(
 
 status ble_gap_operations::connect_cancel()
 {
-    return status::unimplemented;
+    // NRF_ERROR_INVALID_STATE: no connect attempt is in progress.
+    uint32_t const error_code = sd_ble_gap_connect_cancel();
+    return status_code(error_code);
 }
 
 status ble_gap_operations::disconnect(
@@ -138,16 +141,27 @@ status ble_gap_operations::link_layer_length_update_request(
         .max_rx_time_us    = rx_interval_usec_max
     };
 
-    /// @todo what does this mean? figure it out.
+    // On NRF_ERROR_RESOURCES the softdevice fills in by how much the request
+    // exceeds what the connection event length allows.
     ble_gap_data_length_limitation_t gap_data_limit = {
         .tx_payload_limited_octets  = 0,
         .rx_payload_limited_octets  = 0,
         .tx_rx_time_limited_us      = 0
     };
 
-    uint32_t error_code = sd_ble_gap_data_length_update(connection_handle,
-                                                        &gap_data_length,
-                                                        &gap_data_limit);
+    uint32_t const error_code = sd_ble_gap_data_length_update(connection_handle,
+                                                              &gap_data_length,
+                                                              &gap_data_limit);
+    if (error_code == NRF_ERROR_RESOURCES)
+    {
+        logger::instance().warn(
+            "data length update (c: 0x%04x): exceeds the event length by "
+            "tx: %u, rx: %u octets, %u usec",
+            connection_handle,
+            gap_data_limit.tx_payload_limited_octets,
+            gap_data_limit.rx_payload_limited_octets,
+            gap_data_limit.tx_rx_time_limited_us);
+    }
     return status_code(error_code);
 }
 
@@ -210,9 +224,9 @@ status ble_gap_operations::pairing_response(
 }
 
 status ble_gap_operations::security_authentication_key_response(
-    uint16_t connection_handle,
-    uint8_t  key_type,
-    uint8_t* key_data)
+    uint16_t        connection_handle,
+    uint8_t         key_type,
+    uint8_t const*  key_data)
 {
     uint32_t error_code = sd_ble_gap_auth_key_reply(connection_handle,
                                                     key_type,
@@ -225,9 +239,9 @@ status ble_gap_operations::pairing_dhkey_response(
     ble::gap::security::dhkey const& dhkey)
 {
     ble_gap_lesc_dhkey_t lesc_dhkey;
-    /// @todo static assert fails during clang-tidy for dhkey.size() != 32.
-    /// Reason unknown.
-    /// static_assert(std::size(lesc_dhkey.key) == dhkey.size());
+    // std::size() of a local's member is not a constant expression; sizeof is.
+    static_assert(sizeof(lesc_dhkey.key) ==
+                  std::tuple_size<ble::gap::security::dhkey>::value);
     std::copy(std::begin(dhkey), std::end(dhkey), lesc_dhkey.key);
 
     uint32_t error_code = sd_ble_gap_lesc_dhkey_reply(
@@ -236,16 +250,5 @@ status ble_gap_operations::pairing_dhkey_response(
 
     return status_code(error_code);
 }
-
-/** @todo Need to understand
-status ble_gap_operations::sd_ble_gap_sec_info_reply(
-    uint16_t                connection_handle,
-    ble_gap_enc_info_t      gap_enc_info,
-    ble_gap_irk_t           gap_irk,
-    ble_gap_sign_info_t     sign_info)
-{
-    return status_code(error_code);
-}
-*/
 
 } // namespace nordic

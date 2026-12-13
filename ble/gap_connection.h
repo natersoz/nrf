@@ -169,7 +169,8 @@ protected:
      * @note This method overrides ble::gap::event_observer::connect()
      * with the default behavior of setting this class's connection handle
      * and clearing the negotiation state.
-     * A client wishing to connect would call this->operations_.connect();
+     * A central connects with ble::gap::scanning::connect(), since connecting
+     * involves scanning for the peer.
      *
      * @param connection_handle The connection handle of the new connection.
      * @param peer_address      The peer address to which we connected.

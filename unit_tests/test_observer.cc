@@ -287,7 +287,7 @@ struct stub_gap_operations: public ble::gap::operations
     { return status::success; }
 
     status security_authentication_key_response(uint16_t, uint8_t,
-                                                uint8_t*) override
+                                                uint8_t const*) override
     { return status::success; }
 
     status pairing_dhkey_response(uint16_t,
