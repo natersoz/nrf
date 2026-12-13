@@ -12,23 +12,22 @@ void ble_gap_connection::connect(uint16_t                    connection_handle,
 {
     super::connect(connection_handle, peer_address, peer_address_id);
 
-    // Request the preferred connection parameters; these are also those of
-    // the PPCP characteristic.
-    // BLUETOOTH SPECIFICATION Version 5.0 | Vol 3, Part C, 9.3.12 says a
-    // peripheral should wait TGAP(conn_pause_peripheral), 5 seconds, after
-    // connecting before requesting. The request is made at once; a central
-    // may reject or defer it.
-    ble::gap::operations::status const update_status =
-        this->operations().connection_parameter_update_request(
-            this->get_connection_handle(),
-            this->get_connection_parameters());
-
-    if (update_status != ble::gap::operations::status::success)
+    if (this->rtc_observable_)
     {
-        logger::instance().warn(
-            "gap::connect: 0x%04x, connection_parameter_update_request: %u",
-            this->get_connection_handle(),
-            static_cast<unsigned int>(update_status));
+        // Request the parameters after TGAP(conn_pause_peripheral).
+        this->parameters_request_handle_ = connection_handle;
+        uint32_t const ticks =
+            this->rtc_observable_->msec_to_ticks(conn_pause_peripheral_msec);
+        this->parameters_timer_.expiration_set(
+            rtc_observer::expiration_type::one_shot, ticks);
+        if (not this->parameters_timer_.is_attached())
+        {
+            this->rtc_observable_->attach(this->parameters_timer_);
+        }
+    }
+    else
+    {
+        this->connection_parameters_request(connection_handle);
     }
 
     // Encrypt the connection if the peer is bonded, otherwise pair with it.
@@ -42,4 +41,53 @@ void ble_gap_connection::connect(uint16_t                    connection_handle,
                                 this->get_connection_handle(),
                                 static_cast<unsigned int>(secure_status));
     }
+}
+
+void ble_gap_connection::disconnect(uint16_t                connection_handle,
+                                    ble::hci::error_code    error_code)
+{
+    // The timer stays attached until it expires; it then does nothing.
+    this->parameters_request_handle_ = ble::gap::handle_invalid;
+    super::disconnect(connection_handle, error_code);
+}
+
+void ble_gap_connection::set_rtc(rtc_observable<>& rtc_observable)
+{
+    this->rtc_observable_ = &rtc_observable;
+}
+
+void ble_gap_connection::connection_parameters_request(uint16_t connection_handle)
+{
+    // The preferred connection parameters are also those of the PPCP
+    // characteristic.
+    ble::gap::operations::status const status =
+        this->operations().connection_parameter_update_request(
+            connection_handle, this->get_connection_parameters());
+
+    if (status != ble::gap::operations::status::success)
+    {
+        logger::instance().warn(
+            "gap: 0x%04x, connection_parameter_update_request: %u",
+            connection_handle, static_cast<unsigned int>(status));
+    }
+}
+
+void ble_gap_connection::parameters_timer_expired()
+{
+    // Detach the one-shot timer; detaching within the notification is safe.
+    this->rtc_observable_->detach(this->parameters_timer_);
+
+    uint16_t const connection_handle = this->parameters_request_handle_;
+    this->parameters_request_handle_ = ble::gap::handle_invalid;
+
+    if ((connection_handle != ble::gap::handle_invalid) and
+        (connection_handle == this->get_connection_handle()))
+    {
+        this->connection_parameters_request(connection_handle);
+    }
+}
+
+void ble_gap_connection::parameters_timer::expiration_notify()
+{
+    this->gap_connection_.parameters_timer_expired();
 }

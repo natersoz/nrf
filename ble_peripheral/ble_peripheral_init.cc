@@ -140,8 +140,10 @@ static nordic::saadc_sensor_acquisition     adc_sensor_acq(
                                                 adc_samples_characteristic,
                                                 timer_1_observable);
 
-ble::profile::peripheral& ble_peripheral_init()
+ble::profile::peripheral& ble_peripheral_init(rtc_observable<>& rtc)
 {
+    gap_connection.set_rtc(rtc);
+
     unsigned int const peripheral_count = 1u;
     unsigned int const central_count    = 0u;
     [[maybe_unused]] std::errc const stack_init_error =

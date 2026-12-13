@@ -50,7 +50,7 @@ int main(void)
                 version_info.git_hash[2u],
                 version_info.git_hash[3u]);
 
-    ble::profile::peripheral& ble_peripheral = ble_peripheral_init();
+    ble::profile::peripheral& ble_peripheral = ble_peripheral_init(rtc_1);
 
     // Hold button 1 during reset to delete the stored bonds.
     if (button_state_get(0u))
