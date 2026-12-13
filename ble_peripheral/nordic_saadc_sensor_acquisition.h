@@ -1,7 +1,9 @@
 /**
- * @file nordic_saadc_sensor_acquisition.h
+ * @file ble_peripheral/nordic_saadc_sensor_acquisition.h
  * @copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
  */
+
+#pragma once
 
 #include "ble/service/adc_sensor_service.h"
 #include "ble/service/nordic_saadc_sensor_service.h"
@@ -30,9 +32,10 @@ private:
 };
 
 /**
- * @todo At present we are not utilizing the depth of the
- * nordic::saadc_samples_characteristic
- * adc_samples_characteristic::sample_data[] allocation.
+ * @class saadc_sensor_acquisition
+ * Once a second a timer compare event triggers, through PPI, an SAADC
+ * conversion of AIN0 and AIN1. Each conversion is sent to the ADC samples
+ * characteristic.
  */
 class saadc_sensor_acquisition: public nordic::adc_sensor_acquisition
 {

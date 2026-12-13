@@ -1,5 +1,5 @@
 /**
- * @file nordic_saadc_sensor_acquisition.cc
+ * @file ble_peripheral/nordic_saadc_sensor_acquisition.cc
  * @copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
  */
 
@@ -23,8 +23,8 @@ namespace nordic
 
 void saadc_sensor_acquisition::init()
 {
-    // Use a higher than normal priority here. This is might
-    // be a high sample rate and we don't want to drop samples.
+    // The STARTED event queues the next buffer, which must be in place before
+    // the next sample; at one sample a second the priority is not critical.
     uint8_t const irq_priority = 5u;
     ::saadc_init(saadc_conversion_resolution_12_bit,
                  saadc_event_handler,
@@ -102,26 +102,14 @@ void saadc_sensor_acquisition::conversion_stop()
 
 void saadc_sensor_acquisition::saadc_conversion_started()
 {
-    logger& logger = logger::instance();
-
     // Queue the next buffer for SAADC conversions.
     sample_buffer& buffer = this->next_sample_buffer();
-
-    logger.debug("saadc_conversion_started: buffer: 0x%p, len: %u, index: %u",
-                 buffer.data(), buffer.size(),
-                 this->sample_buffer_bank_index);
-
     ::saadc_queue_conversion_buffer(buffer.data(), buffer.size());
 }
 
 void saadc_sensor_acquisition::saadc_conversion_complete(int16_t const* sample_data,
                                                          uint16_t       sample_count)
 {
-    logger& logger = logger::instance();
-
-    logger.debug("SAADC event: conversion complete: 0x%p, %d samples",
-                 sample_data, sample_count);
-
     this->adc_samples_characteristic_.sample_conversion_complete(sample_data, sample_count);
 }
 
@@ -146,6 +134,7 @@ void saadc_sensor_acquisition::saadc_event_handler(
 
     saadc_sensor_acquisition* saadc_sensor_acq =
         static_cast<saadc_sensor_acquisition *>(context);
+    ASSERT(saadc_sensor_acq);
 
     switch (event_type)
     {
@@ -157,11 +146,8 @@ void saadc_sensor_acquisition::saadc_event_handler(
                      event_info->conversion.data, event_info->conversion.length);
         break;
     case saadc_event_conversion_complete:
-        {
-            ASSERT(saadc_sensor_acq);
-            saadc_sensor_acq->saadc_conversion_complete(
-                event_info->conversion.data, event_info->conversion.length);
-        }
+        saadc_sensor_acq->saadc_conversion_complete(
+            event_info->conversion.data, event_info->conversion.length);
         break;
     case saadc_event_limit_lower:
         {
@@ -186,16 +172,11 @@ void saadc_sensor_acquisition::saadc_event_handler(
         ASSERT(0);
         break;
     }
-
 }
 
 void saadc_sample_timer::expiration_notify()
 {
-    struct saadc_conversion_info_t const conversion = saadc_conversion_info();
-
-    logger &logger = logger::instance();
-    logger.debug("SAADC start: channel_count: %u, time: %u usec",
-                 conversion.channel_count, conversion.time_usec);
+    // The timer compare event triggers the SAADC through PPI; nothing to do.
 }
 
 } // namespace nordic
