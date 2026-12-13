@@ -1,9 +1,11 @@
 /**
- * @file hci_error_codes.h
+ * @file ble/hci_error_codes.h
  * @copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
  */
 
 #pragma once
+
+#include <cstdint>
 
 namespace ble
 {
@@ -12,7 +14,8 @@ namespace hci
 
 /**
  * @enum ble::hci::error_code
- * BLUETOOTH SPECIFICATION Version 5.0 | Vol 2, Part D page 643
+ * BLUETOOTH SPECIFICATION Version 5.0 | Vol 2, Part D page 643;
+ * 0x45 to 0x48 from versions 5.1 to 5.4.
  */
 enum class error_code: uint8_t
 {
@@ -84,8 +87,19 @@ enum class error_code: uint8_t
     type0_submap_not_defined                                = 0x41,
     unknown_advertising_identifier                          = 0x42,
     limit_reached                                           = 0x43,
-    Operation_Cancelled_by_Host                             = 0x44,
+    operation_cancelled_by_host                             = 0x44,
+    packet_too_long                                         = 0x45,
+    too_late                                                = 0x46,
+    too_early                                               = 0x47,
+    insufficient_channels                                   = 0x48,
 };
 
-} // hci
-} // ble
+/**
+ * @return char const* The name of the error code, such as
+ *         "remote_user_terminated_connection", or "reserved" for a value
+ *         which is not defined.
+ */
+char const* to_string(error_code code);
+
+} // namespace hci
+} // namespace ble

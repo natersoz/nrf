@@ -81,6 +81,7 @@ target_sources(ble_peripheral PRIVATE
 
     ${PROJECT_ROOT}/ble/gap_connection.cc
     ${PROJECT_ROOT}/ble/gap_event_logger.cc
+    ${PROJECT_ROOT}/ble/hci_error_codes.cc
     ${PROJECT_ROOT}/ble/gap_connection_negotiation_state.cc
     ${PROJECT_ROOT}/ble/gatt_attribute.cc
     ${PROJECT_ROOT}/ble/gatt_declaration.cc

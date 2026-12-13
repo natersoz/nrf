@@ -90,6 +90,11 @@ add_gtest(test_ltv_encode
     ${PROJECT_ROOT}/ble/ltv_encode.cc
 )
 
+add_gtest(test_hci_error_codes
+    test_hci_error_codes.cc
+    ${PROJECT_ROOT}/ble/hci_error_codes.cc
+)
+
 add_gtest(test_gap_scan_parameters
     test_gap_scan_parameters.cc
 )

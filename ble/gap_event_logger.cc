@@ -27,8 +27,10 @@ void event_logger::disconnect(uint16_t          connection_handle,
                               hci::error_code   error_code)
 {
     logger::instance().write(this->log_level,
-                             "gap::disconnect: 0x%04x, reason: 0x%02x",
-                             connection_handle, error_code);
+                             "gap::disconnect: 0x%04x, reason: 0x%02x %s",
+                             connection_handle,
+                             static_cast<unsigned int>(error_code),
+                             hci::to_string(error_code));
 }
 
 void event_logger::timeout_expiration(uint16_t          connection_handle,
@@ -84,9 +86,13 @@ void event_logger::phy_update(uint16_t              connection_handle,
                               phy_layer_parameters  phy_tx)
 {
     logger::instance().write(this->log_level,
-                             "gap::phy_update: h: 0x%04x, status: %u, "
+                             "gap::phy_update: h: 0x%04x, status: 0x%02x %s, "
                              "phy_tx_preferred: %u, phy_rx_preferred: %u",
-                             connection_handle, status, phy_tx, phy_rx);
+                             connection_handle,
+                             static_cast<unsigned int>(status),
+                             ble::hci::to_string(status),
+                             static_cast<unsigned int>(phy_tx),
+                             static_cast<unsigned int>(phy_rx));
 }
 
 void event_logger::link_layer_update_request(uint16_t connection_handle,
