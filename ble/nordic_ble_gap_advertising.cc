@@ -20,8 +20,10 @@ static_assert(
 namespace nordic
 {
 
-ble_gap_advertising::ble_gap_advertising(uint16_t advertising_interval):
+ble_gap_advertising::ble_gap_advertising(uint8_t  nordic_config_tag,
+                                         uint16_t advertising_interval):
     ble::gap::advertising(advertising_interval),
+    nordic_config_tag_(nordic_config_tag),
     advertising_handle_(BLE_GAP_ADV_SET_HANDLE_NOT_SET)
 {
 }
@@ -69,12 +71,10 @@ std::errc ble_gap_advertising::start()
         return nordic_to_system_error(error_code);
     }
 
-    /// @todo config_tag should be obtained from nordic::ble_stack.
-    /// @note This must not be BLE_CONN_CFG_TAG_DEFAULT.
-    /// @see  typedef struct ble_conn_cfg_t::conn_cfg_tag comments in
-    ///       Nordic softdevice header ble.h.
-    constexpr uint8_t const nordic_config_tag = 1u;
-    error_code = sd_ble_gap_adv_start(this->advertising_handle_, nordic_config_tag);
+    // @see typedef struct ble_conn_cfg_t::conn_cfg_tag comments in the
+    //      Nordic softdevice header ble.h.
+    error_code = sd_ble_gap_adv_start(this->advertising_handle_,
+                                      this->nordic_config_tag_);
     if (error_code != NRF_SUCCESS)
     {
         logger.error("sd_ble_gap_adv_start(h: 0x%02x) failed: 0x%04x '%s'",

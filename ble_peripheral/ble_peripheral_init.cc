@@ -36,7 +36,9 @@
 
 static constexpr uint16_t const advertising_interval =
     ble::gap::advertising::interval_msec(100u);
-static nordic::ble_gap_advertising gap_advertising(advertising_interval);
+constexpr uint8_t const            nordic_config_tag = 1u;
+static nordic::ble_gap_advertising gap_advertising(nordic_config_tag,
+                                                   advertising_interval);
 
 static constexpr char   const device_name[]       = "periph";
 static constexpr size_t const device_name_length  = std::size(device_name) - 1u;
@@ -77,7 +79,6 @@ static ble::gap::connection_parameters const gap_connection_parameters(
     0u,
     ble::gap::supervision_timeout_msec(4000u));
 
-constexpr uint8_t const                     nordic_config_tag = 1u;
 static nordic::ble_stack                    ble_stack(nordic_config_tag);
 
 static nordic::ble_gap_operations           gap_operations;

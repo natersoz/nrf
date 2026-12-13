@@ -15,8 +15,8 @@ namespace nordic
 struct gap_advertising_params_t: public ::ble_gap_adv_params_t
 {
 public:
-    static uint16_t const interval_unspecified = 0xFFFFu;
-    static uint16_t const interval_unlimited   = 0x0000u;
+    /// The duration and the number of advertising events: unlimited.
+    static constexpr uint16_t const unlimited = 0x0000u;
 
     ~gap_advertising_params_t()                                          = default;
 
@@ -36,8 +36,8 @@ public:
         this->p_peer_addr                   = nullptr;
 
         this->interval                      = interval_;
-        this->duration                      = interval_unlimited;
-        this->max_adv_evts                  = interval_unlimited;
+        this->duration                      = unlimited;
+        this->max_adv_evts                  = unlimited;
 
         this->filter_policy                 = BLE_GAP_ADV_FP_ANY;
         this->primary_phy                   = BLE_GAP_PHY_AUTO;

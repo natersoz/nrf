@@ -95,6 +95,10 @@ add_gtest(test_hci_error_codes
     ${PROJECT_ROOT}/ble/hci_error_codes.cc
 )
 
+add_gtest(test_gap_advertising
+    test_gap_advertising.cc
+)
+
 add_gtest(test_gap_connection_parameters
     test_gap_connection_parameters.cc
 )
