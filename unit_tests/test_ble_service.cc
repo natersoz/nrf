@@ -104,7 +104,7 @@ TEST(BleService, CurrentTimeService)
 
         ASSERT_EQ(characteristic.uuid.is_ble(), true);
         ASSERT_TRUE((characteristic.uuid ==
-                     ble::att::uuid(ble::gatt::characteristic_type::date_time)));
+                     ble::att::uuid(ble::gatt::characteristic_type::current_time)));
     }
 
     ble::gatt::service_write(os, current_time_service);
@@ -276,4 +276,48 @@ TEST(BleService, AttributeWriteDiscoveredDescriptor)
 
     EXPECT_NE(bos.text.find("\n    descriptor: cccd "), std::string::npos) << bos.text;
     EXPECT_EQ(bos.text.find("cccd: 0x"), std::string::npos) << bos.text;
+}
+
+TEST(BleService, CurrentTimeValue)
+{
+    ble::service::current_time current_time;
+    using adjust_reason = ble::service::current_time::adjust_reason;
+
+    // An unset time is all zeroes: unknown.
+    uint8_t const zero[10] = {};
+    ASSERT_EQ(current_time.data_length(), 10u);
+    EXPECT_EQ(std::memcmp(current_time.data_pointer(), zero, sizeof(zero)), 0);
+
+    utility::gregorian const date(2026u, utility::gregorian::December, 12u, 15u, 38u, 59u);
+    current_time.set(date, utility::gregorian::saturday, 128u, adjust_reason::manual);
+
+    uint8_t const expected[] = {
+        0xEA, 0x07,                 // 2026, little endian
+        12u, 12u, 15u, 38u, 59u,    // month, day, hours, minutes, seconds
+        6u,                         // saturday
+        128u,                       // 1/2 second
+        0x01,                       // manual adjustment
+    };
+    EXPECT_EQ(std::memcmp(current_time.data_pointer(), expected, sizeof(expected)), 0);
+
+    utility::gregorian const decoded = current_time.date();
+    EXPECT_EQ(decoded.year,         date.year);
+    EXPECT_EQ(decoded.month,        date.month);
+    EXPECT_EQ(decoded.day_of_month, date.day_of_month);
+    EXPECT_EQ(decoded.hours,        date.hours);
+    EXPECT_EQ(decoded.minutes,      date.minutes);
+    EXPECT_EQ(decoded.seconds,      date.seconds);
+    EXPECT_EQ(current_time.week_day(), utility::gregorian::saturday);
+    EXPECT_EQ(current_time.fractions_256(), 128u);
+    EXPECT_EQ(current_time.reason(), adjust_reason::manual);
+
+    ble::service::date_time      date_time;
+    ble::service::day_date_time  day_date_time;
+    ble::service::exact_time_256 exact_time_256;
+    EXPECT_EQ(date_time.data_length(),       7u);
+    EXPECT_EQ(day_date_time.data_length(),   8u);
+    EXPECT_EQ(exact_time_256.data_length(),  9u);
+    EXPECT_EQ(date_time.uuid,      ble::att::uuid(ble::gatt::characteristic_type::date_time));
+    EXPECT_EQ(day_date_time.uuid,  ble::att::uuid(ble::gatt::characteristic_type::day_date_time));
+    EXPECT_EQ(exact_time_256.uuid, ble::att::uuid(ble::gatt::characteristic_type::exact_time_256));
 }
