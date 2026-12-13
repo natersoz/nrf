@@ -2,7 +2,7 @@
  * @file ble/gap_scanning.h
  * @copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
  *
- * A set of classes for configuring and performing BLE scanning.
+ * The interface for BLE scanning and for connecting as a central.
  */
 
 #pragma once
@@ -67,14 +67,12 @@ public:
 
     /**
      * Central connections are established within the ble::gap::scanning module
-     * since the process of connecting involves scanning for a peripheral which
-     * matches the central criteria.
-     *
-     * @todo At present the central needs to know the peripheral's BLE address.
+     * since the process of connecting involves scanning for the peripheral,
+     * typically one found in an advertising report.
      *
      * @param peer_address The peripheral's BLE address.
-     * @param connection_parameters Once the connection is established the
-     *        central's preferred connection parameters.
+     * @param connection_parameters The connection parameters requested for
+     *        the connection.
      *
      * @return std::errc The resulting error code; zero for success.
      */

@@ -109,7 +109,7 @@ int main(void)
     /// Chose something more applicable to the specific client application.
     ble::att::length_t const mtu_size = 240u;
 
-    nordic::ble_gap_scanning                gap_scanning;
+    nordic::ble_gap_scanning                gap_scanning(nordic_config_tag);
     nordic::ble_gap_operations              gap_operations;
     ble_gap_connection                      gap_connection(gap_operations,
                                                            gap_scanning,

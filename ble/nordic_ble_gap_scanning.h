@@ -2,7 +2,7 @@
  * @file ble/nordic_ble_gap_scanning.h
  * @copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
  *
- * A set of classes for configuring and performing BLE scanning.
+ * The Nordic SoftDevice implementation of ble::gap::scanning.
  */
 
 #pragma once
@@ -20,7 +20,8 @@ namespace nordic
  * Implement ble::gap::scanning for the Nordic softdevice using the simplest
  * options:
  *  + No extended scan capabilities enabled,
- *  + Scan with response is not enabled.
+ *  + Passive scanning: no scan requests are sent, so scan response data is
+ *    not received.
  */
 class ble_gap_scanning: public ble::gap::scanning
 {
@@ -36,14 +37,24 @@ public:
     /// in 10 msec units: 5 seconds.
     static constexpr uint16_t const connect_timeout = 500u;
 
-    /** Scan with the default interval and window: fast scanning. */
-    ble_gap_scanning();
+    /**
+     * Scan with the default interval and window: fast scanning.
+     *
+     * @param nordic_config_tag The SoftDevice connection configuration tag
+     *                          used to connect: the one given to the
+     *                          nordic::ble_stack.
+     */
+    explicit ble_gap_scanning(uint8_t nordic_config_tag);
 
     /**
      * Scan with the interval and window specified, in 0.625 msec units.
      * The window is limited to the interval; @see ble::gap::scan_parameters.
+     *
+     * @param nordic_config_tag The SoftDevice connection configuration tag.
      */
-    ble_gap_scanning(uint16_t scanning_interval, uint16_t scanning_window);
+    ble_gap_scanning(uint8_t  nordic_config_tag,
+                     uint16_t scanning_interval,
+                     uint16_t scanning_window);
 
     /**
      * Start scanning. Each advertising report is delivered as a
@@ -76,7 +87,10 @@ public:
         ble::gap::connection_parameters const&  connection_parameters) override;
 
 private:
-    nordic::ble_gap_scan_parameters scan_parameters_;
+    uint8_t const                   nordic_config_tag_;
+
+    /// The Nordic form of the immutable base class scan_parameters.
+    nordic::ble_gap_scan_parameters const scan_parameters_;
     uint8_t                         response_data_[response_max_length];
     ble_data_t                      nordic_response_data_;
 

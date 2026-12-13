@@ -2,7 +2,7 @@
  * @file ble/nordic_ble_gap_scanning.cc
  * @copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
  *
- * A set of classes for configuring and performing BLE scanning.
+ * The Nordic SoftDevice implementation of ble::gap::scanning.
  */
 
 #include "ble/nordic_ble_gap_scanning.h"
@@ -24,17 +24,20 @@ void ble_gap_scanning::init_response_data()
     this->nordic_response_data_.len    = sizeof(this->response_data_);
 }
 
-ble_gap_scanning::ble_gap_scanning():
+ble_gap_scanning::ble_gap_scanning(uint8_t nordic_config_tag):
     ble::gap::scanning(),
+    nordic_config_tag_(nordic_config_tag),
     scan_parameters_(this->scan_parameters)
 {
     ble_gap_scanning::init_response_data();
 }
 
-ble_gap_scanning::ble_gap_scanning(uint16_t scanning_interval,
+ble_gap_scanning::ble_gap_scanning(uint8_t  nordic_config_tag,
+                                   uint16_t scanning_interval,
                                    uint16_t scanning_window):
     ble::gap::scanning(ble::gap::scan_parameters(scanning_interval,
                                                  scanning_window)),
+    nordic_config_tag_(nordic_config_tag),
     scan_parameters_(this->scan_parameters)
 {
     ble_gap_scanning::init_response_data();
@@ -105,13 +108,10 @@ std::errc ble_gap_scanning::connect(
     logger::instance().debug("ble_gap_scanning::connect: timeout: %u msec",
                              connect_scan_parameters.timeout * 10u);
 
-    /// @todo nordic_config_tag should be obtained from the Nordic
-    /// BLE stack implementation.
-    constexpr uint8_t const nordic_config_tag = 1u;
     uint32_t const error_code = sd_ble_gap_connect(&gap_addr,
                                                    &connect_scan_parameters,
                                                    &gap_conn_params,
-                                                   nordic_config_tag);
+                                                   this->nordic_config_tag_);
     if (error_code != NRF_SUCCESS)
     {
         logger::instance().error("sd_ble_gap_connect() failed: 0x%04x '%s'",
