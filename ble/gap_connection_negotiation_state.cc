@@ -33,6 +33,8 @@ bool connection::negotiation_state::is_any_update_pending() const
 
 void connection::negotiation_state::clear_all_pending()
 {
+    // Cleared on connect and disconnect: stop the timer without notifying.
+    this->timer_stop();
     this->gatt_mtu_exchange_pending_                = false;
     this->gap_connection_parameters_update_pending_ = false;
     this->link_layer_update_pending_                = false;
@@ -95,7 +97,7 @@ void connection::negotiation_state::set_pending(bool&       pending_flag,
 
     logger::instance().debug("set_%s_pending: %u, any pending: %u, callback: %p",
                              name, is_pending, updates_are_pending,
-                             this->completion_notification_);
+                             static_cast<void const*>(this->completion_notification_));
 
     if (is_pending)
     {

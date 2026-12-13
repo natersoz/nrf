@@ -45,9 +45,18 @@ namespace gap
     {
         (void)phy_rx_preferred;
         (void)phy_tx_preferred;
-        this->operations().phy_update_request(connection_handle,
-                                              phy_layer_parameters::automatic,
-                                              phy_layer_parameters::automatic);
+        operations::status const status =
+            this->operations().phy_update_request(
+                connection_handle,
+                phy_layer_parameters::automatic,
+                phy_layer_parameters::automatic);
+
+        if (status != operations::status::success)
+        {
+            logger::instance().warn(
+                "gap::phy_update_request: h: 0x%04x, reply failed: %u",
+                connection_handle, static_cast<unsigned int>(status));
+        }
     }
 
     void connection::link_layer_update_request(
@@ -63,8 +72,16 @@ namespace gap
         (void)tx_interval_usec_max;
 
         // Zero lengths and intervals let the BLE stack choose.
-        this->operations().link_layer_length_update_request(connection_handle,
-                                                            0u, 0u, 0u, 0u);
+        operations::status const status =
+            this->operations().link_layer_length_update_request(
+                connection_handle, 0u, 0u, 0u, 0u);
+
+        if (status != operations::status::success)
+        {
+            logger::instance().warn(
+                "gap::link_layer_update_request: h: 0x%04x, reply failed: %u",
+                connection_handle, static_cast<unsigned int>(status));
+        }
     }
 
     void connection::connection_parameter_update_request(

@@ -91,7 +91,11 @@ public:
          */
         void set_pending(bool& pending_flag, bool is_pending, char const* name);
 
-        /// @todo these timer functions are not yet implemented.
+        /**
+         * @todo The negotiation timeout is not yet implemented: these do
+         * nothing and completion_notify::reason::timeout is never notified.
+         * A peer which never answers leaves the negotiation pending.
+         */
         virtual void timer_start() {}
         virtual void timer_stop() {}
 
@@ -114,7 +118,7 @@ public:
     connection& operator=(connection&&)         = delete;
 
     /** Constructor which uses the default connection parameters. */
-    connection(ble::gap::operations& gap_operations):
+    explicit connection(ble::gap::operations& gap_operations):
         super(),
         handle_(handle_invalid),
         operations_(gap_operations),
@@ -146,10 +150,16 @@ public:
 
     bool is_connected() const { return (this->handle_ != gap::handle_invalid); }
 
+    /**
+     * @return The preferred connection parameters: those requested of the
+     * peer. These are not updated when a connection parameter update
+     * completes, so they may differ from those in effect.
+     */
     connection_parameters const& get_connection_parameters() const {
         return this->connection_parameters_;
     }
 
+    /// Set the preferred connection parameters.
     void set_connection_parameters(connection_parameters const& parameters) {
         this->connection_parameters_ = parameters;
     }
