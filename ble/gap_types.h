@@ -1,5 +1,5 @@
 /**
- * @file gap_types.h
+ * @file ble/gap_types.h
  * @copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
  */
 
@@ -48,7 +48,7 @@ enum flags : uint8_t
 };
 
 /**
- * @enum gap_type
+ * @enum type
  * EIR Data Type, Advertising Data Type (AD Type) and OOB Data Type Definitions.
  *
  * Generic Access Profile assigned numbers are used in
@@ -58,9 +58,10 @@ enum flags : uint8_t
  * - Advertising data
  * low energy UUIDs, appearance characteristics, class of device.
  *
- * Each of these are TLV (Type, Length Value) where the type is enumerated
- * in gap_type_t, the length is the length of the value octets (not including
- * the type octet) and the value is an array of octets of length 'L'.
+ * Each of these is an LTV object (Length, Type, Value): a length octet, a
+ * type octet enumerated here, then the value octets. The length counts the
+ * type octet and the value octets, but not the length octet itself:
+ * the value is length - 1 octets.
  *
  * Supplement to the Bluetooth Core Specification, Part A:
  * https://www.bluetooth.com/specifications/bluetooth-core-specification
@@ -98,7 +99,8 @@ enum class type : uint8_t
     /// The Tx power level in dBm as a signed 8-bit integer: -127 to +127 dBm.
     tx_power_level = 0x0A,
 
-    service_class = 0x0D,
+    /// The Class of Device (BR/EDR); 3 octets.
+    class_of_device = 0x0D,
 
     /** @{
      * Secure Simple Pairing Out Of Band (OOB)
@@ -130,7 +132,7 @@ enum class type : uint8_t
     /**
      * OOB flags. @see enum oob_flags
      *
-     * @note The Security Manager Out of Band data types shall not be used
+     * @note The Security Manager Out of Band data types shall not be used in
      * advertising packets and shall be only used over an out-of-band mechanism.
      */
     security_manager_oob_flags = 0x11,
@@ -181,8 +183,7 @@ enum class type : uint8_t
     /**
      * The Appearance data type shall exist only once. It may be sent either
      * in the Advertising or Scan Response data, but not both.
-     *
-     * @todo See BLE assigned numbers TBD
+     * Data payload: unsigned 16-bit integer; @see ble::gatt::appearance.
      */
     appearance = 0x19,
 
@@ -217,7 +218,7 @@ enum class type : uint8_t
     secure_connections_confirmation_value = 0x22,
     secure_connections_random_value = 0x23,
 
-    /// TBD: org.bluetooth.characteristic.uri
+    /// A URI: the UTF-8 URI, its scheme encoded as a code point.
     uri = 0x24,
 
     /// Indoor Positioning Service v1.0 or later
@@ -243,12 +244,10 @@ enum class type : uint8_t
     sync_3D_information_data = 0x3D,
 
     /**
-     * The first 2 bytes are company specific identifiers:
+     * The first 2 octets are the company identifier, little endian as all
+     * multi-octet values are: Apple 0x004C is sent as [4C 00].
      * https://www.bluetooth.com/specifications/assigned-numbers/company-identifiers
      * The remaining octets carry additional manufacturer specific data.
-     *
-     * @todo This appears to be sent LSByte first as Apple sent as [4C 00]
-     * and the Apple value is 0x004C.
      */
     manufacturer_specific_data = 0xFF,
 };
@@ -265,7 +264,7 @@ enum class connection_role : uint8_t
 /// to test handles for being valid.
 static constexpr uint16_t const handle_invalid = UINT16_MAX;
 
-enum class phy_layer_parameters
+enum class phy_layer_parameters : uint8_t
 {
     automatic   = 0,    ///< Let the BLE stack choose.
     rate_1_Mbps = 1,
@@ -287,6 +286,8 @@ enum le_role : uint8_t
  */
 enum class timeout_reason: uint8_t
 {
+    /// Not reported by SoftDevice 6 and later: the end of advertising is
+    /// reported by BLE_GAP_EVT_ADV_SET_TERMINATED.
     advertising             = 0,
     scanning                = 1,
     connection              = 2,
@@ -339,7 +340,7 @@ enum class pairing_failure : uint8_t
 struct authentication_required
 {
     /**
-     * Require mon-in-the-middle protection.
+     * Require man-in-the-middle protection.
      * A device sets the MITM flag to one to request an Authenticated
      * security property for the STK when using LE legacy pairing
      * and the LTK when using LE Secure Connections.
@@ -487,7 +488,7 @@ using pairing_response = pairing_request;
  * @enum oob_flags
  *
  * @note Deliberately not using enum class here so that oob_flags can
- * of bit-wise or-d together
+ * be bit-wise or'd together
  */
 enum oob_flags : uint8_t
 {
