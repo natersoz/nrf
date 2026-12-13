@@ -5,6 +5,8 @@
 
 #include "ble/gap_event_logger.h"
 
+#include <iterator>
+
 namespace ble
 {
 namespace gap
@@ -38,7 +40,8 @@ void event_logger::timeout_expiration(uint16_t          connection_handle,
 {
     logger::instance().write(this->log_level,
                              "gap::timeout_expiration: 0x%04x, reason: 0x%02x",
-                             connection_handle, reason);
+                             connection_handle,
+                             static_cast<unsigned int>(reason));
 }
 
 void event_logger::connection_parameter_update(
@@ -75,9 +78,10 @@ void event_logger::phy_update_request(uint16_t              connection_handle,
 {
     logger::instance().write(this->log_level,
                              "gap::phy_update_request: h: 0x%04x, "
-                             "phy_tx_preferred: %u phy_rx_preferred: %u",
+                             "phy_tx_preferred: %u, phy_rx_preferred: %u",
                              connection_handle,
-                             phy_tx_preferred, phy_rx_preferred);
+                             static_cast<unsigned int>(phy_tx_preferred),
+                             static_cast<unsigned int>(phy_rx_preferred));
 }
 
 void event_logger::phy_update(uint16_t              connection_handle,
@@ -87,7 +91,7 @@ void event_logger::phy_update(uint16_t              connection_handle,
 {
     logger::instance().write(this->log_level,
                              "gap::phy_update: h: 0x%04x, status: 0x%02x %s, "
-                             "phy_tx_preferred: %u, phy_rx_preferred: %u",
+                             "phy_tx: %u, phy_rx: %u",
                              connection_handle,
                              static_cast<unsigned int>(status),
                              ble::hci::to_string(status),
@@ -103,8 +107,8 @@ void event_logger::link_layer_update_request(uint16_t connection_handle,
 {
     logger::instance().write(this->log_level,
                              "gap::link_layer_update_request: h: 0x%04x, "
-                             "tx max: (len: %4u, interval: %6u usec), "
-                             "rx max: (len: %4u, interval: %6u usec)",
+                             "tx max: (len: %4u, time: %6u usec), "
+                             "rx max: (len: %4u, time: %6u usec)",
                              connection_handle,
                              tx_length_max, tx_interval_usec_max,
                              rx_length_max, rx_interval_usec_max);
@@ -118,8 +122,8 @@ void event_logger::link_layer_update(uint16_t connection_handle,
 {
     logger::instance().write(this->log_level,
                              "gap::link_layer_update: h: 0x%04x, "
-                             "tx max: (len: %4u, interval: %6u usec), "
-                             "rx max: (len: %4u, interval: %6u usec)",
+                             "tx max: (len: %4u, time: %6u usec), "
+                             "rx max: (len: %4u, time: %6u usec)",
                              connection_handle,
                              tx_length_max, tx_interval_usec_max,
                              rx_length_max, rx_interval_usec_max);
@@ -151,7 +155,8 @@ void event_logger::security_pairing_request(
         "init_key_dist: (enc: %u, id: %u, sign: %u, link: %u), "
         "resp_key_dist: (enc: %u, id: %u, sign: %u, link: %u)",
         connection_handle, bonding,
-        pair_req.io_caps, pair_req.oob,
+        static_cast<unsigned int>(pair_req.io_caps),
+        static_cast<unsigned int>(pair_req.oob),
         pair_req.auth_required.mitm,
         pair_req.auth_required.lesc,
         pair_req.auth_required.keypress,
@@ -184,11 +189,14 @@ void event_logger::security_information_request(
     security::master_id const&          master_id,
     gap::address const&                 peer_address)
 {
+    char peer_buffer[gap::address::chars_length];
+    peer_address.to_chars(std::begin(peer_buffer), std::end(peer_buffer));
+
     logger::instance().write(this->log_level,
         "gap::security_information_request: h: 0x%04x "
         "key_dist: (enc: %u, id: %u, sign: %u, link: %u), "
         "master_id: (ediv: %u, rand: %02x %02x %02x %02x %02x %02x %02x %02x), "
-        "peer_addr: (type: %u, %02x %02x %02x %02x %02x %02x)",
+        "peer_addr: (type: %u, %s)",
         connection_handle,
         key_dist.enc_key,
         key_dist.id_key,
@@ -199,10 +207,8 @@ void event_logger::security_information_request(
         master_id.rand[2u], master_id.rand[3u],
         master_id.rand[4u], master_id.rand[5u],
         master_id.rand[6u], master_id.rand[7u],
-        peer_address.type,
-        peer_address.octets[0u], peer_address.octets[1u],
-        peer_address.octets[2u], peer_address.octets[3u],
-        peer_address.octets[4u], peer_address.octets[5u]);
+        static_cast<unsigned int>(peer_address.type),
+        peer_buffer);
 }
 
 void event_logger::security_passkey_display(
@@ -226,8 +232,10 @@ void event_logger::security_key_pressed(
     uint16_t                connection_handle,
     security::passkey_event key_press_event)
 {
-    (void)connection_handle;
-    (void)key_press_event;
+    logger::instance().write(this->log_level,
+                             "gap::security_key_pressed: h: 0x%04x, event: %u",
+                             connection_handle,
+                             static_cast<unsigned int>(key_press_event));
 }
 
 void event_logger::security_DH_key_calculation_request(
@@ -291,9 +299,13 @@ void event_logger::scan_report_request(uint16_t             connection_handle,
                                        gap::address const&  peer_address,
                                        int8_t               rssi_dBm)
 {
-    (void)connection_handle;
-    (void)peer_address;
-    (void)rssi_dBm;
+    char peer_buffer[gap::address::chars_length];
+    peer_address.to_chars(std::begin(peer_buffer), std::end(peer_buffer));
+
+    logger::instance().write(this->log_level,
+                             "gap::scan_report_request: h: 0x%04x, "
+                             "peer: %s, rssi: %d dBm",
+                             connection_handle, peer_buffer, rssi_dBm);
 }
 
 } // namespace gap
