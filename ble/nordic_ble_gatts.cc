@@ -622,6 +622,73 @@ static uint32_t nordic_add_gap_service(ble::gatt::service const& service)
     return error_return;
 }
 
+/**
+ * The softdevice adds the GATT service 0x1801 and its Service Changed
+ * characteristic itself and does not report their handles. Find them and set
+ * them in the service, so that writes to the Service Changed CCCD are found
+ * in the service container.
+ *
+ * Layout: service declaration, characteristic declaration, value 0x2A05, CCCD.
+ */
+static void nordic_gatt_service_handles(ble::gatt::service& service)
+{
+    logger &logger = logger::instance();
+
+    constexpr uint16_t const uuid_service_changed =
+        static_cast<uint16_t>(ble::gatt::characteristic_type::service_changed);
+
+    uint16_t value_handle = ble::att::handle_invalid;
+    ble_uuid_t uuid;
+    for (uint16_t handle = 1u;
+         sd_ble_gatts_attr_get(handle, &uuid, nullptr) == NRF_SUCCESS; ++handle)
+    {
+        if ((uuid.type == BLE_UUID_TYPE_BLE) and (uuid.uuid == uuid_service_changed))
+        {
+            value_handle = handle;
+            break;
+        }
+    }
+
+    if (value_handle == ble::att::handle_invalid)
+    {
+        logger.warn("GATT service: Service Changed characteristic not found");
+        return;
+    }
+
+    uint16_t const cccd_handle = find_descriptor_handle(
+        value_handle,
+        static_cast<uint16_t>(ble::gatt::attribute_type::client_characteristic_configuration));
+
+    service.decl.handle = value_handle - 2u;
+    service.end_handle  = (cccd_handle != ble::att::handle_invalid) ? cccd_handle
+                                                                    : value_handle;
+
+    ble::att::uuid const service_changed_uuid(ble::gatt::characteristic_type::service_changed);
+    for (ble::gatt::attribute &attr_node : service.characteristic_list)
+    {
+        ble::gatt::characteristic& characteristic =
+            static_cast<ble::gatt::characteristic&>(attr_node);
+        if (characteristic.uuid != service_changed_uuid)
+        {
+            continue;
+        }
+
+        characteristic.decl.handle  = value_handle - 1u;
+        characteristic.value_handle = value_handle;
+        for (ble::gatt::attribute &descriptor : characteristic.descriptor_list)
+        {
+            if (descriptor.decl.attribute_type ==
+                ble::gatt::attribute_type::client_characteristic_configuration)
+            {
+                descriptor.decl.handle = cccd_handle;
+            }
+        }
+    }
+
+    logger.debug("GATT service handles: [0x%04x, 0x%04x], service changed: 0x%04x, cccd: 0x%04x",
+                 service.decl.handle, service.end_handle, value_handle, cccd_handle);
+}
+
 uint32_t gatts_service_add(ble::gatt::service& service)
 {
     uint32_t           error     = NRF_SUCCESS;
@@ -665,16 +732,14 @@ uint32_t gatts_service_add(ble::gatt::service& service)
     }
     else if ((nordic_uuid.type == BLE_UUID_TYPE_BLE) and (nordic_uuid.uuid == 0x1801u))
     {
-        /* Do nothing. The appropriate call would be:
-         *   sd_ble_cfg_set(BLE_GATTS_CFG_SERVICE_CHANGED, &ble_cfg, ram_base_address);
-         * The softdevice adds the service and its Service Changed
+        /* The softdevice adds the service and its Service Changed
          * characteristic; see nordic::ble_stack::init() and
-         * set_service_changed_characteristic().
-         *
-         * Note that there are dependencies on configuration and the
-         * softdevice base address. Once set within the stack init, Nordic
-         * does not allow changes once the stack is enabled.
+         * set_service_changed_characteristic(), which call:
+         *   sd_ble_cfg_set(BLE_GATTS_CFG_SERVICE_CHANGED, &ble_cfg, ram_base_address);
+         * Nordic does not allow changes once the stack is enabled.
+         * Only the handles are set here.
          */
+        nordic_gatt_service_handles(service);
     }
     else
     {

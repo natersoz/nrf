@@ -1,8 +1,8 @@
 /**
- * @file gatt_service.h
+ * @file ble/service/gatt_service.h
  * @copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
  *
- * Provide the generic_attribute 0x1801
+ * Provide the Generic Attribute (GATT) service 0x1801.
  * @see https://www.bluetooth.com/specifications/gatt
  */
 
@@ -17,6 +17,17 @@ namespace ble
 namespace service
 {
 
+/**
+ * @class service_changed
+ * The Service Changed characteristic 0x2A05: the range of handles whose
+ * services have changed, indicated to clients which enable it in the CCCD.
+ *
+ * @note With the Nordic softdevice the softdevice owns the GATT service, this
+ * characteristic and its value; see nordic::ble_stack::init(). The handles of
+ * this object are set to those of the softdevice's attributes so that writes
+ * to the CCCD are found. A change is indicated with
+ * sd_ble_gatts_service_changed().
+ */
 class service_changed: public gatt::characteristic
 {
 public:
@@ -30,46 +41,19 @@ public:
     service_changed() :
         gatt::characteristic(gatt::characteristic_type::service_changed,
                              gatt::properties::indicate),
-        cccd_(*this)
+        cccd(*this)
     {
-        this->descriptor_add(cccd_);
+        this->descriptor_add(this->cccd);
     }
 
-    virtual void const* data_pointer() const override {
-        return &this->service_changed_handles_;
-    }
-
-    virtual att::length_t data_length() const override {
-        return sizeof(this->service_changed_handles_);
-    }
-
-    void services_changed(uint16_t service_handle_first,
-                          uint16_t service_handle_last)
-    {
-        this->service_changed_handles_.first = service_handle_first;
-        this->service_changed_handles_.last  = service_handle_last;
-
-        /// @todo Implement notification code.
-        /// For Nordic. Later separate this out into a Nordic specific
-        /// set of code within the namespace nordic using:
-        /// sd_ble_gatts_service_changed() in ble_gatts.h
-    }
-
-private:
-    struct handles
-    {
-        ~handles() = default;
-        handles(): first(0u), last(0u) {};
-
-        uint16_t first;
-        uint16_t last;
-    };
-
-    handles service_changed_handles_;
-
-    ble::gatt::client_characteristic_configuration_descriptor cccd_;
+    ble::gatt::client_characteristic_configuration_descriptor cccd;
 };
 
+/**
+ * @class gatt_service
+ * The Generic Attribute (GATT) service 0x1801 with its Service Changed
+ * characteristic.
+ */
 class gatt_service: public gatt::service
 {
 public:
@@ -85,12 +69,11 @@ public:
         service(gatt::service_type::generic_attribute,
                 gatt::attribute_type::primary_service)
     {
-        this->characteristic_add(this->service_changed);
+        this->characteristic_add(this->service_changed_characteristic);
     }
 
-    class service_changed service_changed;
+    service_changed service_changed_characteristic;
 };
 
 } // namespace service
 } // namespace ble
-
