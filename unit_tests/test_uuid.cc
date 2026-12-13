@@ -29,8 +29,8 @@ inline std::ostream &operator<<(std::ostream &os, uint8_t value)
 
 TEST(UUID, BLE_compare)
 {
-    ble::att::uuid const uuid_test_ble_1 = 0x2800u;
-    ble::att::uuid const uuid_test_ble_2 = 0x2801u;
+    ble::att::uuid const uuid_test_ble_1(0x2800u);
+    ble::att::uuid const uuid_test_ble_2(0x2801u);
 
     char uuid_char_buffer_1[ble::att::uuid::conversion_length];
     char uuid_char_buffer_2[ble::att::uuid::conversion_length];

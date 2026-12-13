@@ -20,24 +20,21 @@ namespace att
 /**
  * @struct ble::att::uuid
  * The bluetooth base UUID:
- * 00000000-0000-1000-8000-00805F9B34FB
+ * 00000000-0000-1000-8000-00805f9b34fb
  *
  * When a short 16-bit UUID is sent with value 0x2A01, it fits into
  * the Bluetooth base UUID as:
- * 00002A01-0000-1000-8000-00805F9B34FB
+ * 00002a01-0000-1000-8000-00805f9b34fb
  * @note UUIDs are generally encoded in big-endian order.
  *       That is how this class contains the UUID: big-endian.
  * @note The Nordic softdevice holds 128-bit UUIDs little endian;
  *       use reverse() to convert. @see ble_types.h ble_uuid128_t.
  *
- * 0x1800 through 0x26FF are for Services
- * 0x2700 through 0x27FF are for Units
- * 0x2800 through 0x28FF are for Attribute Types
- * 0x2900 through 0x29FF are for Characteristic Descriptors
- * 0x2A00 through 0x7FFF are for Characteristic Types
+ * The Bluetooth SIG allocates the 16-bit values to services, units,
+ * attribute types, descriptors, characteristics, member services and so on;
+ * @see the Bluetooth SIG Assigned Numbers, from whose uuids YAML files
+ * scripts/gen_gatt_enum_types.py generates ble/gatt_enum_types.h.
  *
- * @cite Heydon, Robin. Bluetooth Low Energy: The Developer's Handbook
- * (p. 191). Pearson Education.
  * @cite Townsend, Kevin; Cuf, Carles; Akiba; Davidson, Robert.
  * Getting Started with Bluetooth Low Energy: Tools and Techniques for
  * Low-Power Networking. Chapter 4, Kindle location 1241.
@@ -60,13 +57,16 @@ struct uuid: public boost::uuids::uuid
      *
      * @example When converting a 16-bit uuid to a 128-bit ble::att::uuid
      * The 16-bit uuid 0x2A01 the result ble::att::uuid will be:
-     * 00002A01-0000-1000-8000-00805F9B34FB
+     * 00002a01-0000-1000-8000-00805f9b34fb
      * @cite Heydon, Robin "Bluetooth Low Energy: The Developer's Handbook"
      *       10.2.3. Attribute Type, p. 190
      *
+     * @note explicit: an integer, such as a handle, does not silently
+     * convert to a uuid.
+     *
      * @param uuid_32 The short uuid, either 16-bit or 32-bit.
      */
-    uuid(uint32_t uuid_32);
+    explicit uuid(uint32_t uuid_32);
 
     uuid(ble::gatt::attribute_type      attribute_type);
     uuid(ble::gatt::descriptor_type     descriptor_type);
@@ -132,7 +132,7 @@ struct uuid: public boost::uuids::uuid
 
     /**
      * Convert the UUID to a null-terminated character string.
-     * The form is: "00000000-0000-1000-8000-00805F9B34FB".
+     * The form, in lower case, is: "00000000-0000-1000-8000-00805f9b34fb".
      *
      * @param begin The buffer into which the conversion will take place.
      * @param end   One past the valid buffer size; i.e. begin + length.

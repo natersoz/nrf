@@ -14,9 +14,6 @@ namespace ble
 namespace att
 {
 
-// Provide the instance for the ble::uuid::base.
-constexpr boost::uuids::uuid const uuid::base;
-
 uuid::uuid():
     boost::uuids::uuid {{
         0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
@@ -149,7 +146,7 @@ std::to_chars_result uuid::to_chars(char *begin, char *end) const
         return std::to_chars_result{begin, std::errc::value_too_large};
     }
 
-    // The form is: "00000000-0000-1000-8000-00805F9B34FB"
+    // The form is: "00000000-0000-1000-8000-00805f9b34fb"
     uint8_t const *data_ptr = this->data;
     char          *out_ptr  = begin;
     std::array<uint8_t, 5u> const conv_len_segments = {{ 4u, 2u, 2u, 2u, 6u }};
