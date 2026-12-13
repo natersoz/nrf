@@ -24,7 +24,6 @@
 #include "ble/gatt_service.h"
 #include "ble/gatt_characteristic.h"
 #include "ble/gatt_descriptors.h"
-#include "ble/nordic_ble_gap_operations.h"
 #include "ble/nordic_ble_event_observer.h"
 #include "ble/profile_central.h"
 
@@ -96,17 +95,16 @@ int main(void)
     constexpr uint8_t const             nordic_config_tag = 1u;
     nordic::ble_stack                   ble_stack(nordic_config_tag);
 
-    /// @todo The connection interval needs to be thought through
-    /// for a specific device.
+    // The connection parameters requested when connecting: interval 100 to
+    // 200 msec, no peripheral latency and a 4 second supervision timeout.
     ble::gap::connection_parameters const connection_parameters(
         ble::gap::connection_interval_msec(100),
         ble::gap::connection_interval_msec(200),
         0u,
         ble::gap::supervision_timeout_msec(4000u));
 
-    /// @todo This also is an arbitrary MTU size just to test the MTU
-    /// exchange operation.
-    /// Chose something more applicable to the specific client application.
+    // The ATT MTU requested of the peripheral, which accepts it. An
+    // application would size it for the values it reads and is notified of.
     ble::att::length_t const mtu_size = 240u;
 
     nordic::ble_gap_scanning                gap_scanning(nordic_config_tag);
@@ -167,6 +165,11 @@ int main(void)
         static_cast<uint8_t>(version.vendor_specific[1] >>  0u));
 
     ble_peer_init();
+    if (not ble_peer_is_initialized())
+    {
+        logger.error("peer manager init failed: no bonding");
+        ASSERT(0);
+    }
 
     // Hold button 1 during reset to delete the stored bonds.
     if (button_state_get(0u))
@@ -183,7 +186,10 @@ int main(void)
                 std::size(characteristics_list), sizeof(characteristics_list),
                 std::size(descriptors_list),     sizeof(descriptors_list));
 
-    ble_central.scanning().start();
+    if (ble_central.scanning().start() != std::errc{})
+    {
+        logger.error("scanning start failed");
+    }
 
     for (;;)
     {
