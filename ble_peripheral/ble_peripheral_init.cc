@@ -37,14 +37,14 @@
 
 static constexpr uint16_t const advertising_interval =
     ble::gap::advertising::interval_msec(100u);
-constexpr uint8_t const            nordic_config_tag = 1u;
+static constexpr uint8_t const     nordic_config_tag = 1u;
 static nordic::ble_gap_advertising gap_advertising(nordic_config_tag,
                                                    advertising_interval);
 
 static constexpr char   const device_name[]       = "periph";
 static constexpr size_t const device_name_length  = std::size(device_name) - 1u;
 
-static size_t set_advertising_data(ble::gap::advertising_data &data)
+static void set_advertising_data(ble::gap::advertising_data &data)
 {
     ble::gatt::service_type const services_16[] = {
         ble::gatt::service_type::device_information,
@@ -52,28 +52,26 @@ static size_t set_advertising_data(ble::gap::advertising_data &data)
         ble::gatt::service_type::current_time_service,
     };
 
-    size_t length = 0u;
-
+    // advertising_data::push_back() asserts that each element fits.
     constexpr uint8_t const le_discovery =
         static_cast<uint8_t>(ble::gap::le_general_discovery);
-    length += ble::gap::ltv_encode(data,
-                                   ble::gap::type::flags,
-                                   le_discovery);
+    ble::gap::ltv_encode(data, ble::gap::type::flags, le_discovery);
 
     // The whole name fits, so it is the complete local name. The advertising
     // PDU carries the device address; it is not repeated in the data.
-    length += ble::gap::ltv_encode(data,
-                                   ble::gap::type::local_name_complete,
-                                   device_name, device_name_length);
+    ble::gap::ltv_encode(data,
+                         ble::gap::type::local_name_complete,
+                         device_name, device_name_length);
 
-    length += ble::gap::ltv_encode(data,
-                                   ble::gap::type::uuid_service_16_incomplete,
-                                   services_16,
-                                   std::size(services_16));
-    return length;
+    ble::gap::ltv_encode(data,
+                         ble::gap::type::uuid_service_16_incomplete,
+                         services_16,
+                         std::size(services_16));
 }
 
-/// @todo The connection interval needs to be thought through for a specific device.
+// The preferred connection parameters, requested of the central and published
+// in the PPCP characteristic: interval 100 to 200 msec, no peripheral latency
+// and a 4 second supervision timeout.
 static ble::gap::connection_parameters const gap_connection_parameters(
     ble::gap::connection_interval_msec(100),
     ble::gap::connection_interval_msec(200),
@@ -111,10 +109,12 @@ static ble::service::gap_service            gap_service;
 
 static ble::service::device_information_service
                                             device_information_service;
-static ble::service::serial_number_string<sizeof(NRF_FICR->DEVICEADDR) * 2u>
+// The serial number is the 64-bit unique device ID, not the device address
+// which is already broadcast in the advertisements.
+static ble::service::serial_number_string<sizeof(NRF_FICR->DEVICEID) * 2u>
     nordic_serial_number_characteristic(
-        const_cast<uint32_t const*>(NRF_FICR->DEVICEADDR),
-        sizeof(NRF_FICR->DEVICEADDR));
+        const_cast<uint32_t const*>(NRF_FICR->DEVICEID),
+        sizeof(NRF_FICR->DEVICEID));
 
 // Note that using the Nordic softdevice the GATT service does not have
 // any effect. It is here for completeness.
@@ -167,11 +167,15 @@ ble::profile::peripheral& ble_peripheral_init()
 
     // Register our BLE peripheral profile object to receive BLE events
     // from the Nordic ble stack.
-    /// @todo perhaps the registration of events should be part of the ble::stack object?
     nordic::register_gap_event_observer(gap_event_logger);
     nordic::register_ble_connectable(ble_peripheral);
 
     ble_peer_init();
+    if (not ble_peer_is_initialized())
+    {
+        logger::instance().error("peer manager init failed: no bonding");
+        ASSERT(0);
+    }
 
     // ----- GAP service
     gap_service.characteristic_add(device_name_characteristic);
@@ -203,12 +207,24 @@ ble::profile::peripheral& ble_peripheral_init()
     adc_sensor_acq.init();
 
     // ----- Add the services to the peripheral.
-    ble_peripheral.service_add(gap_service);
-    ble_peripheral.service_add(gatt_service);
-    ble_peripheral.service_add(device_information_service);
-    ble_peripheral.service_add(battery_service);
-    ble_peripheral.service_add(current_time_service);
-    ble_peripheral.service_add(adc_sensor_service);
+    // A service which is not added is missing from the GATT server, though
+    // it may still be advertised.
+    auto const service_add = [](ble::gatt::service& service, char const* name) {
+        std::errc const error = ble_peripheral.service_add(service);
+        if (error != std::errc{})
+        {
+            logger::instance().error("service_add(%s) failed: %d",
+                                     name, static_cast<int>(error));
+            ASSERT(0);
+        }
+    };
+
+    service_add(gap_service,                "gap");
+    service_add(gatt_service,               "gatt");
+    service_add(device_information_service, "device information");
+    service_add(battery_service,            "battery");
+    service_add(current_time_service,       "current time");
+    service_add(adc_sensor_service,         "adc sensor");
 
     set_advertising_data(ble_peripheral.advertising().data);
 
