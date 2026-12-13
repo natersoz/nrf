@@ -1,5 +1,5 @@
 /**
- * @file ble_peripheral_class/ble_gap_connection.cc
+ * @file ble_central/ble_gap_connection.cc
  * @copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
  */
 
@@ -15,10 +15,6 @@
 
 #include <algorithm>
 #include <cstring>
-
-ble_gap_connection::~ble_gap_connection()
-{
-}
 
 ble_gap_connection::ble_gap_connection(
     ble::gap::operations&                   operations,
@@ -121,150 +117,30 @@ void ble_gap_connection::connection_parameter_update(
     this->get_negotiation_state().set_gap_connection_parameters_pending(false);
 }
 
-void ble_gap_connection::phy_update(
-    uint16_t                        connection_handle,
-    ble::hci::error_code            status,
-    ble::gap::phy_layer_parameters  phy_rx,
-    ble::gap::phy_layer_parameters  phy_tx)
-{
-    (void)connection_handle;
-    (void)status;
-    (void)phy_tx;
-    (void)phy_rx;
-}
-
-void ble_gap_connection::link_layer_update(uint16_t    connection_handle,
-                                           uint16_t    rx_length_max,
-                                           uint16_t    rx_interval_usec_max,
-                                           uint16_t    tx_length_max,
-                                           uint16_t    tx_interval_usec_max)
-{
-    (void)connection_handle;
-    (void)tx_length_max;
-    (void)rx_length_max;
-    (void)tx_interval_usec_max;
-    (void)rx_interval_usec_max;
-}
-
-void ble_gap_connection::security_request(
-    uint16_t                                            connection_handle,
-    bool                                                bonding,
-    ble::gap::security::authentication_required const&  auth_req)
-{
-    (void)connection_handle;
-    (void)bonding;
-    (void)auth_req;
-}
-
-void ble_gap_connection::security_pairing_request(
-    uint16_t                                   connection_handle,
-    bool                                       bonding,
-    ble::gap::security::pairing_request const& pair_req)
-{
-    (void)connection_handle;
-    (void)bonding;
-    (void)pair_req;
-}
-
-void ble_gap_connection::security_authentication_key_request(
-    uint16_t    connection_handle,
-    uint8_t     key_type)
-{
-    logger::instance().info(
-        "gap::security_authentication_key_request: h: 0x%04x, key_type: %u ",
-        connection_handle, key_type);
-}
-
-void ble_gap_connection::security_information_request(
-    uint16_t                                    connection_handle,
-    ble::gap::security::key_distribution const& key_dist,
-    ble::gap::security::master_id const&        master_id,
-    ble::gap::address const&                    peer_address)
-{
-    (void)connection_handle;
-    (void)key_dist;
-    (void)master_id;
-    (void)peer_address;
-}
-
-void ble_gap_connection::security_passkey_display(
-    uint16_t                                connection_handle,
-    ble::gap::security::pass_key const&     passkey,
-    bool                                    match_request)
-{
-    (void)connection_handle;
-    (void)passkey;
-    (void)match_request;
-}
-
-void ble_gap_connection::security_key_pressed(
-    uint16_t                            connection_handle,
-    ble::gap::security::passkey_event   key_press_event)
-{
-    (void)connection_handle;
-    (void)key_press_event;
-    logger::instance().info("gap::security_key_pressed: h: 0x%04x event: %u",
-                            connection_handle, key_press_event);
-}
-
-void ble_gap_connection::security_DH_key_calculation_request(
-    uint16_t                                connection_handle,
-    ble::gap::security::pubk const&         public_key,
-    bool                                    oob_required)
-{
-    (void)connection_handle;
-    (void)public_key;
-    (void)oob_required;
-}
-
-void ble_gap_connection::security_authentication_status(
-    uint16_t                                    connection_handle,
-    ble::gap::security::pairing_failure         pairing_status,
-    uint8_t                                     error_source,
-    bool                                        is_bonded,
-    uint8_t                                     sec_mode_1_levels,
-    uint8_t                                     sec_mode_2_levels,
-    ble::gap::security::key_distribution const& kdist_own,
-    ble::gap::security::key_distribution const& kdist_peer)
-{
-    (void)connection_handle;
-    (void)pairing_status;
-    (void)error_source;
-    (void)is_bonded;
-    (void)sec_mode_1_levels;
-    (void)sec_mode_2_levels;
-    (void)kdist_own;
-    (void)kdist_peer;
-}
-
-void ble_gap_connection::connection_security_update(uint16_t connection_handle,
-                                                    uint8_t  security_mode,
-                                                    uint8_t  security_level,
-                                                    uint8_t  key_size)
-{
-    (void)connection_handle;
-    (void)security_mode;
-    (void)security_level;
-    (void)key_size;
-}
-
-void ble_gap_connection::rssi_update(uint16_t connection_handle,
-                                     int8_t   rssi_dBm)
-{
-    (void)connection_handle;
-    (void)rssi_dBm;
-}
-
+/**
+ * @return true if the name is that of the peripheral to connect to.
+ * A complete name must match exactly; a shortened name must be the
+ * beginning of the name.
+ */
 static bool check_name(ble::gap::ltv_data const &ltv)
 {
     constexpr char const  device_name[]      = "periph";
     constexpr std::size_t device_name_length = std::size(device_name) - 1u;
 
-    // length() includes the type octet; the name must be at least as long
-    // as the one compared.
-    return (ltv.length() >= device_name_length + 1u) and
-           (strncmp(device_name, static_cast<char const *>(ltv.data()),
-                    device_name_length) == 0);
+    // length() includes the type octet.
+    if (ltv.length() <= 1u)
+    {
+        return false;
+    }
+
+    std::size_t const name_length = ltv.length() - 1u;
+    bool const length_matches =
+        (ltv.type() == ble::gap::type::local_name_complete)
+        ? (name_length == device_name_length)
+        : (name_length <= device_name_length);
+
+    return length_matches and
+           (memcmp(device_name, ltv.data(), name_length) == 0);
 }
 
 uint32_t ble_gap_connection::time_msec() const
@@ -379,18 +255,6 @@ void ble_gap_connection::advertising_report(
     this->scanning().resume();
 }
 
-void ble_gap_connection::scan_report_request(
-    uint16_t                    connection_handle,
-    ble::gap::address const&    peer_address,
-    int8_t                      rssi_dBm)
-{
-    (void)connection_handle;
-    (void)peer_address;
-    (void)rssi_dBm;
-}
-
-/// @todo The following functions should be moved outside of
-/// the ble_gap_connection class and into the ble_central_controller class.
 void ble_gap_connection::negotiation_complete::notify(enum reason completion_reason)
 {
     (void)completion_reason;
@@ -445,7 +309,9 @@ void ble_gap_connection::services_discovered(ble::att::error_code error)
     logger& logger = logger::instance();
     if (error != ble::att::error_code::success)
     {
-        logger.warn("Service discovery failure: %u", error);
+        logger.warn("Service discovery failure: 0x%04x",
+                    static_cast<unsigned int>(error));
+        this->disconnect_to_retry();
         return;
     }
 
@@ -466,6 +332,7 @@ void ble_gap_connection::services_discovered(ble::att::error_code error)
     if (adc_samples == nullptr)
     {
         logger.warn("ADC samples characteristic not found");
+        this->disconnect_to_retry();
         return;
     }
 
@@ -490,10 +357,31 @@ void ble_gap_connection::services_discovered(ble::att::error_code error)
             {
                 logger.warn("CCCD write_request failed: %d",
                             static_cast<int>(write_error));
+                this->disconnect_to_retry();
             }
             return;
         }
     }
 
     logger.warn("ADC samples CCCD not found");
+    this->disconnect_to_retry();
+}
+
+void ble_gap_connection::disconnect_to_retry()
+{
+    // The disconnect event restarts scanning; the next connection retries.
+    logger::instance().warn("gap: h: 0x%04x: disconnecting to retry",
+                            this->get_connection_handle());
+
+    ble::gap::operations::status const status =
+        this->operations().disconnect(
+            this->get_connection_handle(),
+            ble::hci::error_code::remote_user_terminated_connection);
+
+    if (status != ble::gap::operations::status::success)
+    {
+        logger::instance().error("gap: h: 0x%04x: disconnect failed: %u",
+                                 this->get_connection_handle(),
+                                 static_cast<unsigned int>(status));
+    }
 }

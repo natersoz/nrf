@@ -1,5 +1,5 @@
 /**
- * @file ble_peripheral_class/ble_gap_connection.h
+ * @file ble_central/ble_gap_connection.h
  * @copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
  */
 
@@ -34,8 +34,10 @@ public:
 };
 
 /**
- * An implementation of the interface ble::gap::event_observer specific
- * to the nrf/ble_peripheral_class.
+ * The nrf/ble_central GAP connection. It connects to the peripheral named
+ * "periph", negotiates the connection, discovers its services and enables
+ * the ADC samples notifications. The other GAP events take the default
+ * behavior of ble::gap::central_connection; ble::gap::event_logger logs them.
  */
 class ble_gap_connection: public ble::gap::central_connection
 {
@@ -62,7 +64,7 @@ private:
     };
 
 public:
-    virtual ~ble_gap_connection() override;
+    virtual ~ble_gap_connection() override                    = default;
 
     ble_gap_connection()                                      = delete;
     ble_gap_connection(ble_gap_connection const&)             = delete;
@@ -85,10 +87,10 @@ public:
                        rtc&                                   rtc);
 
     /**
-     * Service discovery has completed. If the peer is not bonded, enable
-     * the ADC samples notifications by writing its CCCD.
-     * A bonded peer keeps the CCCD values of the previous connection,
-     * so they are not written again.
+     * Service discovery has completed: enable the ADC samples notifications
+     * by writing its CCCD. If discovery failed, or the characteristic or its
+     * CCCD is not found, disconnect; scanning then restarts and the next
+     * connection retries.
      *
      * @param error ble::att::error_code::success if discovery succeeded.
      */
@@ -108,10 +110,8 @@ protected:
      *
      * @param connection_handle  The new connection handle.
      * @param peer_address      The peer address of the associated device.
-     * @param peer_address_id   @todo Nordic Specific: index into the device
-     *                          identities list (as set with
-     *                          sd_ble_gap_device_identities_set)
-     *                          when the peer is using privacy.
+     * @param peer_address_id   Nordic specific: index into the device
+     *                          identities list when the peer uses privacy.
      */
     void connect(
         uint16_t                    connection_handle,
@@ -153,203 +153,6 @@ protected:
         ) override;
 
     /**
-     * The PHY layer has changed.
-     *
-     * @param connection_handle The connection handle identifying the peer.
-     * @param status An HCI error which may indicate why the change occurred.
-     * @param phy_tx Our updated PHY Tx link.
-     * @param phy_rx Our updated PHY Rx link.
-     */
-    void phy_update(
-        uint16_t                        connection_handle,
-        ble::hci::error_code            status,
-        ble::gap::phy_layer_parameters  phy_rx,
-        ble::gap::phy_layer_parameters  phy_tx
-        ) override;
-
-    /**
-     * The link layer has been updated.
-     *
-     * @param connection_handle The connection handle identifying the peer.
-     * @param tx_length_max The maximum link layer Tx PDU in bytes.
-     * @param rx_length_max The maximum link layer Rx PDU in bytes.
-     * @param tx_interval_usec_max The maximum time required for one
-     *                             link later PDU to be sent.
-     * @param rx_interval_usec_max The maximum time required for one
-     *                             link later PDU to be received.
-     */
-    void link_layer_update(
-        uint16_t    connection_handle,
-        uint16_t    rx_length_max,
-        uint16_t    rx_interval_usec_max,
-        uint16_t    tx_length_max,
-        uint16_t    tx_interval_usec_max
-        ) override;
-
-    /**
-     * The peer wishes to initiate a bond.
-     *
-     * @param connection_handle The connection handle identifying the peer.
-     * @param bonding          @todo Should this always be true?
-     * @param auth_req         The peer's authentication parameters required.
-     */
-    void security_request(
-        uint16_t                                            connection_handle,
-        bool                                                bonding,
-        ble::gap::security::authentication_required const&  auth_req
-        ) override;
-
-    /**
-     * See BLUETOOTH SPECIFICATION Version 5.0 | Vol 3, Part H, pages 2340-2342
-     * Figure 3.3: Authentication Requirements Flags
-     */
-    void security_pairing_request(
-        uint16_t                                  connection_handle,
-        bool                                      bonding,
-        ble::gap::security::pairing_request const &pair_req
-        ) override;
-
-    /**
-     * @param key_type BLE_GAP_AUTH_KEY_TYPES @todo TBD, nordic specific
-     * 0: None
-     * 1: Pass Key
-     * 2: OOB
-     */
-    void security_authentication_key_request(
-        uint16_t    connection_handle,
-        uint8_t     key_type
-        ) override;
-
-    /**
-     * The peer has requested a secure connection.
-     * @see BLUETOOTH SPECIFICATION Version 5.0 | Vol 3, Part H page 2350-2355
-     *      Figure 3.11: LE Key Distribution Format
-     *
-     * @param connection_handle The peer's connection handle.
-     *
-     * @param enk_key In LE legacy pairing: Indicates that the device shall
-     * distribute the LTK using the Encryption Information command followed by
-     * EDIV and Rand using the Master Identification command.
-     * In LE Secure Connections: ignored. EDIV and Rand shall be set to zero.
-     *
-     * @param id_key Indicates that the device shall distribute IRK using the
-     * Identity Information command followed by its public device or
-     * static random address using Identity Address Information.
-     *
-     * @param sign_key Indicates that the device shall distribute CSRK using the
-     * Signing Information command.
-     *
-     * @param peer_address The peer's address.
-     */
-    void security_information_request(
-        uint16_t                                    connection_handle,
-        ble::gap::security::key_distribution const& key_dist,
-        ble::gap::security::master_id const&        mater_id,
-        ble::gap::address const&                    peer_address
-        ) override;
-
-    /**
-     * Request to display a passkey to the user.
-     *
-     * @param passkey A six digit ASCII passkey value ['0':'9'].
-     * @param match_request Requires a response to determine if the passkey
-     *                      matched.
-     */
-    void security_passkey_display(
-        uint16_t                                connection_handle,
-        ble::gap::security::pass_key const&     passkey,
-        bool                                    match_request
-        ) override;
-
-    /**
-     * @see BLUETOOTH SPECIFICATION Version 5.0 | Vol 3, Part H page 2349
-     *      Table 3.8: Notification Type
-     * @param key_press_event key_press
-     */
-    void security_key_pressed(
-        uint16_t                            connection_handle,
-        ble::gap::security::passkey_event   key_press_event
-        ) override;
-
-    /**
-     * Perform the Diffie-Hellman key calculation given the peer's public key.
-     *
-     * @param connection_handle The connection handle identifying the peer.
-     * @param public_key The peer's public key.
-     * @param oob_required Indicates that OOB authentication is required.
-     */
-    void security_DH_key_calculation_request(
-        uint16_t                                connection_handle,
-        ble::gap::security::pubk const&         public_key,
-        bool                                    oob_required
-        ) override;
-
-    /**
-     * During the pairing key exchange this function will get called multiple
-     * times indicating the state of the pairing process.
-     *
-     * @param connection_handle  The connection handle identifying the peer.
-     * @param pairing_status    The state of the pairing transaction.
-     * @param error_source      If an error occurs the source of the error.
-     *                          0: A local failure. 1: A remote failure.
-     * @param is_bonded         If true, bonding was successful.
-     * @param sec_mode_1_levels Security mode 1 levels supported.
-     * @param sec_mode_2_levels Security mode 2 levels supported.
-     * @param kdist_own         Local key distribution.
-     * @param kdist_peer        Peer  key distribution.
-     *
-     * Security Mode 0 Level 0: No access permissions at all
-     *          (this level is not defined by the Bluetooth Core specification).
-     * Security Mode 1 Level 1: No security is needed (aka open link).
-     * Security Mode 1 Level 2: Encrypted link required,
-     *                          MITM protection not necessary.
-     * Security Mode 1 Level 3: MITM protected encrypted link required.
-     * Security Mode 1 Level 4: LESC MITM protected encrypted link using a
-     *                          128-bit strength encryption key required.
-     *
-     * Security Mode 2 Level 1: Signing or encryption required,
-     *                          MITM protection not necessary.
-     * Security Mode 2 Level 2: MITM protected signing required,
-     *                          unless link is MITM protected encrypted.
-     */
-    void security_authentication_status(
-        uint16_t                                    connection_handle,
-        ble::gap::security::pairing_failure         pairing_status,
-        uint8_t                                     error_source,
-        bool                                        is_bonded,
-        uint8_t                                     sec_mode_1_levels,
-        uint8_t                                     sec_mode_2_levels,
-        ble::gap::security::key_distribution const& kdist_own,
-        ble::gap::security::key_distribution const& kdist_peer
-        ) override;
-
-    /**
-     * @param security_mode  The security mode updated.
-     * @param security_level The security level updated.
-     * @see security_authentication_status for modes/levels explanation.
-     *
-     * @param key_size Length of currently active encryption key,
-     *                 7 to 16 octets (only applicable for bonding procedures).
-     */
-    void connection_security_update(
-        uint16_t    connection_handle,
-        uint8_t     security_mode,
-        uint8_t     security_level,
-        uint8_t     key_size
-        ) override;
-
-    /**
-     * The RSSI value from the peer has been updated.
-     *
-     * @param connection_handle The peer's connection handle.
-     * @param rssi_dBm The RSSI value in dBm.
-     */
-    void rssi_update(
-        uint16_t                    connection_handle,
-        int8_t                      rssi_dBm
-        ) override;
-
-    /**
      * When in the central role, report that advertising data has been received.
      *
      * @param connection_handle The connection handle identifying the peer.
@@ -372,21 +175,11 @@ protected:
         uint8_t                     data_length
         ) override;
 
-    /**
-     * The peer is requesting a signal strength report.
-     *
-     * @param connection_handle The connection handle identifying the peer.
-     * @param peer_address The peer's address.
-     * @param rssi_dBm The peer's RSSI in dBm.
-     */
-    void scan_report_request(
-        uint16_t                    connection_handle,
-        ble::gap::address const&    peer_address,
-        int8_t                      rssi_dBm
-        ) override;
-
 private:
     void exchange_mtu_request();
+
+    /// Disconnect so that scanning restarts and the next connection retries.
+    void disconnect_to_retry();
 
     /// @return The time since the device started, in milliseconds.
     uint32_t time_msec() const;
