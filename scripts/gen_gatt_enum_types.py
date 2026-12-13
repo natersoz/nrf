@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Generate ble/gatt_enum_types.h and ble/gatt_enum_types_strings.cc from the
-Bluetooth SIG Assigned Numbers YAML.
+Generate ble/gatt_enum_types.h, ble/gatt_enum_types_strings.cc and
+ble/gatt_appearance.h from the Bluetooth SIG Assigned Numbers YAML.
 
 Source of truth:
     https://bitbucket.org/bluetooth-SIG/public/src/main/assigned_numbers/
@@ -12,6 +12,7 @@ Source of truth:
     uuids/characteristic_uuids.yaml -> characteristic_type (0x2Axx...)
     uuids/units.yaml                -> units_type          (0x27xx)
     core/formattypes.yaml           -> format
+    core/appearance_values.yaml     -> appearance          (gatt_appearance.h)
 
 Enumerator names are derived from the SIG 'id' field (or 'short_name' for
 format types). NAME_OVERRIDES pins names that existed before this header was
@@ -23,10 +24,13 @@ Usage:
                                    -s ble/gatt_enum_types_strings.cc
     scripts/gen_gatt_enum_types.py --source DIR -o ... -s ...
 
--o writes the header, -s the to_string() source; with neither the header
-goes to stdout. ble/gatt_enum_types_strings.h is hand-written.
+    scripts/gen_gatt_enum_types.py -a ble/gatt_appearance.h
 
-With --source, DIR holds the six YAML files (flat, any layout of the two
+-o writes the header, -s the to_string() source, -a the appearance header;
+with none of them the header goes to stdout.
+ble/gatt_enum_types_strings.h is hand-written.
+
+With --source, DIR holds the YAML files (flat, any layout of the two
 sub-directories is accepted). Without it the files are fetched from the
 SIG repository. Only the Python standard library is required.
 """
@@ -48,7 +52,12 @@ SOURCES = {
     "characteristics": "uuids/characteristic_uuids.yaml",
     "units":           "uuids/units.yaml",
     "formats":         "core/formattypes.yaml",
+    "appearance":      "core/appearance_values.yaml",
 }
+
+# The sources of gatt_enum_types.h and gatt_enum_types_strings.cc.
+ENUM_SOURCES = ("declarations", "descriptors", "services", "characteristics",
+                "units", "formats")
 
 # C++ keywords and alternative tokens that cannot be enumerator names.
 CPP_RESERVED = {
@@ -119,6 +128,26 @@ NAME_OVERRIDES = {
         0x27BC: "strokes_per_minute",
         0x27BD: "kilometre_per_minute",
     },
+    "appearance": {
+        0x00C1: "watch_sports_watch",
+        0x03C0: "human_interface_device",
+        0x03C1: "hid_keyboard",
+        0x03C2: "hid_mouse",
+        0x03C3: "hid_joystick",
+        0x03C4: "hid_gamepad",
+        0x03C5: "hid_digitizer_tablet",
+        0x03C6: "hid_card_reader",
+        0x03C7: "hid_digital_pen",
+        0x03C8: "hid_barcode_scanner",
+        0x0481: "cycling_cycling_computer",
+        0x0CC1: "personal_mobility_powered_wheelchair",
+        0x0CC2: "personal_mobility_scooter",
+        0x0D48: "insulin_pen",
+        0x1441: "location_display_device",
+        0x1442: "location_and_navigation_display_device",
+        0x1443: "location_pod",
+        0x1444: "location_and_navigation_pod",
+    },
     "format": {
         0x02: "two_bit",
         0x03: "nibble",
@@ -148,6 +177,9 @@ ALIASES = {
     "units_type": {
         0x2782: ["ngstrm"],     # Spelling used before ASCII folding of 'angstrom'.
     },
+    "appearance": {
+        0x03C0: ["hid"],
+    },
 }
 
 # Values the SIG has withdrawn from the assigned numbers. Kept so that
@@ -173,6 +205,9 @@ WITHDRAWN = {
         0x2A58: "analog",
         0x2A59: "analog_output",
         0x2A62: "pulse_oximetry_control_point",
+    },
+    "appearance": {
+        0x1640: "generic_environmental_sensor",
     },
 }
 WITHDRAWN_COMMENT = "Withdrawn from the SIG assigned numbers; kept for compatibility."
@@ -228,6 +263,35 @@ def parse_yaml_list(text):
     return items
 
 
+def parse_appearance_yaml(text):
+    """
+    Parse core/appearance_values.yaml: a list of categories, each with a
+    'category' number, a 'name' and an optional 'subcategory' list of
+    'value' and 'name'. Returns [(category, name, [(value, name), ...])].
+    """
+    categories = []
+    category = None
+    subcategory = None
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#") or not line[0].isspace():
+            continue
+        key, _, value = stripped.lstrip("- ").partition(":")
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+            value = value[1:-1]
+        if stripped.startswith("- category:"):
+            category = [int(value, 16), None, []]
+            categories.append(category)
+            subcategory = None
+        elif stripped.startswith("- value:"):
+            subcategory = [int(value, 16), None]
+            category[2].append(subcategory)
+        elif key == "name":
+            (subcategory if subcategory is not None else category)[1] = value
+    return [(c, n, [tuple(s) for s in subs]) for c, n, subs in categories]
+
+
 def identifier(text):
     text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
     name = re.sub(r"[^0-9A-Za-z]+", "_", text).strip("_").lower()
@@ -264,6 +328,29 @@ def entries_from_formats(items):
         name = it["short_name"]
         out.append((value, identifier(name), identifier(name),
                     it.get("description", name)))
+    return out
+
+
+def entries_from_appearance(categories):
+    """
+    Return a list of (value, derived_name, qualified_name, comment).
+    A category is 'generic_<category>' (0 is 'unknown'); a subcategory is
+    '<category>_<subcategory>', with the category's words removed from the
+    subcategory name: 'Ear Thermometer' -> 'thermometer_ear'.
+    The value is the category in bits [15:6] and the subcategory in [5:0].
+    """
+    out = []
+    for category, cat_name, subcategories in categories:
+        base = category << 6
+        cat_id = identifier(cat_name)
+        name = "unknown" if base == 0 else f"generic_{cat_id}"
+        out.append((base, name, name, cat_name))
+        for value, sub_name in subcategories:
+            short = re.sub(re.escape(cat_name), "", sub_name, flags=re.IGNORECASE)
+            short = short if re.search(r"[0-9A-Za-z]", short) else sub_name
+            out.append((base | value, f"{cat_id}_{identifier(short).lstrip('_')}",
+                        f"{cat_id}_{identifier(sub_name).lstrip('_')}",
+                        f"{cat_name}: {sub_name}"))
     return out
 
 
@@ -339,7 +426,7 @@ def enum_specs(source_dir):
         optional keys trailer, name_width, hex_digits, strings.
     'strings' marks the enums that get a to_string() in the strings file.
     """
-    data = {k: parse_yaml_list(read_source(k, source_dir)) for k in SOURCES}
+    data = {k: parse_yaml_list(read_source(k, source_dir)) for k in ENUM_SOURCES}
 
     attribute_entries = (
         entries_from_uuids(data["declarations"], "org.bluetooth.attribute.") +
@@ -393,16 +480,17 @@ def enum_specs(source_dir):
 
 REGENERATE = ("scripts/gen_gatt_enum_types.py -o ble/gatt_enum_types.h "
               "-s ble/gatt_enum_types_strings.cc")
+REGENERATE_APPEARANCE = "scripts/gen_gatt_enum_types.py -a ble/gatt_appearance.h"
 
 
-def file_banner(file_name, description):
+def file_banner(file_name, description, regenerate=REGENERATE):
     return [
         "/**",
         f" * @file {file_name}",
         f" * {description}",
         " *",
         " * GENERATED FILE - DO NOT EDIT.",
-        f" * Regenerate with: {REGENERATE}",
+        f" * Regenerate with: {regenerate}",
         f" * Source: {SIG_RAW_URL}",
         " */",
         "",
@@ -480,6 +568,35 @@ def strings_text(specs):
     return "\n".join(head) + "\n\n".join(funcs) + "\n" + "\n".join(footer)
 
 
+def appearance_text(source_dir):
+    categories = parse_appearance_yaml(read_source("appearance", source_dir))
+    entries = resolve_names("appearance", entries_from_appearance(categories))
+    name_width = max(len(name) for name, _, _ in entries) + 2
+    enum = format_enum(
+        "appearance", "uint16_t",
+        ["The external appearance of the device: the GAP Appearance",
+         "characteristic 0x2A01 and the advertising data Appearance.",
+         "A category in bits [15:6] and a subcategory in bits [5:0]; the",
+         "generic_ value of a category has subcategory 0.",
+         "@see Bluetooth SIG Assigned Numbers, 2.6 Appearance Values",
+         f"Source: {SIG_RAW_URL}/{SOURCES['appearance']}"],
+        entries, name_width=name_width)
+    head = file_banner("ble/gatt_appearance.h",
+                       "GAP Appearance values from the Bluetooth SIG.",
+                       REGENERATE_APPEARANCE) + [
+        "#pragma once",
+        "#include <cstdint>",
+        "",
+        "namespace ble",
+        "{",
+        "namespace gatt",
+        "{",
+        "",
+    ]
+    footer = ["", "} // namespace gatt", "} // namespace ble", ""]
+    return "\n".join(head) + enum + "\n" + "\n".join(footer)
+
+
 def write(path, text):
     if path in (None, "-"):
         sys.stdout.write(text)
@@ -497,13 +614,18 @@ def main():
                         help="output header (default: stdout unless -s is given)")
     parser.add_argument("-s", "--strings", metavar="FILE",
                         help="also write the to_string() source file")
+    parser.add_argument("-a", "--appearance", metavar="FILE",
+                        help="write the appearance header")
     args = parser.parse_args()
 
-    specs = enum_specs(args.source)
-    if args.output or not args.strings:
-        write(args.output, header_text(specs))
-    if args.strings:
-        write(args.strings, strings_text(specs))
+    if args.appearance:
+        write(args.appearance, appearance_text(args.source))
+    if args.output or args.strings or not args.appearance:
+        specs = enum_specs(args.source)
+        if args.output or not args.strings:
+            write(args.output, header_text(specs))
+        if args.strings:
+            write(args.strings, strings_text(specs))
 
 
 if __name__ == "__main__":
