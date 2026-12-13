@@ -2,13 +2,11 @@
  * @file ble/profile_connectable_accessor.h
  * @copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
  *
- * Generic GATTS BLE event observer interface.
+ * A link from the parts of a BLE connectable to the connectable which owns
+ * them.
  */
 
 #pragma once
-
-#include <cstdint>
-#include "ble/att.h"
 
 namespace ble
 {
@@ -19,11 +17,15 @@ class connectable;
 
 /**
  * @class connectable_accessor
- * This utility class is used by
+ * The parts of a ble::profile::connectable inherit this class to carry a
+ * link to the connectable which owns them:
  * - ble::gap::connection
- * - ble::gatts:event_observer
- * - ble::gattc::observer
- * To carry a link to their owning connectable classes.
+ * - ble::gatts::event_observer
+ * - ble::gatts::operations
+ * - ble::gattc::event_observer
+ * - ble::gattc::operations
+ * The connectable constructor sets the link; until then get_connectable()
+ * returns nullptr.
  */
 class connectable_accessor
 {

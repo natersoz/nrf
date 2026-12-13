@@ -116,6 +116,7 @@ public:
         this->gatts.event_observer->set_connectable(this);
         this->gatts.operations->set_connectable(this);
         this->gattc.event_observer->set_connectable(this);
+        this->gattc.operations->set_connectable(this);
     }
 
     /// ctor: A connectable with a GATT server only; no client.
@@ -150,6 +151,7 @@ public:
     {
         this->gap.set_connectable(this);
         this->gattc.event_observer->set_connectable(this);
+        this->gattc.operations->set_connectable(this);
     }
 
     ble::stack&                                     stack;
