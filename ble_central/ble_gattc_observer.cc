@@ -4,18 +4,25 @@
  */
 
 #include "ble/profile_connectable.h"
-#include "ble/gap_connection.h"
 #include "ble_gattc_observer.h"
 #include "ble_gap_connection.h"
 #include "logger.h"
 
-ble_gattc_observer::~ble_gattc_observer()
+/// Log a failed read or write response. @return true if it failed.
+static bool response_failed(char const*             response,
+                            uint16_t                connection_handle,
+                            ble::att::error_code    error_code,
+                            uint16_t                error_handle)
 {
-}
+    if (error_code == ble::att::error_code::success)
+    {
+        return false;
+    }
 
-ble_gattc_observer::ble_gattc_observer() :
-    super()
-{
+    logger::instance().warn("gattc %s: c: 0x%04x, h: 0x%04x, error: 0x%04x",
+                            response, connection_handle, error_handle,
+                            static_cast<unsigned int>(error_code));
+    return true;
 }
 
 void ble_gattc_observer::read_characteristic_by_uuid_response(
@@ -32,6 +39,8 @@ void ble_gattc_observer::read_characteristic_by_uuid_response(
                                                 characteristic_handle,
                                                 data,
                                                 length);
+    response_failed("read_characteristic_by_uuid_response",
+                    connection_handle, error_code, error_handle);
 
     ble_gap_connection& gap_connection =
         static_cast<ble_gap_connection&>(this->get_connectable()->gap);
@@ -54,6 +63,8 @@ void ble_gattc_observer::read_response(
                          data,
                          offset,
                          length);
+    response_failed("read_response",
+                    connection_handle, error_code, error_handle);
 
     ble_gap_connection& gap_connection =
         static_cast<ble_gap_connection&>(this->get_connectable()->gap);
@@ -72,6 +83,8 @@ void ble_gattc_observer::read_multi_response(
                                error_handle,
                                data,
                                length);
+    response_failed("read_multi_response",
+                    connection_handle, error_code, error_handle);
 
     ble_gap_connection& gap_connection =
         static_cast<ble_gap_connection&>(this->get_connectable()->gap);
@@ -99,6 +112,16 @@ void ble_gattc_observer::write_response(
 
     ble_gap_connection& gap_connection =
         static_cast<ble_gap_connection&>(this->get_connectable()->gap);
+
+    // The only write is the CCCD write which enables the ADC samples
+    // notifications; without it no notifications follow.
+    if (response_failed("write_response",
+                        connection_handle, error_code, error_handle))
+    {
+        gap_connection.disconnect_to_retry();
+        return;
+    }
+
     gap_connection.gattc_procedure_complete();
 }
 
@@ -123,22 +146,6 @@ void ble_gattc_observer::handle_notification(
     logger.write_data(logger::level::info, data, length);
 }
 
-void ble_gattc_observer::handle_indication(
-    uint16_t                    connection_handle,
-    ble::att::error_code        error_code,
-    uint16_t                    error_handle,
-    uint16_t                    attribute_handle,
-    void const*                 data,
-    ble::att::length_t          length)
-{
-    super::handle_indication(connection_handle,
-                             error_code,
-                             error_handle,
-                             attribute_handle,
-                             data,
-                             length);
-}
-
 void ble_gattc_observer::exchange_mtu_response(
     uint16_t                    connection_handle,
     ble::att::error_code        error_code,
@@ -152,26 +159,4 @@ void ble_gattc_observer::exchange_mtu_response(
 
     ble::gap::connection &gap_connection = this->get_connectable()->gap;
     gap_connection.get_negotiation_state().set_gatt_mtu_exchange_pending(false);
-}
-
-void ble_gattc_observer::timeout(
-    uint16_t                    connection_handle,
-    ble::att::error_code        error_code,
-    uint16_t                    error_handle)
-{
-    super::timeout(connection_handle,
-                   error_code,
-                   error_handle);
-}
-
-void ble_gattc_observer::write_command_tx_completed(
-    uint16_t                    connection_handle,
-    ble::att::error_code        error_code,
-    uint16_t                    error_handle,
-    uint8_t                     count)
-{
-    super::write_command_tx_completed(connection_handle,
-                                      error_code,
-                                      error_handle,
-                                      count);
 }

@@ -104,6 +104,13 @@ public:
      * request made on connection is refused while that read is in progress.
      */
     void gattc_procedure_complete();
+
+    /**
+     * Disconnect so that scanning restarts and the next connection retries.
+     * Called when the ADC samples notifications cannot be enabled.
+     */
+    void disconnect_to_retry();
+
 protected:
     /**
      * A new connection has been established.
@@ -177,9 +184,6 @@ protected:
 
 private:
     void exchange_mtu_request();
-
-    /// Disconnect so that scanning restarts and the next connection retries.
-    void disconnect_to_retry();
 
     /// @return The time since the device started, in milliseconds.
     uint32_t time_msec() const;
