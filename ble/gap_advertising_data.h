@@ -2,17 +2,20 @@
  * @file ble/gap_advertising_data.h
  * @copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
  *
- * A set of classes for configuring and performing BLE advertising.
+ * The advertising and scan response data: formed by the peripheral, and
+ * parsed by the central from scan reports.
  */
 
 #pragma once
 
 #include "ble/att.h"
 #include "ble/gap_types.h"
+#include "project_assert.h"
 
-#include <cstdint>
-#include <cstddef>
+#include <algorithm>
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <iterator>
 
 #include <boost/operators.hpp>
@@ -25,6 +28,7 @@ namespace gap
 /**
  * @struct ltv_data
  * Wraps raw ltv data in a read-only accessor.
+ * The LTV object is a length octet, a type octet and length - 1 data octets.
  */
 struct ltv_data
 {
@@ -42,20 +46,16 @@ public:
     ltv_data& operator=(ltv_data&&)         = delete;
 
     ltv_data(void const *ltv)
-    : ltv_pointer(reinterpret_cast<uint8_t const*>(ltv))
+    : ltv_pointer(static_cast<uint8_t const*>(ltv))
     {
     }
 
     /**
-     * Determine the length of the value data field within the LTV encoded
-     * object.
-     *
-     * @return att::length_t The length of the value portion of the LTV encoded
-     * data.
-     * @note The length includes the type octet as well as the payload data
-     * length octets. It does not include the length octet itself.
+     * @return att::length_t The value of the length octet: the length of the
+     * type octet and the data octets. It does not include the length octet.
+     * The length of the data() is length() - 1.
      */
-    att::length_t length() const { return this->ltv_pointer[offset_length]; };
+    att::length_t length() const { return this->ltv_pointer[offset_length]; }
 
     /**
      * Determine the type the LTV encoded object.
@@ -64,15 +64,17 @@ public:
      */
     ble::gap::type type() const {
         return static_cast<ble::gap::type>(this->ltv_pointer[offset_type]);
-    };
+    }
 
     /// @return void const* The pointer to the data portion of the LTV object.
-    void const* data() const { return &this->ltv_pointer[offset_data]; };
+    void const* data() const { return &this->ltv_pointer[offset_data]; }
 
     uint8_t const* const ltv_pointer;
 
-    uint8_t const* begin() const { return &this->ltv_pointer[0u]; };
-    uint8_t const* end()   const { return &this->ltv_pointer[this->length()]; };
+    /// @{ The octets of the whole LTV object, including the length octet.
+    uint8_t const* begin() const { return this->ltv_pointer; }
+    uint8_t const* end()   const { return this->ltv_pointer + this->length() + 1u; }
+    /// @}
 };
 
 /**
@@ -86,6 +88,11 @@ public:
      * @class advertising_data::iterator
      * Define a class which can const iterate forward through advertising data.
      * Inherits from less_than_comparable<> to get operators <=, >, >=.
+     *
+     * Advertising data received from a peer may be malformed. The iterator
+     * yields only LTV objects which lie wholly within the data: it becomes
+     * end() at an LTV object which does not fit, and at a length of 0, which
+     * ends the significant part of the data.
      */
     class iterator : public boost::less_than_comparable<iterator>
     {
@@ -93,8 +100,8 @@ public:
         using iterator_category = std::forward_iterator_tag;
         using value_type        = ltv_data;
         using difference_type   = std::ptrdiff_t;
-        using pointer           = ltv_data*;
-        using reference         = ltv_data&;
+        using pointer           = void;
+        using reference         = ltv_data;     // Dereferencing returns a value.
 
         ~iterator()                             = default;
         iterator()                              = default;
@@ -103,9 +110,15 @@ public:
         iterator& operator=(iterator const&)    = default;
         iterator& operator=(iterator&&)         = default;
 
-        iterator(void const* ltv)
-        : ltv_pointer(reinterpret_cast<uint8_t const*>(ltv))
+        /**
+         * @param ltv     The first LTV object.
+         * @param ltv_end One past the end of the advertising data.
+         */
+        iterator(void const* ltv, void const* ltv_end)
+        : ltv_pointer(static_cast<uint8_t const*>(ltv)),
+          end_pointer(static_cast<uint8_t const*>(ltv_end))
         {
+            this->end_if_not_valid();
         }
 
         /**
@@ -115,10 +128,14 @@ public:
          */
         iterator& operator++()
         {
-            // The LTV pointer points to the length part of the LTV object.
-            // The length contains the type octet and the data payload octets
-            // but not the length octet itself.
-            this->ltv_pointer += this->ltv_pointer[ltv_data::offset_length] + 1u;
+            if (this->ltv_pointer < this->end_pointer)
+            {
+                // The length contains the type octet and the data payload
+                // octets but not the length octet itself. The object fits,
+                // so the next one starts at or before the end.
+                this->ltv_pointer += this->ltv_pointer[ltv_data::offset_length] + 1u;
+                this->end_if_not_valid();
+            }
             return *this;
         }
 
@@ -134,14 +151,14 @@ public:
             return retval;
         }
 
-        /**
-         * @note Since advertising data may be malformed, and the iterator
-         * relies on the length parameter, operator != is not defined.
-         * Use < rather than != to bound malformed advertising data iteration.
-         */
         bool operator==(iterator const& other) const
         {
             return (this->ltv_pointer == other.ltv_pointer);
+        }
+
+        bool operator!=(iterator const& other) const
+        {
+            return not (*this == other);
         }
 
         bool operator<(iterator const& other) const
@@ -152,7 +169,20 @@ public:
         value_type operator*() const { return ltv_data(this->ltv_pointer); }
 
     private:
-        uint8_t const* ltv_pointer;
+        /// Become end() unless an LTV object of length > 0 fits in the data.
+        void end_if_not_valid()
+        {
+            std::ptrdiff_t const remaining = this->end_pointer - this->ltv_pointer;
+            if ((remaining < 2) or
+                (this->ltv_pointer[ltv_data::offset_length] == 0u) or
+                (this->ltv_pointer[ltv_data::offset_length] + 1 > remaining))
+            {
+                this->ltv_pointer = this->end_pointer;
+            }
+        }
+
+        uint8_t const* ltv_pointer = nullptr;
+        uint8_t const* end_pointer = nullptr;
     };
 
     static constexpr att::length_t const max_length = 31u;
@@ -170,9 +200,8 @@ public:
      * The default ctor is typically used for creating advertising data within
      * the BLE peripheral role.
      */
-    advertising_data(): data_(), index_(data_.begin())
+    advertising_data(): data_{}, index_(data_.begin())
     {
-        this->data_.fill(0);
     }
 
     /**
@@ -181,26 +210,32 @@ public:
      *
      * @param adv_data The advertising data received from a scan.
      * @param length   The length of the advertising data received from a scan.
+     *                 Data beyond max_length is not used.
      */
     advertising_data(void const *adv_data, att::length_t length)
+    : data_{}, index_(data_.begin())
     {
         container::value_type const* adv_data_ptr =
-            reinterpret_cast<container::value_type const*>(adv_data);
+            static_cast<container::value_type const*>(adv_data);
 
-        size_t const adv_data_length =
-            std::min<size_t>(length, this->data_.max_size());
+        std::size_t const adv_data_length =
+            (adv_data_ptr == nullptr) ? 0u
+                                      : std::min<std::size_t>(length, this->data_.size());
 
-        std::copy(adv_data_ptr, adv_data_ptr + adv_data_length,
-                  std::begin(this->data_));
-
-        this->index_ = this->data() + length;
+        this->index_ = std::copy(adv_data_ptr, adv_data_ptr + adv_data_length,
+                                 this->data_.begin());
     }
 
     /** @{
-     * In he peripheral role the push_back functions are used when forming
-     * advertising data in the peripheral role using the ltv_encode functions.
+     * In the peripheral role the push_back functions are used to form the
+     * advertising data, through the ltv_encode functions.
+     * The caller ensures that the data fits; @see ltv_encode_fits().
      */
-    void push_back(uint8_t value) { *this->index_++ = value; }
+    void push_back(uint8_t value) {
+        ASSERT(this->index_ < this->data_.end());
+        *this->index_++ = value;
+    }
+
     void push_back(ltv_data const& ltv) {
         for (uint8_t data : ltv) { this->push_back(data); }
     }
@@ -219,8 +254,8 @@ public:
      * the advertising data typically for parsing the data received from a scan.
      * The dereferenced iterator type is ltv_data.
      */
-    iterator begin() const { return iterator(this->data()); }
-    iterator end()   const { return iterator(this->index_); }
+    iterator begin() const { return iterator(this->data(), this->end_pointer()); }
+    iterator end()   const { return iterator(this->end_pointer(), this->end_pointer()); }
     /// @}
 
     /** @{

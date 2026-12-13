@@ -260,8 +260,11 @@ static bool check_name(ble::gap::ltv_data const &ltv)
     constexpr char const  device_name[]      = "periph";
     constexpr std::size_t device_name_length = std::size(device_name) - 1u;
 
-    return strncmp(device_name, static_cast<char const *>(ltv.data()),
-                   device_name_length) == 0;
+    // length() includes the type octet; the name must be at least as long
+    // as the one compared.
+    return (ltv.length() >= device_name_length + 1u) and
+           (strncmp(device_name, static_cast<char const *>(ltv.data()),
+                    device_name_length) == 0);
 }
 
 uint32_t ble_gap_connection::time_msec() const
@@ -334,10 +337,8 @@ void ble_gap_connection::advertising_report(
 
     ble::gap::advertising_data const advertising_data(data, data_length);
 
-    // Note: Since advertising data may be malformed, and the iterator relies
-    // on the length parameter, don't rely on the iterator != operator for
-    // loop completion.
-    // Use < rather than != to bound malformed advertising data.
+    // The iterator stops at malformed data: every LTV object it yields lies
+    // within the data received.
     for (ble::gap::advertising_data::iterator adv_iter = advertising_data.begin();
          adv_iter < advertising_data.end(); ++adv_iter)
     {
