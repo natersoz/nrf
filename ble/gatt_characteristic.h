@@ -8,7 +8,9 @@
 #include "ble/gatt_attribute.h"
 #include "ble/gatt_descriptors.h"
 #include "ble/gatt_enum_types.h"
+#include "project_assert.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <utility>
 
@@ -57,7 +59,7 @@ struct characteristic: public attribute
     {
     }
 
-    /** A characteristic create by a 16-bit or 32-bit value. */
+    /** A characteristic created by a 16-bit or 32-bit value. */
     characteristic(uint32_t uuid_32, uint16_t prop_bits) :
         attribute(attribute_type::characteristic, prop_bits),
         uuid(uuid_32),
@@ -69,7 +71,7 @@ struct characteristic: public attribute
     /** A standard Bluetooth SIG characteristic. */
     characteristic(characteristic_type uuid_ble_sig, uint16_t prop_bits) :
         attribute(attribute_type::characteristic, prop_bits),
-        uuid(static_cast<uint16_t>(uuid_ble_sig)),
+        uuid(uuid_ble_sig),
         value_handle(ble::att::handle_invalid),
         service_(nullptr)
     {
@@ -80,6 +82,9 @@ struct characteristic: public attribute
     ble::gatt::service*       service()       { return this->service_; }
 
     void descriptor_add(descriptor_base &descriptor) {
+        // A descriptor belongs to one characteristic; pushing a linked hook
+        // into a second list corrupts both lists.
+        ASSERT(not descriptor.hook.is_linked());
         this->descriptor_list.push_back(descriptor);
     }
 
@@ -87,16 +92,23 @@ struct characteristic: public attribute
      * Get the attribute contained within the characteristic based on the
      * attribute handle.
      *
-     * @note In the GATTS case Nordic's softdevice handles the case of the
-     *       declaration handle. In the case of other stacks? TBD ...
+     * @note The declaration handle is not searched: the Nordic SoftDevice
+     *       serves the characteristic declaration itself.
      *
      * @param handle The attribute handle of interest.
      *
      * @return attribute const* The attribute associated with the handle;
      *                          The characteristic value handle included.
+     *                          nullptr if not found, or if handle is
+     *                          att::handle_invalid: unassigned handles are 0.
      */
     attribute const* find_attribute(uint16_t handle) const
     {
+        if (handle == ble::att::handle_invalid)
+        {
+            return nullptr;
+        }
+
         if (this->value_handle == handle)
         {
             return this;
@@ -120,20 +132,20 @@ struct characteristic: public attribute
             );
     }
 
+    /**
+     * @return The handles of the characteristic: from the declaration handle
+     * to the highest of the value and descriptor handles. The descriptors
+     * need not be listed in handle order; unassigned (0) handles do not
+     * lower the end.
+     */
     ble::att::handle_range handle_range() const
     {
-        if (this->descriptor_list.empty())
+        uint16_t handle_last = this->value_handle;
+        for (attribute const &descriptor : this->descriptor_list)
         {
-            return ble::att::handle_range(this->decl.handle,
-                                          this->value_handle);
+            handle_last = std::max(handle_last, descriptor.decl.handle);
         }
-        else
-        {
-            auto descriptor_iter = this->descriptor_list.end();
-            --descriptor_iter;
-            return ble::att::handle_range(this->decl.handle,
-                                          (*descriptor_iter).decl.handle);
-        }
+        return ble::att::handle_range(this->decl.handle, handle_last);
     }
 
     att::uuid uuid;

@@ -359,3 +359,61 @@ TEST(BleService, SerialNumberFromString)
     ble::service::serial_number_string<4u> none(static_cast<char const*>(nullptr));
     EXPECT_EQ(none.data_length(), 0u);
 }
+
+TEST(BleService, CharacteristicFindAttribute)
+{
+    ble::gatt::characteristic characteristic(
+        ble::gatt::characteristic_type::battery_level,
+        ble::gatt::properties::read);
+    ble::gatt::cccd cccd(characteristic);
+    ble::gatt::cud  cud(characteristic, "level", 5u);
+    characteristic.descriptor_add(cccd);
+    characteristic.descriptor_add(cud);
+
+    // Nothing assigned: handle 0 does not match the unassigned handles.
+    EXPECT_EQ(characteristic.find_attribute(ble::att::handle_invalid), nullptr);
+
+    characteristic.decl.handle   = 0x0010u;
+    characteristic.value_handle  = 0x0011u;
+    cccd.decl.handle             = 0x0012u;
+    cud.decl.handle              = 0x0013u;
+
+    EXPECT_EQ(characteristic.find_attribute(0x0011u), &characteristic);
+    EXPECT_EQ(characteristic.find_attribute(0x0012u), &cccd);
+    EXPECT_EQ(characteristic.find_attribute(0x0013u), &cud);
+    EXPECT_EQ(characteristic.find_attribute(0x0014u), nullptr);
+    EXPECT_EQ(characteristic.find_attribute(ble::att::handle_invalid), nullptr);
+
+    characteristic.descriptor_list.clear();
+}
+
+TEST(BleService, CharacteristicHandleRange)
+{
+    ble::gatt::characteristic characteristic(
+        ble::gatt::characteristic_type::battery_level,
+        ble::gatt::properties::read);
+    characteristic.decl.handle   = 0x0010u;
+    characteristic.value_handle  = 0x0011u;
+
+    // No descriptors: the declaration and the value.
+    EXPECT_EQ(characteristic.handle_range(),
+              ble::att::handle_range(0x0010u, 0x0011u));
+
+    // Descriptors listed out of handle order, as on the server where the
+    // SoftDevice numbers the CCCD first.
+    ble::gatt::cud  cud(characteristic, "level", 5u);
+    ble::gatt::cccd cccd(characteristic);
+    characteristic.descriptor_add(cud);
+    characteristic.descriptor_add(cccd);
+    cud.decl.handle  = 0x0013u;
+    cccd.decl.handle = 0x0012u;
+    EXPECT_EQ(characteristic.handle_range(),
+              ble::att::handle_range(0x0010u, 0x0013u));
+
+    // An unassigned descriptor handle does not end the range at 0.
+    cud.decl.handle = ble::att::handle_invalid;
+    EXPECT_EQ(characteristic.handle_range(),
+              ble::att::handle_range(0x0010u, 0x0012u));
+
+    characteristic.descriptor_list.clear();
+}
