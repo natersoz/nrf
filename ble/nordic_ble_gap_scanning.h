@@ -41,7 +41,7 @@ public:
 
     /**
      * Scan with the interval and window specified, in 0.625 msec units.
-     * The window must not exceed the interval.
+     * The window is limited to the interval; @see ble::gap::scan_parameters.
      */
     ble_gap_scanning(uint16_t scanning_interval, uint16_t scanning_window);
 

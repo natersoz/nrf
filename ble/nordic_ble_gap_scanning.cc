@@ -26,16 +26,16 @@ void ble_gap_scanning::init_response_data()
 
 ble_gap_scanning::ble_gap_scanning():
     ble::gap::scanning(),
-    scan_parameters_()
+    scan_parameters_(this->scan_parameters)
 {
     ble_gap_scanning::init_response_data();
 }
 
 ble_gap_scanning::ble_gap_scanning(uint16_t scanning_interval,
                                    uint16_t scanning_window):
-    ble::gap::scanning(),
-    scan_parameters_(ble::gap::scan_parameters(scanning_interval,
-                                               scanning_window))
+    ble::gap::scanning(ble::gap::scan_parameters(scanning_interval,
+                                                 scanning_window)),
+    scan_parameters_(this->scan_parameters)
 {
     ble_gap_scanning::init_response_data();
 }

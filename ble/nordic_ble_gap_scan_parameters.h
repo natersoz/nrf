@@ -16,8 +16,8 @@ class ble_gap_scan_parameters: public ble_gap_scan_params_t
 public:
     /// Timeout values are in 10 msec ticks.
     /// @note Timeouts are a Nordic invention, not BLE.
-    constexpr static const uint16_t timeout_minimum   = 0x0001u;
-    constexpr static const uint16_t timeout_unlimited = 0x0000u;
+    constexpr static const uint16_t timeout_minimum   = BLE_GAP_SCAN_TIMEOUT_MIN;
+    constexpr static const uint16_t timeout_unlimited = BLE_GAP_SCAN_TIMEOUT_UNLIMITED;
 
     ~ble_gap_scan_parameters()                                          = default;
 
@@ -32,7 +32,7 @@ public:
         this->init(scan_params);
     }
 
-    /** User specified values for ble::gap::ble_gap_scan_parameters. */
+    /** User specified values: ble::gap::scan_parameters. */
     ble_gap_scan_parameters(ble::gap::scan_parameters const& scan_params) {
         this->init(scan_params);
     }
@@ -42,4 +42,8 @@ private:
 };
 
 } // namespace nordic
+
+static_assert(ble::gap::scan_parameters::interval_minimum == BLE_GAP_SCAN_INTERVAL_MIN);
+static_assert(ble::gap::scan_parameters::interval_maximum == BLE_GAP_SCAN_INTERVAL_MAX);
+static_assert(ble::gap::scan_parameters::window_minimum   == BLE_GAP_SCAN_WINDOW_MIN);
 
