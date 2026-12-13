@@ -73,6 +73,15 @@ std::errc ble_stack::init(unsigned int peripheral_count,
 {
     logger& logger = logger::instance();
 
+    // The softdevice connection and role counts are uint8_t.
+    if ((peripheral_count > UINT8_MAX) or (central_count > UINT8_MAX) or
+        (peripheral_count + central_count > UINT8_MAX))
+    {
+        logger.error("ble_stack::init(%u, %u): counts exceed %u",
+                     peripheral_count, central_count, UINT8_MAX);
+        return std::errc::invalid_argument;
+    }
+
     // nrf_sdh_enable_request() notifies the softdevice request observers that
     // the softdevice is about to be enabled, then calls sd_softdevice_enable()
     // and enables the softdevice event interrupt.
@@ -103,7 +112,9 @@ std::errc ble_stack::init(unsigned int peripheral_count,
     // table has changed; the Peer Manager sends the indication.
     // Note: the BLE MTU is set to maximum by default to accommodate client
     // requests that are in the valid range. Otherwise we cannot fill the request.
-    std::errc error_link_count      = set_link_count(peripheral_count, central_count);
+    std::errc error_link_count      = set_link_count(
+        static_cast<uint8_t>(peripheral_count),
+        static_cast<uint8_t>(central_count));
     std::errc error_custom_uuid     = set_gatt_custom_uuid_count(8u);
     std::errc error_table_size      = set_gatt_table_size(2048u);
     std::errc error_service_changed = set_service_changed_characteristic(true);
@@ -256,8 +267,14 @@ std::errc ble_stack::set_link_count(uint8_t  peripheral_link_count,
     // For other settings, this tag must not be set.
     ble_cfg.conn_cfg.conn_cfg_tag = this->connection_configuration_tag;
 
-    ble_cfg.conn_cfg.params.gap_conn_cfg.conn_count = peripheral_link_count +
-                                                      central_link_count;
+    unsigned int const conn_count = peripheral_link_count + central_link_count;
+    if (conn_count > UINT8_MAX)
+    {
+        logger.error("set_link_count(%u, %u): count exceeds %u",
+                     peripheral_link_count, central_link_count, UINT8_MAX);
+        return std::errc::invalid_argument;
+    }
+    ble_cfg.conn_cfg.params.gap_conn_cfg.conn_count = static_cast<uint8_t>(conn_count);
 
     ble_cfg.conn_cfg.params.gap_conn_cfg.event_length = event_length;
 

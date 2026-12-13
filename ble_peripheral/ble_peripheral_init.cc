@@ -9,6 +9,7 @@
 #include "ble/gap_types.h"
 #include "ble/gatt_enum_types.h"
 #include "ble/ltv_encode.h"
+#include "project_assert.h"
 
 #include "ble/gap_connection.h"
 #include "ble/gap_event_logger.h"
@@ -143,8 +144,12 @@ ble::profile::peripheral& ble_peripheral_init()
 {
     unsigned int const peripheral_count = 1u;
     unsigned int const central_count    = 0u;
-    ble_peripheral.stack.init(peripheral_count, central_count);
-    ble_peripheral.stack.enable();
+    [[maybe_unused]] std::errc const stack_init_error =
+        ble_peripheral.stack.init(peripheral_count, central_count);
+    ASSERT(stack_init_error == std::errc{});
+
+    [[maybe_unused]] std::errc const stack_enable_error = ble_peripheral.stack.enable();
+    ASSERT(stack_enable_error == std::errc{});
     ble::stack::version const version = ble_peripheral.stack.get_version();
 
     logger::instance().info(

@@ -137,8 +137,12 @@ int main(void)
 
     unsigned int const peripheral_count = 0u;
     unsigned int const central_count    = 1u;
-    ble_central.stack.init(peripheral_count, central_count);
-    ble_central.stack.enable();
+    [[maybe_unused]] std::errc const stack_init_error =
+        ble_central.stack.init(peripheral_count, central_count);
+    ASSERT(stack_init_error == std::errc{});
+
+    [[maybe_unused]] std::errc const stack_enable_error = ble_central.stack.enable();
+    ASSERT(stack_enable_error == std::errc{});
 
     ble::stack::version const version = ble_central.stack.get_version();
 

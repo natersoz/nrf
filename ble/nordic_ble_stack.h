@@ -60,16 +60,20 @@ public:
 
     ble_stack(uint8_t conn_cfg_tag);
 
-    std::errc init(unsigned int peripheral_count,
-                   unsigned int central_count) override;
+    /**
+     * @return std::errc::invalid_argument if a count, or their sum, is more
+     *         than a softdevice connection count can hold: UINT8_MAX.
+     */
+    [[nodiscard]] std::errc init(unsigned int peripheral_count,
+                                 unsigned int central_count) override;
 
-    std::errc enable() override;
-    std::errc disable() override;
+    [[nodiscard]] std::errc enable() override;
+    [[nodiscard]] std::errc disable() override;
     bool      is_enabled() const override;
 
     version get_version() const override;
 
-    std::errc set_mtu_max_size(ble::att::length_t mtu_max_size) override;
+    [[nodiscard]] std::errc set_mtu_max_size(ble::att::length_t mtu_max_size) override;
 
     /**
      * Set the softdevice peripheral and central connection counts
@@ -95,21 +99,19 @@ public:
     /**
      * Set the softdevice peripheral and central connection counts
      * and the default event length BLE_GAP_EVENT_LENGTH_DEFAULT.
-     * Set the softdevice connection counts, peripheral and central, as well
-     * as the event length.
      */
     std::errc set_link_count(uint8_t peripheral_link_count,
                              uint8_t central_link_count);
 
     /**
-     * Set the maximum number of 128-bit UUIDs that will be used by the all
+     * Set the maximum number of 128-bit UUIDs that will be used by all
      * BLE applications.
      *
      * @param uuid_count The number of 128-bit UUIDs. This is used in a Nordic
      * internal table which contains 128-bit UUIDs and maps them to 16-bit calls.
      *
      * @note Speculation: If all custom 128-bit UUIDs use the same base value
-     * and only the 16-bt value changes, this value can be one.
+     * and only the 16-bit value changes, this value can be one.
      *
      * @return std::errc The standard error code.
      */
@@ -163,7 +165,3 @@ public:
 };
 
 } // namespace nordic
-
-
-
-
