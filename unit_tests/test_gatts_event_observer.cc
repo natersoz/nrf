@@ -551,6 +551,14 @@ TEST_F(GattsServerTest, BatteryNotifiesWhenChanged)
     EXPECT_EQ(gatts_operations.values_sent[1].data.size(), 1u);
     EXPECT_EQ(state.read_battery_power_presence(), power::presence::present);
 
+    // A level above 100 percent is set, and sent, as 100.
+    level.write_battery_percentage(150u);
+    EXPECT_EQ(level.read_battery_percentage(), 100u);
+    ASSERT_EQ(gatts_operations.values_sent.size(), 3u);
+    EXPECT_EQ(gatts_operations.values_sent[2].data, (std::vector<uint8_t>{100u}));
+    level.write_battery_percentage(200u);       // Unchanged: 100.
+    EXPECT_EQ(gatts_operations.values_sent.size(), 3u);
+
     connectable.service_container.clear();
 }
 

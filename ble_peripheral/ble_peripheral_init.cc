@@ -183,6 +183,16 @@ ble::profile::peripheral& ble_peripheral_init()
     battery_service.characteristic_add(battery_level_characteristic);
     battery_service.characteristic_add(battery_power_characteristic);
 
+    // The PCA10040 board has no battery: it is powered by USB or a supply.
+    // Report a full level, and a battery which is not present.
+    battery_level_characteristic.write_battery_percentage(
+        ble::service::battery_level::battery_percentage_max);
+    battery_power_characteristic.write_battery_power_state(
+        ble::service::battery_power_state::presence::not_present,
+        ble::service::battery_power_state::discharging::not_discharging,
+        ble::service::battery_power_state::charging::not_chargeable,
+        ble::service::battery_power_state::level::not_supported);
+
     // ----- Custom ADC Sensor Service
     adc_sensor_service.characteristic_add(adc_samples_characteristic);
     adc_sensor_service.characteristic_add(adc_enable_characteristic);

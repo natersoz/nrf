@@ -1,11 +1,8 @@
 /**
- * @file battery_service.h
+ * @file ble/service/battery_service.h
  * @copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
  *
- * @see
- * https://www.bluetooth.com/specifications/gatt
- * https://www.bluetooth.org/docman/handlers/downloaddoc.ashx?doc_id=245138
- * https://www.bluetooth.com/specifications/gatt/viewer?attributeXmlFile=org.bluetooth.service.battery_service.xml
+ * @see Bluetooth SIG Battery Service 1.1 (BAS).
  */
 
 #pragma once
@@ -20,9 +17,12 @@ namespace service
 {
 
 /**
- * @todo Add the Characteristic Presentation Format:
- * https://www.bluetooth.org/docman/handlers/downloaddoc.ashx?doc_id=245138
- * 3.1.2.1 Characteristic Presentation Format
+ * @class battery_level
+ * The Battery Level characteristic 0x2A19: the battery charge in percent,
+ * [0:100]. Battery Service 1.1, 3.1.
+ *
+ * @todo Add the Characteristic Presentation Format
+ * (Battery Service 1.1, 3.1.2.1):
  * When a device has more than one instance of the Battery service,
  * each Battery Level characteristic shall include a
  * Characteristic Presentation Format descriptor that has a
@@ -59,7 +59,14 @@ public:
 
     gatt::client_characteristic_configuration_descriptor cccd;
 
-    /// Set the battery level. If it has changed, notify the client.
+    /// The largest battery level: 100 percent.
+    static constexpr uint8_t const battery_percentage_max = 100u;
+
+    /**
+     * Set the battery level. If it has changed, notify the client.
+     * @param battery_percentage The level in percent; values above
+     *                           battery_percentage_max are set to it.
+     */
     void write_battery_percentage(uint8_t battery_percentage);
     uint8_t read_battery_percentage() const;
 
@@ -68,7 +75,14 @@ private:
 };
 
 /**
- * @see https://www.bluetooth.com/specifications/gatt/viewer?attributeXmlFile=org.bluetooth.characteristic.battery_power_state.xml
+ * @class battery_power_state
+ * The Battery Power State characteristic 0x2A1A: four 2-bit fields, from bit 0:
+ * presence, discharging, charging and level.
+ *
+ * @note This characteristic is not part of the Battery Service: it was in an
+ * early draft and was not adopted. Battery Service 1.1 has Battery Level
+ * Status 0x2BED for this information. Clients which follow the specification
+ * ignore it.
  *
  * @todo Consider adding the Characteristic Presentation Format 8-bit
  * to this characteristic.
@@ -139,12 +153,12 @@ public:
                                    charging     charging_state,
                                    level        level_state);
 
-    gatt::client_characteristic_configuration_descriptor cccd;
-
     presence    read_battery_power_presence() const;
     discharging read_battery_power_discharging() const;
     charging    read_battery_power_charging() const;
     level       read_battery_power_level() const;
+
+    gatt::client_characteristic_configuration_descriptor cccd;
 
 private:
     uint8_t battery_power_state_;
@@ -168,7 +182,7 @@ public:
     }
 
     /**
-     * Construct an Battery Service as a primary or secondary service.
+     * Construct a Battery Service as a primary or secondary service.
      *
      * @param attr_type Specify whether the battery service
      * is a primary or secondary service.

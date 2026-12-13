@@ -8,6 +8,8 @@
 #include "bit_manip.h"
 #include "logger.h"
 
+#include <algorithm>
+
 namespace ble
 {
 namespace service
@@ -38,6 +40,7 @@ static void battery_value_notify(ble::gatt::characteristic&  characteristic,
 
 void battery_level::write_battery_percentage(uint8_t battery_percentage)
 {
+    battery_percentage = std::min(battery_percentage, battery_percentage_max);
     if (this->battery_percentage_ == battery_percentage)
     {
         return;
