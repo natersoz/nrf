@@ -7,6 +7,7 @@
 #include "ble/nordic_ble_event_observer.h"
 #include "logger.h"
 #include "nrf_cmsis.h"
+#include "project_assert.h"
 
 #include <ble_conn_state.h>
 #include <peer_manager.h>
@@ -53,12 +54,7 @@ static void pm_evt_handler(pm_evt_t const * p_evt)
                 p_evt->params.conn_sec_failed.error,
                 p_evt->params.conn_sec_failed.error_src);
 
-            /* Often, when securing fails, it shouldn't be restarted, for security reasons.
-             * Other times, it can be restarted directly.
-             * Sometimes it can be restarted, but only after changing some Security Parameters.
-             * Sometimes, it cannot be restarted until the link is disconnected and reconnected.
-             * Sometimes it is impossible, to secure the link, or the peer device does not support it.
-             * How to handle this error is highly application dependent. */
+            // Logged only; securing is not retried.
         } break;
 
         case PM_EVT_CONN_SEC_CONFIG_REQ:
@@ -116,6 +112,11 @@ static void pm_evt_handler(pm_evt_t const * p_evt)
 
         case PM_EVT_ERROR_UNEXPECTED:
         {
+            // ASSERT is empty in a release build: log the error as well.
+            logger::instance().error(
+                "peer manager unexpected error: conn_handle: 0x%04x, error: 0x%04x",
+                p_evt->conn_handle,
+                p_evt->params.error_unexpected.error);
             ASSERT(p_evt->params.error_unexpected.error == NRF_SUCCESS);
         } break;
 
@@ -190,8 +191,7 @@ void ble_peer_init()
         return;
     }
 
-    ble_gap_sec_params_t sec_param;
-    memset(&sec_param, 0, sizeof(ble_gap_sec_params_t));
+    ble_gap_sec_params_t sec_param = {};
 
     // Security parameters to be used for all security procedures.
     sec_param.bond           = true;            // bonding enable
