@@ -1,8 +1,16 @@
 /**
- * @file gap_service.h
+ * @file ble/service/gap_service.h
  * @copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
  *
- * Provide the generic service 0x1800
+ * Provide the Generic Access (GAP) service 0x1800 and its characteristics:
+ * Device Name, Appearance and Peripheral Preferred Connection Parameters.
+ *
+ * @note With the Nordic softdevice the softdevice owns this service.
+ * nordic_add_gap_service() passes the values of these characteristics to
+ * sd_ble_gap_device_name_set(), sd_ble_gap_appearance_set() and
+ * sd_ble_gap_ppcp_set(), which copy them; later changes to these objects
+ * are not seen by peers.
+ *
  * @see https://www.bluetooth.com/specifications/gatt
  */
 
@@ -13,11 +21,19 @@
 #include "ble/gatt_enum_types.h"
 #include "ble/gatt_appearance.h"
 
+#include <cstddef>
+#include <cstdint>
+
 namespace ble
 {
 namespace service
 {
 
+/**
+ * @class device_name
+ * The Device Name characteristic 0x2A00: a UTF-8 string, not null
+ * terminated. The string is not copied and must outlive this object.
+ */
 class device_name: public gatt::characteristic
 {
 public:
@@ -28,13 +44,7 @@ public:
     device_name& operator=(device_name const&)  = delete;
     device_name& operator=(device_name&&)       = delete;
 
-    device_name() :
-        gatt::characteristic(gatt::characteristic_type::device_name,
-                             gatt::properties::read),
-        device_name_(nullptr),
-        device_name_length_(0u)
-    {
-    }
+    device_name() = delete;
 
     device_name(char const *name, att::length_t name_length):
         gatt::characteristic(gatt::characteristic_type::device_name,
@@ -52,20 +62,15 @@ public:
         return this->device_name_length_;
     }
 
-    void set_device_name(char const *name, att::length_t name_length)
-    {
-        this->device_name_ = name;
-        this->device_name_length_ = name_length;
-    }
-
 private:
-    char const    *device_name_;
-    att::length_t device_name_length_;
+    char const    *const device_name_;
+    att::length_t const  device_name_length_;
 };
 
 /**
  * @class appearance
- * @see enum class appearance
+ * The Appearance characteristic 0x2A01: a 16-bit value, little endian.
+ * @see enum class ble::gatt::appearance
  */
 class appearance: public gatt::characteristic
 {
@@ -97,8 +102,11 @@ private:
 };
 
 /**
- * @class ppcp
- * Peripheral Preferred Connection Parameters
+ * @struct ppcp
+ * The Peripheral Preferred Connection Parameters characteristic 0x2A04.
+ * The value is 4 uint16_t, little endian: the minimum and maximum connection
+ * intervals, the slave latency and the supervision timeout; the layout of
+ * ble::gap::connection_parameters, which is the value.
  */
 struct ppcp: public gatt::characteristic
 {
@@ -126,6 +134,19 @@ struct ppcp: public gatt::characteristic
     ble::gap::connection_parameters const connection_parameters;
 };
 
+static_assert(sizeof(ble::gap::connection_parameters) == 4u * sizeof(uint16_t),
+              "The PPCP value is the connection_parameters object: 4 uint16_t.");
+static_assert((offsetof(ble::gap::connection_parameters, interval_min)        == 0u) and
+              (offsetof(ble::gap::connection_parameters, interval_max)        == 2u) and
+              (offsetof(ble::gap::connection_parameters, slave_latency)       == 4u) and
+              (offsetof(ble::gap::connection_parameters, supervision_timeout) == 6u),
+              "The PPCP value fields are in the order the specification requires.");
+
+/**
+ * @class gap_service
+ * The Generic Access (GAP) service 0x1800.
+ * Add the device_name, appearance and ppcp characteristics to it.
+ */
 class gap_service: public gatt::service
 {
 public:
