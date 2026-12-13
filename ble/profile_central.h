@@ -19,11 +19,8 @@ namespace profile
  */
 class central: public connectable
 {
-private:
-    using super = ble::profile::connectable;
-
 public:
-    virtual ~central()                  = default;
+    virtual ~central() override         = default;
 
     central()                           = delete;
     central(central const&)             = delete;

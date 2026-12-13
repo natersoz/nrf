@@ -7,13 +7,6 @@
 
 #include "ble/profile_connectable.h"
 #include "ble/peripheral_connection.h"
-#include "ble/gatts_event_observer.h"
-#include "ble/gattc_event_observer.h"
-#include "ble/gatt_service.h"
-#include "ble/gatt_service_container.h"
-#include "ble/stack.h"
-#include "ble/uuid.h"
-#include "ble/hci_error_codes.h"
 
 namespace ble
 {
@@ -25,11 +18,8 @@ namespace profile
  */
 class peripheral: public connectable
 {
-private:
-    using super = ble::profile::connectable;
-
 public:
-    virtual ~peripheral()                     = default;
+    virtual ~peripheral() override            = default;
 
     peripheral()                              = delete;
     peripheral(peripheral const&)             = delete;
