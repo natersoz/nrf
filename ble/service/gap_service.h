@@ -20,9 +20,7 @@
 #include "ble/gap_types.h"
 #include "ble/gatt_enum_types.h"
 #include "ble/gatt_appearance.h"
-
-#include <cstddef>
-#include <cstdint>
+#include "ble/gap_connection_parameters.h"
 
 namespace ble
 {
@@ -106,7 +104,7 @@ private:
  * The Peripheral Preferred Connection Parameters characteristic 0x2A04.
  * The value is 4 uint16_t, little endian: the minimum and maximum connection
  * intervals, the slave latency and the supervision timeout; the layout of
- * ble::gap::connection_parameters, which is the value.
+ * ble::gap::connection_parameters, which is the value, and which checks it.
  */
 struct ppcp: public gatt::characteristic
 {
@@ -133,14 +131,6 @@ struct ppcp: public gatt::characteristic
 
     ble::gap::connection_parameters const connection_parameters;
 };
-
-static_assert(sizeof(ble::gap::connection_parameters) == 4u * sizeof(uint16_t),
-              "The PPCP value is the connection_parameters object: 4 uint16_t.");
-static_assert((offsetof(ble::gap::connection_parameters, interval_min)        == 0u) and
-              (offsetof(ble::gap::connection_parameters, interval_max)        == 2u) and
-              (offsetof(ble::gap::connection_parameters, slave_latency)       == 4u) and
-              (offsetof(ble::gap::connection_parameters, supervision_timeout) == 6u),
-              "The PPCP value fields are in the order the specification requires.");
 
 /**
  * @class gap_service
