@@ -97,6 +97,11 @@ public:
         uint16_t            connection_handle,
         uint8_t             timeout_source);
 
+    /**
+     * Notifications were sent; the queue has room again. By default nothing
+     * is done; an override may retry notifications which failed with
+     * std::errc::resource_unavailable_try_again.
+     */
     virtual void handle_value_notifications_tx_completed(
         uint16_t            connection_handle,
         uint8_t             count);

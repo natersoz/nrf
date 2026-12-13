@@ -21,10 +21,9 @@ namespace gatts
 /**
  * BLE_GATTS_EVT_WRITE
  *
- * @todo @ref sd_ble_evt_get for more information on how to
- * use event structures with variable length array members.
- *
- * @todo authorization_required parameter needs to be properly handled.
+ * authorization_required marks a write held back for authorization. It does
+ * not occur while write_authorization_request() denies requests by default;
+ * an override which grants them must handle it.
  */
 void event_observer::write(uint16_t            connection_handle,
                            uint16_t            attribute_handle,
@@ -46,11 +45,9 @@ void event_observer::write(uint16_t            connection_handle,
 
     if (connectable->gap.get_connection_handle() != connection_handle)
     {
-        /// This GATTS request is from a different connection.
-        /// @todo Is it normal for this connection to get notified of other
-        /// connection events? Not sure at this point; warn for now:
-        logger.warn("GATTS write(0x%04x, 0x%04x): wrong connection handle",
-                    connection_handle, attribute_handle);
+        // This GATTS request is from a different connection. The event
+        // dispatcher only delivers events whose handle matches, so this
+        // should not happen.
         return;
     }
 
@@ -84,7 +81,7 @@ void event_observer::write(uint16_t            connection_handle,
     }
 }
 
-// BLE_GATTS_EVT_WRITE
+// BLE_GATTS_EVT_WRITE, an execute write request which cancels prepared writes.
 void event_observer::write_cancel(uint16_t          connection_handle,
                                   uint16_t          attribute_handle,
                                   att::op_code      write_operation_type,
@@ -112,7 +109,7 @@ void event_observer::write_cancel(uint16_t          connection_handle,
         return;
     }
 
-    /// @todo implementation
+    // Prepared writes are not supported, so there is nothing to cancel.
 }
 
 // BLE_GATTS_EVT_RW_AUTHORIZE_REQUEST
@@ -252,8 +249,8 @@ void event_observer::timeout(uint16_t connection_handle, uint8_t timeout_source)
     // and indicate fail with std::errc::timed_out until it is disconnected.
     // The event dispatcher disconnects the link after every observer has seen
     // the timeout; see att_timeout_disconnect() in nordic_ble_event_observables.cc.
-    logger::instance().debug("GATTS timeout: c: 0x%04x, source: %u",
-                             connection_handle, timeout_source);
+    logger::instance().warn("GATTS timeout: c: 0x%04x, source: %u",
+                            connection_handle, timeout_source);
 }
 
 // BLE_GATTS_EVT_HVN_TX_COMPLETE
@@ -273,7 +270,8 @@ void event_observer::handle_value_notifications_tx_completed(uint16_t connection
         return;
     }
 
-    /// @todo implementation
+    // Nothing to do by default. An override may send notifications which
+    // failed with std::errc::resource_unavailable_try_again.
     (void)count;
 }
 
