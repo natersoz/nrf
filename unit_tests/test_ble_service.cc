@@ -11,6 +11,7 @@
 
 #include "ble/service/battery_service.h"
 #include "ble/service/current_time_service.h"
+#include "ble/service/device_information_service.h"
 
 #include "ble/gatt_write_ostream.h"
 #include "std_stream.h"
@@ -320,4 +321,41 @@ TEST(BleService, CurrentTimeValue)
     EXPECT_EQ(date_time.uuid,      ble::att::uuid(ble::gatt::characteristic_type::date_time));
     EXPECT_EQ(day_date_time.uuid,  ble::att::uuid(ble::gatt::characteristic_type::day_date_time));
     EXPECT_EQ(exact_time_256.uuid, ble::att::uuid(ble::gatt::characteristic_type::exact_time_256));
+}
+
+TEST(BleService, SerialNumberFromBytes)
+{
+    uint8_t const bytes[] = { 0x42, 0xA9, 0x31, 0x22 };
+
+    // Exactly fills the capacity.
+    ble::service::serial_number_string<8u> full(bytes, sizeof(bytes));
+    ASSERT_EQ(full.data_length(), 8u);
+    EXPECT_EQ(std::memcmp(full.data_pointer(), "42A93122", 8u), 0);
+
+    // Fewer bytes than the capacity: no NUL padding is sent.
+    ble::service::serial_number_string<16u> shorter(bytes, sizeof(bytes));
+    ASSERT_EQ(shorter.data_length(), 8u);
+    EXPECT_EQ(std::memcmp(shorter.data_pointer(), "42A93122", 8u), 0);
+
+    // More bytes than the capacity: the extra bytes are not used.
+    ble::service::serial_number_string<4u> longer(bytes, sizeof(bytes));
+    ASSERT_EQ(longer.data_length(), 4u);
+    EXPECT_EQ(std::memcmp(longer.data_pointer(), "42A9", 4u), 0);
+
+    ble::service::serial_number_string<4u> none(nullptr, 4u);
+    EXPECT_EQ(none.data_length(), 0u);
+}
+
+TEST(BleService, SerialNumberFromString)
+{
+    ble::service::serial_number_string<16u> sn("SN-123");
+    ASSERT_EQ(sn.data_length(), 6u);
+    EXPECT_EQ(std::memcmp(sn.data_pointer(), "SN-123", 6u), 0);
+
+    ble::service::serial_number_string<4u> cut("SN-123");
+    ASSERT_EQ(cut.data_length(), 4u);
+    EXPECT_EQ(std::memcmp(cut.data_pointer(), "SN-1", 4u), 0);
+
+    ble::service::serial_number_string<4u> none(static_cast<char const*>(nullptr));
+    EXPECT_EQ(none.data_length(), 0u);
 }

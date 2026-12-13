@@ -1,5 +1,5 @@
 /**
- * @file device_information_service.h
+ * @file ble/service/device_information_service.h
  * @copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
  *
  * @see https://www.bluetooth.com/specifications/gatt
@@ -21,12 +21,14 @@ namespace service
 {
 
 /**
- * @see https://www.bluetooth.com/specifications/gatt/viewer?attributeXmlFile=org.bluetooth.characteristic.battery_power_state.xml
+ * @class serial_number_string
+ * The Serial Number String characteristic 0x2A25: a UTF-8 string, not null
+ * terminated, of up to string_capacity characters.
  *
  * @todo Consider adding the Characteristic Presentation Format utf-8
  * to this characteristic.
  */
-template<size_t string_length>
+template<size_t string_capacity>
 class serial_number_string: public gatt::characteristic
 {
 public:
@@ -37,20 +39,30 @@ public:
     serial_number_string& operator=(serial_number_string const&)  = delete;
     serial_number_string& operator=(serial_number_string&&)       = delete;
 
+    /**
+     * The serial number is the hex string of binary data, two upper case
+     * characters per byte, in the order of the bytes in memory.
+     * Bytes which do not fit are not used.
+     *
+     * @param data   The binary data.
+     * @param length The number of bytes of data.
+     */
     serial_number_string(void const* data, std::size_t length) :
         gatt::characteristic(gatt::characteristic_type::serial_number_string,
                              gatt::properties::read),
-        serial_number({0u})
+        serial_number{},
+        serial_number_length(0u)
     {
-        // Use of this ctor requires an even number of serial bytes since we
-        // are converting binary data to a string of its nybbles.
-        static_assert(string_length % 2u == 0u);
+        // Two characters per byte of data.
+        static_assert(string_capacity % 2u == 0u);
 
-        std::size_t const copy_length = std::min(string_length / 2u, length);
+        if (data == nullptr) { return; }
 
-        uint8_t const* data_iter = reinterpret_cast<uint8_t const*>(data);
+        std::size_t const copy_length = std::min(string_capacity / 2u, length);
+
+        uint8_t const* data_iter = static_cast<uint8_t const*>(data);
         uint8_t const* data_eptr = data_iter + copy_length;
-        auto sn_iter = serial_number.begin();
+        auto sn_iter = this->serial_number.begin();
         while (data_iter < data_eptr)
         {
             bool const upper_case = true;
@@ -58,17 +70,26 @@ public:
             *sn_iter++ = nybble_to_char((*data_iter >> 0u) & 0x0Fu, upper_case);
             ++data_iter;
         }
+        this->serial_number_length = static_cast<att::length_t>(copy_length * 2u);
     }
 
+    /**
+     * @param data A null terminated string; characters which do not fit are
+     *             not used.
+     */
     serial_number_string(char const* data) :
         gatt::characteristic(gatt::characteristic_type::serial_number_string,
                              gatt::properties::read),
-        serial_number({0u})
+        serial_number{},
+        serial_number_length(0u)
     {
+        if (data == nullptr) { return; }
+
         for (auto& sn_iter : this->serial_number)
         {
             if (*data == 0) { break; }
-            sn_iter = *data++;
+            sn_iter = static_cast<uint8_t>(*data++);
+            ++this->serial_number_length;
         }
     }
 
@@ -76,11 +97,17 @@ public:
         return this->serial_number.data();
     }
 
+    /**
+     * The number of characters in the serial number; not the capacity.
+     * The serial number is read only, so this is also data_length_max().
+     */
     virtual att::length_t data_length() const override {
-        return this->serial_number.size();
+        return this->serial_number_length;
     }
 
-    std::array<uint8_t, string_length> serial_number;
+private:
+    std::array<uint8_t, string_capacity> serial_number;
+    att::length_t                        serial_number_length;
 };
 
 /**
@@ -108,8 +135,6 @@ public:
     {
     }
 };
-
-
 
 } // namespace service
 } // namespace ble
