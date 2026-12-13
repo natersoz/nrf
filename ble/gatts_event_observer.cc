@@ -248,9 +248,10 @@ void event_observer::timeout(uint16_t connection_handle, uint8_t timeout_source)
     // No further ATT procedure can be performed on this connection; notify
     // and indicate fail with std::errc::timed_out until it is disconnected.
     // The event dispatcher disconnects the link after every observer has seen
-    // the timeout; see att_timeout_disconnect() in nordic_ble_event_observables.cc.
-    logger::instance().warn("GATTS timeout: c: 0x%04x, source: %u",
-                            connection_handle, timeout_source);
+    // the timeout, and logs a warning; see att_timeout_disconnect() in
+    // nordic_ble_event_observables.cc.
+    logger::instance().debug("GATTS timeout: c: 0x%04x, source: %u",
+                             connection_handle, timeout_source);
 }
 
 // BLE_GATTS_EVT_HVN_TX_COMPLETE
