@@ -1,20 +1,19 @@
 /**
- * @file adc_sensor_service.h
+ * @file ble/service/adc_sensor_service.h
  * @copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
  */
 
 #pragma once
 
 #include "ble/gatt_service.h"
-#include "ble/profile_connectable.h"
 #include "ble/gatt_descriptors.h"
-#include "ble/gatt_enum_types.h"
 #include "ble/gatts_value_notify.h"
 #include "ble/service/custom_uuid.h"
 #include "logger.h"
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <system_error>
 
 namespace ble
@@ -44,6 +43,12 @@ public:
     virtual void conversion_stop() = 0;
 };
 
+/**
+ * @class adc_samples_cccd
+ * The CCCD of the ADC samples characteristic: enabling notifications or
+ * indications starts the ADC conversions, disabling both stops them.
+ * A disconnection clears the CCCD with write(), which stops them.
+ */
 template<typename sample_type, size_t channel_count>
 class adc_samples_cccd: public gatt::cccd
 {
@@ -57,14 +62,14 @@ public:
     virtual ble::att::length_t write(ble::att::op_code    write_type,
                                      ble::att::length_t   offset,
                                      ble::att::length_t   length,
-                                     void const*          data)
+                                     void const*          data) override
     {
         bool const notif_prev   = this->notifications_enabled();
         bool const indic_prev   = this->indications_enabled();
         bool const enabled_prev = notif_prev or indic_prev;
 
-         ble::att::length_t const n_write =
-             super::write(write_type, offset, length, data);
+        ble::att::length_t const n_write =
+            gatt::cccd::write(write_type, offset, length, data);
 
         bool const notif_curr   = this->notifications_enabled();
         bool const indic_curr   = this->indications_enabled();
@@ -90,19 +95,19 @@ public:
     }
 
 private:
-    using super = gatt::cccd;
     adc_samples_characteristic<sample_type, channel_count>& characteristic_;
 };
 
 /**
- * @class adc_sample_characteristic
- * A custom characteristic for emitting 16-bit ADC sample data.
+ * @class adc_samples_characteristic
+ * A custom characteristic for emitting ADC sample data: one sample_type
+ * value per converted channel.
  *
  * @note
- * We are relying on the implementation of the ble_gatts_operations::notify()
- * and  ble_gatts_operations::indicate() functions to update the data_ member
- * when notifications are made. The Nordic stack takes care of this.
- * This may be an issue for other stack implementations.
+ * gatts::value_notify() is relied on to write the samples to the value data_:
+ * the Nordic SoftDevice does so when it sends a notification or indication,
+ * since the value is stored in user memory. This may be an issue for other
+ * stack implementations.
  *
  * @tparam sample_type   The data type into which ADC samples are converted.
  *                       These could be: uint8_t, int8_t, uint16_t, int16_t,
@@ -132,10 +137,10 @@ public:
             gatt::properties::indicate),
         cccd(*this),
         adc_sensor_acq_(nullptr),
+        data_{},
         data_length_(0u)
     {
         this->descriptor_add(cccd);
-        this->data_.fill(0);
     }
 
     virtual void const* data_pointer() const override {
@@ -165,13 +170,13 @@ public:
      * co-dependencies: adc_samples_characteristic and the adc_sensor_acquisition
      * implementation. So the association is made once both are constructed.
      *
-     * @param adc_senor_acq The adc_sensor_acquisition implementation class.
+     * @param adc_sensor_acq The adc_sensor_acquisition implementation class.
      * This class ties the ADC sampling operation together with this BLE
      * characteristic and its cccd.
      */
-    void set_adc_sensor_acq(adc_sensor_acquisition<sample_type> &adc_senor_acq)
+    void set_adc_sensor_acq(adc_sensor_acquisition<sample_type> &adc_sensor_acq)
     {
-        this->adc_sensor_acq_ = &adc_senor_acq;
+        this->adc_sensor_acq_ = &adc_sensor_acq;
     }
 
     adc_sensor_acquisition<sample_type> *adc_sensor_acq() {
@@ -222,7 +227,12 @@ private:
 
 /**
  * @class adc_enable_characteristic
- * A custom characteristic for enabling/disabling ADC sample data.
+ * A custom characteristic for enabling/disabling ADC sample data: one byte
+ * per channel, 0 disabled and non-zero enabled. A client may write any byte
+ * value, so the value is stored as uint8_t, not bool.
+ *
+ * @note The value is not used yet: every channel is converted whatever its
+ * enable byte.
  *
  * @tparam channel_count The maximum number of channels of the ADC can acquire.
  * This value should match the value used in adc_samples_characteristic.
@@ -241,9 +251,9 @@ public:
     adc_enable_characteristic():
         gatt::characteristic(uuid_characteristic(custom::services::adc_sensor,
                                                  custom::characteristics::adc_enable),
-            gatt::properties::read_write)
+            gatt::properties::read_write),
+        sample_enable{}
     {
-        for (auto &iter : this->sample_enable) { iter = false; }
     }
 
     virtual void const* data_pointer() const override {
@@ -251,10 +261,15 @@ public:
     }
 
     virtual att::length_t data_length() const override {
-        return channel_count * sizeof(bool);
+        return static_cast<att::length_t>(this->sample_enable.size());
     }
 
-    std::array<bool, channel_count> sample_enable;
+    /// @return true if the channel is enabled; false if not, or out of range.
+    bool channel_enabled(std::size_t channel) const {
+        return (channel < channel_count) and (this->sample_enable[channel] != 0u);
+    }
+
+    std::array<uint8_t, channel_count> sample_enable;
 };
 
 class adc_sensor_service: public gatt::service
@@ -267,7 +282,7 @@ public:
     adc_sensor_service& operator=(adc_sensor_service const&)    = delete;
     adc_sensor_service& operator=(adc_sensor_service&&)         = delete;
 
-    /** Construct a ADC Sensor Service as a primary service. */
+    /** Construct an ADC Sensor Service as a primary service. */
     adc_sensor_service():
         gatt::service(uuid_service(custom::services::adc_sensor),
                       gatt::attribute_type::primary_service)

@@ -12,6 +12,7 @@
 #include "ble/service/battery_service.h"
 #include "ble/service/current_time_service.h"
 #include "ble/service/device_information_service.h"
+#include "ble/service/adc_sensor_service.h"
 
 #include "ble/gatt_write_ostream.h"
 #include "std_stream.h"
@@ -416,4 +417,66 @@ TEST(BleService, CharacteristicHandleRange)
               ble::att::handle_range(0x0010u, 0x0012u));
 
     characteristic.descriptor_list.clear();
+}
+
+namespace
+{
+struct adc_acquisition_counter:
+    public ble::service::custom::adc_sensor_acquisition<int16_t>
+{
+    void init() override {}
+    void conversion_start() override { ++this->start_count; }
+    void conversion_stop()  override { ++this->stop_count; }
+
+    unsigned int start_count = 0u;
+    unsigned int stop_count  = 0u;
+};
+} // anonymous namespace
+
+TEST(BleService, AdcSamplesCccdStartsAndStops)
+{
+    ble::service::custom::adc_samples_characteristic<int16_t, 8u> samples;
+    adc_acquisition_counter acquisition;
+    samples.set_adc_sensor_acq(acquisition);
+
+    auto cccd_write = [&samples](uint16_t bits) {
+        samples.cccd.write(ble::att::op_code::write_request, 0u,
+                           sizeof(bits), &bits);
+    };
+
+    EXPECT_EQ(samples.data_length(), 0u);
+    EXPECT_EQ(samples.data_length_max(), 8u * sizeof(int16_t));
+
+    cccd_write(ble::gatt::cccd::notification_enable);
+    EXPECT_EQ(acquisition.start_count, 1u);
+    cccd_write(ble::gatt::cccd::notification_enable |
+               ble::gatt::cccd::indication_enable);     // Still enabled.
+    EXPECT_EQ(acquisition.start_count, 1u);
+    EXPECT_EQ(acquisition.stop_count,  0u);
+
+    cccd_write(0u);
+    EXPECT_EQ(acquisition.stop_count,  1u);
+    cccd_write(0u);                                     // Still disabled.
+    EXPECT_EQ(acquisition.stop_count,  1u);
+    EXPECT_EQ(acquisition.start_count, 1u);
+
+    samples.descriptor_list.clear();
+}
+
+TEST(BleService, AdcEnableValue)
+{
+    ble::service::custom::adc_enable_characteristic<8u> enable;
+    EXPECT_EQ(enable.data_length(), 8u);
+    EXPECT_FALSE(enable.channel_enabled(0u));
+
+    // Any byte value from a client: non-zero is enabled.
+    uint8_t const value[] = { 0x00, 0x01, 0x02, 0xFF };
+    EXPECT_EQ(enable.write(ble::att::op_code::write_request, 0u,
+                           sizeof(value), value), sizeof(value));
+    EXPECT_FALSE(enable.channel_enabled(0u));
+    EXPECT_TRUE (enable.channel_enabled(1u));
+    EXPECT_TRUE (enable.channel_enabled(2u));
+    EXPECT_TRUE (enable.channel_enabled(3u));
+    EXPECT_FALSE(enable.channel_enabled(4u));
+    EXPECT_FALSE(enable.channel_enabled(8u));           // Out of range.
 }

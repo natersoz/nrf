@@ -201,6 +201,7 @@ add_gtest(test_gattc_service_builder
 add_gtest(test_ble_service
     test_ble_service.cc
 
+    ${PROJECT_ROOT}/ble/service/custom_uuid.cc
     ${PROJECT_ROOT}/ble/gatt_attribute.cc
     ${PROJECT_ROOT}/ble/gatt_declaration.cc
     ${PROJECT_ROOT}/ble/gatt_service.cc
