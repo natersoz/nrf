@@ -46,7 +46,7 @@ void ble_gap_connection::connect(uint16_t                    connection_handle,
 void ble_gap_connection::disconnect(uint16_t                connection_handle,
                                     ble::hci::error_code    error_code)
 {
-    // The timer stays attached until it expires; it then does nothing.
+    // The timer stays attached; when it expires it then does nothing.
     this->parameters_request_handle_ = ble::gap::handle_invalid;
     super::disconnect(connection_handle, error_code);
 }
@@ -74,9 +74,8 @@ void ble_gap_connection::connection_parameters_request(uint16_t connection_handl
 
 void ble_gap_connection::parameters_timer_expired()
 {
-    // Detach the one-shot timer; detaching within the notification is safe.
-    this->rtc_observable_->detach(this->parameters_timer_);
-
+    // The expired one-shot timer stays attached: detaching the RTC's last
+    // observer stops the RTC, which is also the logger's clock.
     uint16_t const connection_handle = this->parameters_request_handle_;
     this->parameters_request_handle_ = ble::gap::handle_invalid;
 

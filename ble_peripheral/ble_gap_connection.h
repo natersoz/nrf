@@ -108,9 +108,11 @@ private:
      * The connection whose parameters request is pending, or handle_invalid.
      * Set by connect() and cleared by disconnect(), in the BLE event context;
      * read by parameters_timer_expired() in the RTC interrupt context.
-     * The timer is attached by connect() and detached only upon expiration,
-     * so that the BLE events do not alter the RTC observer lists while the
-     * RTC interrupt may be traversing them.
+     * The timer is attached by the first connect() and never detached:
+     * detaching the RTC's last observer would stop the RTC, which is also
+     * the logger's clock. Nor do the BLE events then alter the RTC observer
+     * lists while the RTC interrupt may be traversing them. An expired
+     * one-shot timer does nothing until connect() restarts it.
      */
     uint16_t volatile   parameters_request_handle_;
 };
