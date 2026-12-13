@@ -279,6 +279,7 @@ add_gtest(test_observer
 add_gtest(test_uuid
     test_uuid.cc
     ${PROJECT_ROOT}/ble/uuid.cc
+    ${PROJECT_ROOT}/ble/service/custom_uuid.cc
     ${PROJECT_ROOT}/utility/int_to_string.cc
 )
 

@@ -5,6 +5,7 @@
 
 #include "gtest/gtest.h"
 #include "ble/uuid.h"
+#include "ble/service/custom_uuid.h"
 #include <boost/uuid/string_generator.hpp>
 #include <boost/uuid/uuid_io.hpp>
 
@@ -149,4 +150,22 @@ TEST(UUID, ToCharsResult)
         uuid_16.to_chars(std::begin(buffer), std::end(buffer) - 1);
     EXPECT_EQ(short_result.ec, std::errc::value_too_large);
     EXPECT_EQ(short_result.ptr, std::begin(buffer));
+}
+
+/// The central and the peripheral must build identical custom UUIDs.
+TEST(UUID, CustomLayout)
+{
+    using namespace ble::service::custom;
+    boost::uuids::string_generator gen;
+
+    EXPECT_EQ(uuid_service(services::adc_sensor),
+              ble::att::uuid(gen("00000000-0001-494c-86c6-052628e7d83f")));
+    EXPECT_EQ(uuid_characteristic(services::adc_sensor, characteristics::adc_samples),
+              ble::att::uuid(gen("00000001-0001-494c-86c6-052628e7d83f")));
+    EXPECT_EQ(uuid_characteristic(services::adc_sensor, characteristics::adc_enable),
+              ble::att::uuid(gen("00000002-0001-494c-86c6-052628e7d83f")));
+
+    ble::att::uuid const samples =
+        uuid_characteristic(services::adc_sensor, characteristics::adc_samples);
+    EXPECT_FALSE(samples.is_ble());
 }
