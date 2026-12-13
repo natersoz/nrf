@@ -13,6 +13,11 @@
 #include "logger.h"
 #include "project_assert.h"
 
+#include <nrf_peripherals.h>
+
+static_assert(nordic::saadc_input_channel_count == SAADC_CH_NUM,
+              "The SAADC channel count must match the device.");
+
 namespace nordic
 {
 
