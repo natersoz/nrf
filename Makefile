@@ -9,7 +9,7 @@ include $(PROJECT_ROOT)/make_rules/jobs.mak
 
 sub_make_dirs := ./ble_peripheral ./ble_central ./nordic/tests ./unit_tests
 
-.PHONY: all external relink clean scrub info
+.PHONY: all external relink clean scrub info doxygen clean-doxygen
 
 all: external
 	@for make_dir in $(sub_make_dirs); do	\
@@ -47,6 +47,12 @@ clean:
 		make -C $$make_dir $@;				\
 	done
 	make -C nordic/tests $@
+
+doxygen:
+	cd $(PROJECT_ROOT) && doxygen doxygen-config.txt
+
+clean-doxygen:
+	rm -rf $(PROJECT_ROOT)/_doxygen
 
 scrub: clean
 	make -C external $@
