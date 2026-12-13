@@ -22,7 +22,7 @@ namespace gatts
  *
  * @param characteristic The characteristic, which must be part of a service
  *                       which has been added to a connectable.
- * @param cccd           The CCCD of the characteristic.
+ * @param cccd           The CCCD of the characteristic; asserted.
  * @param data           The value to send. @see gatts::operations::notify().
  * @param length         The length of the value in octets.
  *

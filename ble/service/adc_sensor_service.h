@@ -197,9 +197,10 @@ public:
         std::errc const error = ble::gatts::value_notify(
             *this, this->cccd, adc_samples, length);
 
-        if (error == std::errc{})
+        if ((error == std::errc{}) or ble::gatts::is_send_pending(error))
         {
-            // Sending the notification wrote the samples to the value.
+            // The stack wrote the samples to the value, whether or not they
+            // were sent.
             this->data_length_ = length;
         }
 

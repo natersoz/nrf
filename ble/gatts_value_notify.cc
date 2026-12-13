@@ -7,6 +7,7 @@
 #include "ble/gatt_service.h"
 #include "ble/gatts_operations.h"
 #include "ble/profile_connectable.h"
+#include "project_assert.h"
 
 namespace ble
 {
@@ -18,6 +19,10 @@ std::errc value_notify(ble::gatt::characteristic&   characteristic,
                        void const*                  data,
                        ble::att::length_t           length)
 {
+    // The CCCD decides whether the value is sent: it must be this
+    // characteristic's.
+    ASSERT(cccd.characteristic_ptr == &characteristic);
+
     ble::gatt::service* const service = characteristic.service();
     ble::profile::connectable* const connectable =
         service ? service->connectable() : nullptr;
