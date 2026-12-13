@@ -37,8 +37,7 @@ ble::gatt::service*
 ble::gatt::service const*
     service_container::find_service(ble::gatt::service_type uuid_16) const
 {
-    ble::att::uuid const uuid(static_cast<uint16_t>(uuid_16));
-    return this->find_service(uuid);
+    return this->find_service(ble::att::uuid(uuid_16));
 }
 
 ble::gatt::service* service_container::find_service(ble::gatt::service_type uuid_16)
@@ -154,6 +153,12 @@ ble::gatt::attribute* service_container::find_attribute(uint16_t handle)
 ble::gatt::characteristic const*
     service_container::find_characteristic(uint16_t handle) const
 {
+    // Unassigned characteristic handles are handle_invalid; never match them.
+    if (handle == ble::att::handle_invalid)
+    {
+        return nullptr;
+    }
+
     for (ble::gatt::service const& service : *this)
     {
         for (ble::gatt::attribute const& attr : service.characteristic_list)
@@ -205,8 +210,7 @@ ble::gatt::characteristic*
 ble::gatt::characteristic const* service_container::find_characteristic(
     ble::gatt::characteristic_type const uuid_16) const
 {
-    ble::att::uuid const uuid(static_cast<uint16_t>(uuid_16));
-    return this->find_characteristic(uuid);
+    return this->find_characteristic(ble::att::uuid(uuid_16));
 }
 
 ble::gatt::characteristic* service_container::find_characteristic(
@@ -288,7 +292,6 @@ ble::gatt::service_container::discovery_iterator
     service_container::next_open_characteristic(discovery_iterator disco_iter)
 {
     logger &logger = logger::instance();
-    logger.debug("next_open_characteristic: ");
 
     ble::gatt::service_container::discovery_iterator iter_end =
         this->discovery_end();

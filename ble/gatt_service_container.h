@@ -67,6 +67,7 @@ public:
     /**
      * Find the characteristic whose declaration handle or value handle
      * matches. Descriptor handles do not match; use find_attribute().
+     * handle_invalid matches nothing.
      */
     ble::gatt::characteristic const* find_characteristic(uint16_t handle) const;
     ble::gatt::characteristic*       find_characteristic(uint16_t handle);

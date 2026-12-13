@@ -202,6 +202,20 @@ TEST_F(ServiceContainerHandlesTest, FindByHandle)
     EXPECT_EQ(container.find_attribute(uint16_t{0x0010u}), nullptr);
 }
 
+/// A characteristic whose handles are not yet assigned is not found by
+/// handle_invalid.
+TEST_F(ServiceContainerHandlesTest, FindCharacteristicInvalidHandle)
+{
+    ble::gatt::characteristic chr_unassigned{0x2a1au, props};
+    service_c.characteristic_add(chr_unassigned);
+
+    EXPECT_EQ(container.find_characteristic(ble::att::handle_invalid), nullptr);
+    EXPECT_EQ(container.find_attribute(ble::att::handle_invalid), nullptr);
+
+    service_c.characteristic_list.erase(
+        service_c.characteristic_list.iterator_to(chr_unassigned));
+}
+
 static_assert(std::is_same_v<
     std::iterator_traits<ble::gatt::service_container::discovery_iterator>::difference_type,
     std::ptrdiff_t>);
