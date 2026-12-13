@@ -13,6 +13,7 @@
 
 #include "ble/gap_connection.h"
 #include "ble/gap_event_logger.h"
+#include "ble/gatts_event_observer.h"
 #include "ble/profile_peripheral.h"
 #include "ble/service/gap_service.h"
 #include "ble/service/gatt_service.h"
@@ -30,7 +31,6 @@
 #include "ble/nordic_ble_stack.h"
 
 #include "ble_gap_connection.h"
-#include "ble_gatts_observer.h"
 #include "nordic_saadc_sensor_acquisition.h"
 
 #include "nrf_cmsis.h"
@@ -86,7 +86,7 @@ static ble_gap_connection                   gap_connection(
                                                 gap_advertising,
                                                 gap_connection_parameters);
 
-static ble_gatts_observer                   gatts_observer;
+static ble::gatts::event_observer           gatts_observer;
 static nordic::ble_gatts_operations         gatts_operations;
 static ble::profile::peripheral             ble_peripheral(ble_stack,
                                                            gap_connection,

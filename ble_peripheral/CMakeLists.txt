@@ -59,7 +59,6 @@ target_sources(ble_peripheral PRIVATE
     ./main.cc
     ./ble_peripheral_init.cc
     ./ble_gap_connection.cc
-    ./ble_gatts_observer.cc
     ./nordic_saadc_sensor_acquisition.cc
 
     ${PROJECT_ROOT}/gcc-arm/gcc_startup_nrf52.s
