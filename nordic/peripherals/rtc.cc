@@ -1,5 +1,5 @@
 /**
- * @file A Real Time Counter class based on the Nordic RTC peripheral.
+ * @file rtc.cc A Real Time Counter class based on the Nordic RTC peripheral.
  * @copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
  */
 
@@ -14,7 +14,10 @@ struct rtc_control_block_t
     NRF_RTC_Type* const     registers;
     IRQn_Type     const     irq_type;
     rtc_cc_index_t          cc_alloc_count;
-    uint64_t                counter_extend;
+
+    /// The counter overflows, in counts: a multiple of 2^24.
+    /// Written only by the RTC interrupt.
+    uint64_t volatile       counter_extend;
     rtc_event_handler_t     handler;
     void                    *context;
 };
@@ -88,15 +91,21 @@ struct rtc_control_block_t* const rtc_instances[] =
     rtc_instance_ptr_2,
 };
 
-/// The High frequency clock which drives the RTC prescaler.
+/// The low frequency clock which drives the RTC prescaler.
 static uint32_t const lfclk_frequency_Hz = 32768;
 
-/// The maximum prescaler allowed. The prescaler is an 11-bit unsigned value.
-/// The RTC clock frequency is lfclk / (prescaler + 1u).
-static uint32_t const prescaler_max = (1u << 11u);
+/// The maximum prescaler divisor allowed. The PRESCALER register is a 12-bit
+/// value; the RTC clock frequency is lfclk / (PRESCALER + 1u).
+static uint32_t const prescaler_max = (1u << 12u);
 
 /// The RTC counter bit width.
 static size_t const rtc_counter_width = 24u;
+
+/// The RTC counter mask.
+static uint32_t const rtc_counter_mask = (1u << rtc_counter_width) - 1u;
+
+/// A compare value closer than this to the COUNTER may not trigger an event.
+static uint32_t const rtc_cc_counter_min_delta = 2u;
 
 static struct rtc_control_block_t* rtc_control_block(rtc_instance_t rtc_instance)
 {
@@ -135,7 +144,6 @@ void rtc_init(rtc_instance_t        rtc_instance,
     ASSERT(rtc_control);
     ASSERT(prescaler <= prescaler_max);
     ASSERT(prescaler >  0u);
-    ASSERT(rtc_control->registers->TASKS_START == 0u);
     ASSERT(handler);
 
     uint32_t const prescaler_reg_value  = ((prescaler - 1u) << RTC_PRESCALER_PRESCALER_Pos);
@@ -209,7 +217,15 @@ void rtc_cc_set(rtc_instance_t  rtc_instance,
     ASSERT(rtc_control);
     ASSERT(cc_index < rtc_control->cc_alloc_count);
 
-    rtc_control->registers->CC[cc_index] = rtc_ticks;
+    // A compare value of COUNTER or COUNTER + 1 may not trigger an event:
+    // the event would then wait for the 24-bit counter to come round again.
+    uint32_t const counter = rtc_control->registers->COUNTER;
+    if (((rtc_ticks - counter) & rtc_counter_mask) < rtc_cc_counter_min_delta)
+    {
+        rtc_ticks = counter + rtc_cc_counter_min_delta;
+    }
+
+    rtc_control->registers->CC[cc_index] = rtc_ticks & rtc_counter_mask;
     rtc_control->registers->INTENSET     = (1u << cc_index) << RTC_INTENSET_COMPARE0_Pos;
 }
 
@@ -246,9 +262,27 @@ uint64_t rtc_get_count_ext(rtc_instance_t rtc_instance)
     struct rtc_control_block_t* const rtc_control = rtc_control_block(rtc_instance);
     ASSERT(rtc_control);
 
-    uint32_t const rtc_count     = rtc_control->registers->COUNTER;
-    uint64_t const rtc_count_ext = rtc_control->counter_extend + rtc_count;
-    return rtc_count_ext;
+    // The RTC interrupt may update counter_extend between its two 32-bit
+    // reads; read until it is stable. An overflow which the interrupt has not
+    // yet handled, being masked or of lower priority than the caller, is
+    // pending in EVENTS_OVRFLW: count it if the counter read follows it.
+    uint64_t counter_extend;
+    uint32_t rtc_count;
+    bool     overflow_pending;
+    do
+    {
+        counter_extend   = rtc_control->counter_extend;
+        rtc_count        = rtc_control->registers->COUNTER;
+        overflow_pending = rtc_control->registers->EVENTS_OVRFLW;
+    }
+    while (counter_extend != rtc_control->counter_extend);
+
+    if (overflow_pending and (rtc_count < (1u << (rtc_counter_width - 1u))))
+    {
+        counter_extend += (1u << rtc_counter_width);
+    }
+
+    return counter_extend + rtc_count;
 }
 
 void rtc_cc_disable(rtc_instance_t  rtc_instance,
@@ -262,10 +296,15 @@ void rtc_cc_disable(rtc_instance_t  rtc_instance,
 
 uint32_t rtc_ticks_per_second(rtc_instance_t rtc_instance)
 {
+    return lfclk_frequency_Hz / rtc_prescaler_divisor(rtc_instance);
+}
+
+uint32_t rtc_prescaler_divisor(rtc_instance_t rtc_instance)
+{
     struct rtc_control_block_t* const rtc_control = rtc_control_block(rtc_instance);
     ASSERT(rtc_control);
 
-    return lfclk_frequency_Hz / (rtc_control->registers->PRESCALER + 1);
+    return rtc_control->registers->PRESCALER + 1u;
 }
 
 void rtc_enable_interrupt(rtc_instance_t rtc_instance)
@@ -291,9 +330,11 @@ static void irq_handler_rtc(rtc_control_block_t *rtc_control)
     {
         if (rtc_control->registers->EVENTS_COMPARE[cc_index])
         {
+            // Clear the event before the handler sets the next compare value,
+            // so that an event which follows soon after is not lost.
+            rtc_clear_compare_event(rtc_control, cc_index);
             uint32_t const cc_count = rtc_control->registers->CC[cc_index];
             rtc_control->handler(cc_index, cc_count, rtc_control->context);
-            rtc_clear_compare_event(rtc_control, cc_index);
         }
     }
 }
@@ -307,8 +348,8 @@ extern "C" void rtc_event_handler(rtc_cc_index_t    cc_index,
 }
 
 rtc::rtc(rtc_instance_t rtc_instance, uint8_t  prescaler, uint8_t irq_priority)
-    : cc_alloc_count(rtc_instances[rtc_instance] ?
-                     rtc_instances[rtc_instance]->cc_alloc_count : 0u),
+    : cc_alloc_count(rtc_control_block(rtc_instance) ?
+                     rtc_control_block(rtc_instance)->cc_alloc_count : 0u),
       rtc_instance_(rtc_instance),
       is_running_(false)
 {
@@ -382,18 +423,27 @@ uint32_t rtc::ticks_per_second() const
     return rtc_ticks_per_second(this->rtc_instance_);
 }
 
+// The conversions use the LFCLK frequency and the prescaler divisor rather
+// than ticks_per_second(), which is rounded down.
 uint32_t rtc::usec_to_ticks(uint32_t usec) const
 {
     uint64_t usec64 = usec;
-    usec64 *= this->ticks_per_second();
-    usec64 /= 1000u * 1000u;
+    usec64 *= lfclk_frequency_Hz;
+    usec64 /= uint64_t{1000u} * 1000u * rtc_prescaler_divisor(this->rtc_instance_);
     return static_cast<uint32_t>(usec64);
 }
 
 uint32_t rtc::msec_to_ticks(uint32_t msec) const
 {
     uint64_t msec64 = msec;
-    msec64 *= this->ticks_per_second();
-    msec64 /= 1000u;
+    msec64 *= lfclk_frequency_Hz;
+    msec64 /= uint64_t{1000u} * rtc_prescaler_divisor(this->rtc_instance_);
     return static_cast<uint32_t>(msec64);
+}
+
+uint64_t rtc::ticks_to_msec(uint64_t ticks) const
+{
+    ticks *= uint64_t{1000u} * rtc_prescaler_divisor(this->rtc_instance_);
+    ticks /= lfclk_frequency_Hz;
+    return ticks;
 }

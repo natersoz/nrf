@@ -25,13 +25,6 @@ logger& logger::instance()
     return logger_instance;
 }
 
-static uint64_t rtc_ticks_to_msec(uint64_t ticks, uint32_t const ticks_per_sec)
-{
-    ticks *= 1000u;
-    ticks /= ticks_per_sec;
-    return ticks;
-}
-
 size_t logger::error(char const *fmt, ...)
 {
     size_t n_written = 0u;
@@ -167,8 +160,7 @@ size_t logger::log_time()
     if (this->rtc_)
     {
         uint64_t const timer_ticks = this->rtc_->get_count_extend_64();
-        uint64_t const timer_msec  =
-            rtc_ticks_to_msec(timer_ticks, this->rtc_->ticks_per_second());
+        uint64_t const timer_msec  = this->rtc_->ticks_to_msec(timer_ticks);
 
         return ::writef(*this->os_, "%6llu.%03llu ",
                         timer_msec / 1000u, timer_msec % 1000u);

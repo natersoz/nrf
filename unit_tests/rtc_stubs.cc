@@ -8,3 +8,4 @@
 // Fill the logger::log_time() requirement.
 uint32_t rtc::ticks_per_second() const { return 0u; }
 uint64_t rtc::get_count_extend_64() const { return 0u; }
+uint64_t rtc::ticks_to_msec(uint64_t) const { return 0u; }

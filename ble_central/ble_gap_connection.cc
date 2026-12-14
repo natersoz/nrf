@@ -146,7 +146,7 @@ static bool check_name(ble::gap::ltv_data const &ltv)
 uint32_t ble_gap_connection::time_msec() const
 {
     uint64_t const ticks = this->rtc_.get_count_extend_64();
-    return static_cast<uint32_t>((ticks * 1000u) / this->rtc_.ticks_per_second());
+    return static_cast<uint32_t>(this->rtc_.ticks_to_msec(ticks));
 }
 
 void ble_gap_connection::log_advertising_report(

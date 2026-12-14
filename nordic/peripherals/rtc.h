@@ -26,7 +26,7 @@ typedef void (* rtc_event_handler_t) (rtc_cc_index_t    cc_index,
  *
  * @param rtc_instance
  * @param prescaler The valid prescaler range is >= 1, <= prescaler_max;
- *                  where prescaler_max = (1u << 11u).
+ *                  where prescaler_max = (1u << 12u).
  *                  The RTC clock frequency is 32,768 Hz / prescaler.
  * @note  The RTC prescaler value stored in the PRESCALER register is one
  *        less than the value set here.
@@ -64,7 +64,11 @@ uint64_t rtc_get_count_ext(rtc_instance_t rtc_instance);
 
 void rtc_cc_disable(rtc_instance_t rtc_instance, rtc_cc_index_t cc_index);
 
+/// @return The RTC ticks per second, rounded down.
 uint32_t rtc_ticks_per_second(rtc_instance_t rtc_instance);
+
+/// @return The divisor of the 32,768 Hz LFCLK: PRESCALER + 1.
+uint32_t rtc_prescaler_divisor(rtc_instance_t rtc_instance);
 
 void rtc_enable_interrupt(rtc_instance_t rtc_instance);
 
@@ -122,6 +126,9 @@ public:
     uint32_t usec_to_ticks(uint32_t usec) const;
     uint32_t msec_to_ticks(uint32_t msec) const;
 
+    /// Convert RTC ticks, such as get_count_extend_64(), to milliseconds.
+    uint64_t ticks_to_msec(uint64_t ticks) const;
+
     /**
      * The rtc notification virtual method for receiving callbacks when
      * timer comparator events happen. The default case is to do nothing.
@@ -139,7 +146,6 @@ public:
 private:
     rtc_instance_t  rtc_instance_;
     bool volatile   is_running_;
-    uint64_t        rtc_counter_extension;
 };
 
 #endif
