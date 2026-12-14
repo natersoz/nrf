@@ -230,7 +230,18 @@ void twim_deinit(twi_port_t twi_port)
     ASSERT(twim_is_initialized(twim_control));
 
     twim_abort_transfer(twi_port);
-    twim_control->twim_registers->ENABLE = (TWIM_ENABLE_ENABLE_Disabled << TWIM_ENABLE_ENABLE_Pos);
+
+    NRF_TWIM_Type* const twim_registers = twim_control->twim_registers;
+    uint32_t const psel_scl = twim_registers->PSEL.SCL;
+    uint32_t const psel_sda = twim_registers->PSEL.SDA;
+
+    twim_registers->ENABLE   = (TWIM_ENABLE_ENABLE_Disabled << TWIM_ENABLE_ENABLE_Pos);
+    twim_registers->PSEL.SCL = TWIM_PSEL_SCL_CONNECT_Msk;   // Disconnected.
+    twim_registers->PSEL.SDA = TWIM_PSEL_SDA_CONNECT_Msk;
+    twi_power_cycle(twim_registers);
+
+    twi_pin_release(psel_scl);
+    twi_pin_release(psel_sda);
 }
 
 static void twim_events_clear_all(struct twim_control_block_t* const twim_control)
@@ -448,29 +459,31 @@ void twim_abort_transfer(twi_port_t twi_port)
     uint32_t const disable_all = UINT32_MAX;
     twim_control->twim_registers->INTENCLR = disable_all;
 
-    if (twim_control->rx_busy)
+    // One STOP ends both an RX and a TX transfer. If STOPPED is already set
+    // the transfer has ended; a STOP now might never generate STOPPED.
+    if ((twim_control->rx_busy or twim_control->tx_busy) and
+        (not twim_control->twim_registers->EVENTS_STOPPED))
     {
         /// @todo need to handle the case when TWIM is suspended.
         twim_control->twim_registers->TASKS_STOP = 1u;
 
-        while (not twim_control->twim_registers->EVENTS_STOPPED)
+        // Bound the wait so that a held bus cannot hang the caller:
+        // a few milliseconds at 64 MHz.
+        uint32_t const spin_limit = 100000u;
+        uint32_t spin = 0u;
+        while ((not twim_control->twim_registers->EVENTS_STOPPED) and (spin < spin_limit))
         {
-            // Block while pending TWI transactions complete.
+            ++spin;
         }
-        twim_control->rx_busy = false;
+
+        if (spin >= spin_limit)
+        {
+            logger::instance().warn("twim_abort_transfer(%u): STOPPED timed out", twi_port);
+        }
     }
 
-    if (twim_control->tx_busy)
-    {
-        /// @todo need to handle the case when TWIM is suspended.
-        twim_control->twim_registers->TASKS_STOP = 1u;
-
-        while (not twim_control->twim_registers->EVENTS_STOPPED)
-        {
-            // Block while pending TWI transactions complete.
-        }
-        twim_control->tx_busy = false;
-    }
+    twim_control->rx_busy = false;
+    twim_control->tx_busy = false;
 
     twim_events_clear_all(twim_control);
 }

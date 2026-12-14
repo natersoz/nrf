@@ -241,7 +241,18 @@ void twis_deinit(twi_port_t twi_port)
     ASSERT(twis_is_initialized(twis_control));
 
     twis_abort_transfer(twi_port);
-    twis_control->twis_registers->ENABLE = (TWIS_ENABLE_ENABLE_Disabled << TWIS_ENABLE_ENABLE_Pos);
+
+    NRF_TWIS_Type* const twis_registers = twis_control->twis_registers;
+    uint32_t const psel_scl = twis_registers->PSEL.SCL;
+    uint32_t const psel_sda = twis_registers->PSEL.SDA;
+
+    twis_registers->ENABLE   = (TWIS_ENABLE_ENABLE_Disabled << TWIS_ENABLE_ENABLE_Pos);
+    twis_registers->PSEL.SCL = TWIS_PSEL_SCL_CONNECT_Msk;   // Disconnected.
+    twis_registers->PSEL.SDA = TWIS_PSEL_SDA_CONNECT_Msk;
+    twi_power_cycle(twis_registers);
+
+    twi_pin_release(psel_scl);
+    twi_pin_release(psel_sda);
 }
 
 static void twis_events_clear_all(struct twis_control_block_t* const twis_control)
@@ -416,16 +427,29 @@ void twis_abort_transfer(twi_port_t twi_port)
     uint32_t const disable_all = UINT32_MAX;
     twis_control->twis_registers->INTENCLR = disable_all;
 
-    if (twis_control->transfer_state != transfer_state::ready)
+    // If STOPPED is already set the transfer has ended;
+    // a STOP now might never generate STOPPED.
+    if ((twis_control->transfer_state != transfer_state::ready) and
+        (not twis_control->twis_registers->EVENTS_STOPPED))
     {
         twis_control->twis_registers->TASKS_STOP = 1u;
 
-        while (not twis_control->twis_registers->EVENTS_STOPPED)
+        // Bound the wait so that a held bus cannot hang the caller:
+        // a few milliseconds at 64 MHz.
+        uint32_t const spin_limit = 100000u;
+        uint32_t spin = 0u;
+        while ((not twis_control->twis_registers->EVENTS_STOPPED) and (spin < spin_limit))
         {
-            // Block while pending TWI transactions complete.
+            ++spin;
         }
-        twis_control->transfer_state = transfer_state::ready;
+
+        if (spin >= spin_limit)
+        {
+            logger::instance().warn("twis_abort_transfer(%u): STOPPED timed out", twi_port);
+        }
     }
+
+    twis_control->transfer_state = transfer_state::ready;
 
     twis_events_clear_all(twis_control);
 }

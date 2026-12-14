@@ -65,6 +65,26 @@ enum twi_result_t
 void twi_pin_config(twi_gpio_config_t const* twi_gpio);
 
 /**
+ * Return a TWI pin to its reset state: input, input buffer disconnected,
+ * no pull. Call this after the TWI peripheral releases the pin.
+ *
+ * @param psel The TWIM or TWIS PSEL.SCL or PSEL.SDA register value.
+ *             If its CONNECT bit is set (disconnected) nothing is done.
+ */
+void twi_pin_release(uint32_t psel);
+
+/**
+ * nRF52832 erratum 89: a TWI peripheral may keep drawing current after it
+ * is disabled. The workaround power cycles the peripheral through the
+ * register at offset 0xFFC. This resets every register of the instance,
+ * including those of the SPIM, SPIS, TWIM and TWIS sharing its base address.
+ * Call this after setting ENABLE to disabled.
+ *
+ * @param twi_registers The base address of the TWIM or TWIS instance.
+ */
+void twi_power_cycle(void volatile* twi_registers);
+
+/**
  * @enum twi_event_type_t
  * TWI Master and Slave event type bit-field. When event is triggered from
  * the TWI device one of these bits will be set so that the client can interpret
