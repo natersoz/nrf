@@ -4,12 +4,8 @@
  */
 
 #include "temperature_sensor.h"
-#include "logger.h"
 #include "nrf_cmsis.h"
-#include "arm_utilities.h"
-#include "project_assert.h"
-
-#include <iterator>
+#include "nordic_critical_section.h"
 
 /**
  * @struct temp_control_block_t
@@ -22,20 +18,20 @@ struct temp_control_block_t
     NRF_TEMP_Type * const temp_registers;
 
     /**
-     * SAADC peripheral instance IRQ number.
-     * Since there is only one SAADC per SoC, this is set to SAADC_IRQn.
+     * TEMP peripheral instance IRQ number.
+     * Since there is only one TEMP per SoC, this is set to TEMP_IRQn.
      */
     IRQn_Type const irq_type;
 
     /// The user supplied callback function.
-    /// When the spi transfer is complete this function is called.
+    /// When the temperature measurement is complete this function is called.
     /// When the handler is null it indicates that a measurement is not in
     /// progress. When set, a new measurement cannot start until the pending
     /// measurement completes.
-    temperature_sensor_event_handler_t handler;
+    temperature_sensor_event_handler_t volatile handler;
 
     /// The user supplied context.
-    /// This is carried by the SAADC interface but never modified by the driver.
+    /// This is carried by the TEMP driver but never modified by it.
     void *context;
 };
 
@@ -65,20 +61,29 @@ bool temperature_sensor_take_measurement(
     temperature_sensor_event_handler_t  handler,
     void*                               context)
 {
-    (void)context;
     // The handler parameter is required.
     // What good is a measurement without a result?
     if (not handler) { return false; }
 
-    // Temperature measurement already in progress.
-    if (temp_instance_0.handler) { return false; }
+    {
+        // Check and claim the driver atomically.
+        nordic::auto_critical_section critical_section;
+
+        // Temperature measurement already in progress.
+        if (temp_instance_0.handler) { return false; }
+
+        temp_instance_0.handler = handler;
+        temp_instance_0.context = context;
+    }
+
+    // Discard a stale reading so that the handler receives this measurement.
+    temp_clear_event_register(&temp_instance_0.temp_registers->EVENTS_DATARDY);
 
     uint8_t const irq_priority = 7u;
     NVIC_SetPriority(temp_instance_0.irq_type, irq_priority);
     NVIC_ClearPendingIRQ(temp_instance_0.irq_type);
     NVIC_EnableIRQ(temp_instance_0.irq_type);
 
-    temp_instance_0.handler                     = handler;
     temp_instance_0.temp_registers->INTENSET    = TEMP_INTENSET_DATARDY_Msk;
     temp_instance_0.temp_registers->TASKS_START = 1u;
 
@@ -87,11 +92,8 @@ bool temperature_sensor_take_measurement(
 
 static void irq_handler_temp(struct temp_control_block_t* temp_control)
 {
-    logger& logger = logger::instance();
-
     if (temp_control->temp_registers->EVENTS_DATARDY)
     {
-        logger.debug("IRQ TEMP: EVENTS_DATARDY");
         temp_clear_event_register(&temp_control->temp_registers->EVENTS_DATARDY);
 
         int32_t const temp_Cx4 = temp_control->temp_registers->TEMP;
@@ -100,11 +102,15 @@ static void irq_handler_temp(struct temp_control_block_t* temp_control)
         // Errata in nRF5 series.
         temp_control->temp_registers->TASKS_STOP = 1u;
 
-        if (temp_control->handler)
-        {
-            temp_control->handler(temp_Cx4, temp_control->context);
-        }
-
+        // Release the driver before calling the handler so that the handler
+        // can start the next measurement.
+        temperature_sensor_event_handler_t const handler = temp_control->handler;
+        void* const context = temp_control->context;
         temp_control->handler = nullptr;
+
+        if (handler)
+        {
+            handler(temp_Cx4, context);
+        }
     }
 }
