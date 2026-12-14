@@ -1,15 +1,20 @@
 /**
- * @file ppi.h Nordic's Programmable Peripheral Interface
+ * @file ppi.cc Nordic's Programmable Peripheral Interface
  * @copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
  */
 
 #include "ppi.h"
-#include "logger.h"
 #include "nrf_cmsis.h"
-#include "arm_utilities.h"
+#include "nordic_critical_section.h"
 #include "project_assert.h"
 
 #include <iterator>
+#include <type_traits>
+
+/// The channels given out by ppi_channel_allocate(): [0:16].
+/// The S132 SoftDevice reserves channels [17:19] while it is enabled; see
+/// NRF_SOC_SD_PPI_CHANNELS_SD_ENABLED_MSK in nrf_soc.h.
+static ppi_channel_t const ppi_channel_count_app = 17u;
 
 ppi_channel_t ppi_channel_allocate(uint32_t volatile *task_register_pointer,
                                    uint32_t volatile *event_register_pointer,
@@ -20,13 +25,17 @@ ppi_channel_t ppi_channel_allocate(uint32_t volatile *task_register_pointer,
     // caller.
     ASSERT((task_register_pointer != nullptr) or (event_register_pointer != nullptr));
     NRF_PPI_Type* const ppi_registers = reinterpret_cast<NRF_PPI_Type *>(NRF_PPI_BASE);
+    static_assert(ppi_channel_count_app <= std::extent_v<decltype(NRF_PPI_Type::CH)>);
 
-    for (PPI_CH_Type const volatile &ppi_ch : ppi_registers->CH)
+    // Find and claim the channel atomically: another context could otherwise
+    // find the same channel free before it is claimed here.
+    nordic::auto_critical_section critical_section;
+
+    for (ppi_channel_t ppi_channel = 0u; ppi_channel < ppi_channel_count_app; ++ppi_channel)
     {
+        PPI_CH_Type const volatile& ppi_ch = ppi_registers->CH[ppi_channel];
         if ((ppi_ch.EEP == 0u) and (ppi_ch.TEP == 0u))
         {
-            ppi_channel_t const ppi_channel = &ppi_ch - &ppi_registers->CH[0];
-
             ppi_channel_bind_task( ppi_channel, task_register_pointer);
             ppi_channel_bind_event(ppi_channel, event_register_pointer);
             ppi_channel_bind_fork( ppi_channel, fork_register_pointer);
@@ -46,9 +55,6 @@ void ppi_channel_release(ppi_channel_t ppi_channel)
     // Silently ignore it.
     if (ppi_channel != ppi_channel_invalid)
     {
-        NRF_PPI_Type* const ppi_registers = reinterpret_cast<NRF_PPI_Type *>(NRF_PPI_BASE);
-        ASSERT(ppi_channel < std::size(ppi_registers->CH));
-        (void)ppi_registers;
         ppi_channel_disable(ppi_channel);
 
         ppi_channel_bind_task( ppi_channel, nullptr);

@@ -12,7 +12,6 @@ extern "C" {
 #endif
 
 typedef uint8_t ppi_channel_t;
-typedef uint8_t ppi_group_t;
 
 enum { ppi_channel_invalid = (ppi_channel_t)(-1) };
 
@@ -20,7 +19,9 @@ enum { ppi_channel_invalid = (ppi_channel_t)(-1) };
  * Get the first free PPI channel available. The search starts from zero and
  * goes up. This relies on the PPI CH[].EEP and CH[].TEP to be set to zero.
  * If both are zero then the channel is available for use.
- * Only channels [0:19] are given out; Channels [20:31] are reserved for Nordic.
+ * Only channels [0:16] are given out: the S132 SoftDevice reserves channels
+ * [17:19] while it is enabled (NRF_SOC_SD_PPI_CHANNELS_SD_ENABLED_MSK) and
+ * channels [20:31] are pre-programmed by Nordic.
  *
  * @param task_register_pointer  The task register to bind with the PPI channel
  *                               if the channel is allocated successfully.
@@ -47,15 +48,6 @@ void ppi_channel_bind_fork(ppi_channel_t ppi_channel, uint32_t volatile* event_r
 
 void ppi_channel_enable(ppi_channel_t ppi_channel);
 void ppi_channel_disable(ppi_channel_t ppi_channel);
-
-/**
- * Find a free PPI channel group.
- * Not yet implemented.
- *
- * @return ppi_group_t The index into the PPI grouplist for the first unused
- * group found, starting with index zero.
- */
-ppi_group_t ppi_channel_find_free_group(void);
 
 #ifdef __cplusplus
 }
