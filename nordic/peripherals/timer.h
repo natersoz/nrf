@@ -1,5 +1,5 @@
 /**
- * @file A timer_counter class based on the Nordic timer/counter peripheral.
+ * @file timer.h A timer_counter class based on the Nordic timer/counter peripheral.
  * @copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
  */
 
@@ -31,7 +31,7 @@ enum timer_mode_t
  * @param prescaler_exp This is the prescaler 'exponent' value.
  *                      The prescaler divisor N = (1 << prescaler_exp).
  * Therefore a prescaler_exp value of 0 provides N = 1.
- * Since HFCLK is 16 MHz, if prescaler_exp = 1, timer clock F = 16 MHz.
+ * Since HFCLK is 16 MHz, if prescaler_exp = 0, timer clock F = 16 MHz.
  * Since HFCLK is 16 MHz, if prescaler_exp = 4, timer clock F =  1 MHz.
  *
  * @param irq_priority The timer interrupt priority.
@@ -50,6 +50,7 @@ void timer_deinit(timer_instance_t timer_instance);
 
 void timer_start(timer_instance_t timer_instance);
 
+/// Stop the timer and power it down (STOP, then SHUTDOWN).
 void timer_stop(timer_instance_t timer_instance);
 
 void timer_reset(timer_instance_t timer_instance);
@@ -62,7 +63,12 @@ uint32_t timer_cc_get(timer_instance_t timer_instance, timer_cc_index_t cc_index
 
 uint32_t volatile* timer_cc_get_event(timer_instance_t timer_instance, timer_cc_index_t cc_index);
 
-uint32_t timer_cc_get_count(timer_instance_t timer_instance);
+/**
+ * @return The timer count, captured into the comparator cc_index.
+ * @note The capture overwrites that comparator's compare value.
+ */
+uint32_t timer_cc_get_count(timer_instance_t timer_instance,
+                            timer_cc_index_t cc_index);
 
 void timer_cc_disable(timer_instance_t timer_instance, timer_cc_index_t cc_index);
 

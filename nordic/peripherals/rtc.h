@@ -58,7 +58,8 @@ uint32_t rtc_cc_get(rtc_instance_t rtc_instance, rtc_cc_index_t cc_index);
 
 uint32_t volatile* rtc_cc_get_event(rtc_instance_t rtc_instance, rtc_cc_index_t cc_index);
 
-uint32_t rtc_cc_get_count(rtc_instance_t rtc_instance);
+/// @return The RTC COUNTER value. The cc_index is unused; the TIMER needs it.
+uint32_t rtc_cc_get_count(rtc_instance_t rtc_instance, rtc_cc_index_t cc_index);
 
 uint64_t rtc_get_count_ext(rtc_instance_t rtc_instance);
 

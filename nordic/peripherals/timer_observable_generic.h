@@ -73,7 +73,7 @@ public:
      *                       TIMER0, TIMER1, ... for timer_type using class timer.
      *                       RTC0,   RTC1,   ... for timer_type using class rtc.
      * @param prescaler_exp  For Nordic TIMER usage, the prescaler exponent
-     *                       A 4 bit value where 1 << (prescaler - 1) is the
+     *                       A 4 bit value where 1 << prescaler_exp is the
      *                       prescaler divisor value.
      *                       For Nordic RTC usage the actual prescaler divisor,
      *                       12-bits wide.

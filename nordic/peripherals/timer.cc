@@ -1,5 +1,5 @@
 /**
- * @file A timer_counter class based on the Nordic timer/counter peripheral.
+ * @file timer.cc A timer_counter class based on the Nordic timer/counter peripheral.
  * @copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
  */
 
@@ -161,7 +161,6 @@ void timer_init(timer_instance_t        timer_instance,
     struct timer_control_block_t* const timer_control = timer_control_block(timer_instance);
     ASSERT(timer_control);
     ASSERT(prescaler_exp <= prescaler_exp_max);
-    ASSERT(timer_control->registers->TASKS_START == 0u);
     ASSERT(handler);
 
     if (timer_mode == timer_mode_timer)
@@ -215,7 +214,6 @@ void timer_start(timer_instance_t timer_instance)
     struct timer_control_block_t* const timer_control = timer_control_block(timer_instance);
     ASSERT(timer_control);
 
-    timer_control->registers->INTENSET    = 1u;
     timer_control->registers->TASKS_START = 1u;
 }
 
@@ -224,7 +222,10 @@ void timer_stop(timer_instance_t timer_instance)
     struct timer_control_block_t* const timer_control = timer_control_block(timer_instance);
     ASSERT(timer_control);
 
-    timer_control->registers->TASKS_STOP = 1u;
+    // nRF52832 errata 78: the TIMER draws a high current after the STOP task
+    // alone; SHUTDOWN after STOP powers it down.
+    timer_control->registers->TASKS_STOP     = 1u;
+    timer_control->registers->TASKS_SHUTDOWN = 1u;
 }
 
 void timer_reset(timer_instance_t timer_instance)
@@ -309,9 +310,11 @@ static void irq_handler_timer(timer_control_block_t *timer_control)
     {
         if (timer_control->registers->EVENTS_COMPARE[cc_index])
         {
+            // Clear the event before the handler sets the next compare value,
+            // so that an event which follows soon after is not lost.
+            timer_clear_compare_event(timer_control, cc_index);
             uint32_t const cc_count = timer_control->registers->CC[cc_index];
             timer_control->handler(timer_control->context, cc_index, cc_count);
-            timer_clear_compare_event(timer_control, cc_index);
         }
     }
 }
@@ -327,8 +330,8 @@ extern "C" void timer_event_handler(void                *context,
 timer::timer(timer_instance_t  timer_instance,
              uint8_t           prescaler_exp,
              uint8_t           irq_priority)
-    : cc_alloc_count(timer_instances[timer_instance] ?
-                     timer_instances[timer_instance]->cc_alloc_count : 0u),
+    : cc_alloc_count(timer_control_block(timer_instance) ?
+                     timer_control_block(timer_instance)->cc_alloc_count : 0u),
     timer_instance_(timer_instance),
     is_running_(false)
 {
