@@ -43,8 +43,7 @@ struct saadc_control_block_t
     ppi_channel_t ppi_trigger;
     ppi_channel_t ppi_sample;
 
-    /// The user supplied callback function.
-    /// When the spi transfer is complete this function is called.
+    /// The user supplied callback function, called with the SAADC events.
     saadc_event_handler_t handler;
 
     /// The user supplied context.
@@ -188,6 +187,7 @@ void saadc_input_disable(saadc_input_channel_t input_channel)
 
 bool saadc_input_is_enabled(saadc_input_channel_t input_channel)
 {
+    ASSERT(input_channel < SAADC_INPUT_COUNT);
     NRF_SAADC_Type *saadc_registers = saadc_instance_0.saadc_registers;
     return (saadc_registers->CH[input_channel].PSELP != saadc_input_select_NC);
 }
@@ -197,8 +197,8 @@ void saadc_init(enum saadc_conversion_resolution_t  resolution,
                 void*                               context,
                 uint8_t                             irq_priority)
 {
-    (void)resolution;
     ASSERT(not saadc_is_enabled(&saadc_instance_0));
+    ASSERT(static_cast<uint8_t>(resolution) <= saadc_conversion_resolution_14_bit);
     ASSERT(interrupt_priority_is_valid(irq_priority));
 
     // Short hand for readability.
@@ -229,7 +229,7 @@ void saadc_init(enum saadc_conversion_resolution_t  resolution,
     saadc_registers->ENABLE         = 0u;
 
     saadc_registers->INTENCLR       = interrupts_clear_all;
-    saadc_registers->RESOLUTION     = saadc_conversion_resolution_12_bit;
+    saadc_registers->RESOLUTION     = resolution;
     saadc_registers->OVERSAMPLE     = 0u;   // disable oversampling.
     saadc_registers->SAMPLERATE     = 0u;   // A task triggers conversions.
 
@@ -254,6 +254,9 @@ void saadc_deinit(void)
     }
 
     NRF_SAADC_Type *saadc_registers = saadc_instance_0.saadc_registers;
+
+    NVIC_DisableIRQ(saadc_instance_0.irq_type);
+    NVIC_ClearPendingIRQ(saadc_instance_0.irq_type);
 
     /// Release our PPI channels.
     ppi_channel_release(saadc_instance_0.ppi_trigger);
@@ -377,10 +380,17 @@ void saadc_conversion_stop(void)
     {
         // Warn that the SAADC is not enabled.
         // Continue generating the STOP event; the client may be relying on it.
-        logger::instance().warn("saadc_disable(): SAADC not enabled");
+        logger::instance().warn("saadc_conversion_stop(): SAADC not enabled");
     }
 
     NRF_SAADC_Type *saadc_registers = saadc_instance_0.saadc_registers;
+
+    // Disarm the trigger so that the triggering event does not restart the
+    // conversions; saadc_conversion_start() enables it again.
+    if (saadc_instance_0.ppi_trigger != ppi_channel_invalid)
+    {
+        ppi_channel_disable(saadc_instance_0.ppi_trigger);
+    }
 
     saadc_registers->INTENCLR   = interrupts_clear_all;
     saadc_registers->INTENSET   = SAADC_INTEN_STOPPED_Msk;
@@ -414,6 +424,7 @@ struct saadc_conversion_info_t saadc_conversion_info(void)
     return channel_conversion;
 }
 
+/// @return The CH[].LIMIT register value: LOW in bits 0-15, HIGH in 16-31.
 static uint32_t saadc_make_limits(int16_t limit_lower, int16_t limit_upper)
 {
     uint32_t limits = static_cast<uint16_t>(limit_upper);
@@ -422,36 +433,51 @@ static uint32_t saadc_make_limits(int16_t limit_lower, int16_t limit_upper)
     return limits;
 }
 
+/// The INTEN bit of the channel's lower limit event: each channel has a
+/// LIMITH and a LIMITL bit, from CH0LIMITH upward.
+static uint32_t saadc_limit_lower_interrupt(saadc_input_channel_t input_channel)
+{
+    return 1u << (SAADC_INTENSET_CH0LIMITL_Pos + (input_channel * 2u));
+}
+
+/// The INTEN bit of the channel's upper limit event.
+static uint32_t saadc_limit_upper_interrupt(saadc_input_channel_t input_channel)
+{
+    return 1u << (SAADC_INTENSET_CH0LIMITH_Pos + (input_channel * 2u));
+}
+
 void saadc_enable_limits_event(saadc_input_channel_t    input_channel,
                                int16_t                  limit_lower,
                                int16_t                  limit_upper)
 {
     ASSERT(input_channel < SAADC_INPUT_COUNT);
 
-    uint32_t const limits             = saadc_make_limits(limit_upper, limit_lower);
-    uint32_t const limit_lower_enable = (input_channel * 2u) << SAADC_INTENSET_CH0LIMITL_Pos;
-    uint32_t const limit_upper_enable = (input_channel * 2u) << SAADC_INTENSET_CH0LIMITH_Pos;
+    uint32_t const limits             = saadc_make_limits(limit_lower, limit_upper);
+    uint32_t const limit_lower_enable = saadc_limit_lower_interrupt(input_channel);
+    uint32_t const limit_upper_enable = saadc_limit_upper_interrupt(input_channel);
 
     NRF_SAADC_Type *saadc_registers = saadc_instance_0.saadc_registers;
 
-    saadc_registers->INTENCLR |= (limit_lower_enable | limit_upper_enable);
+    // INTENCLR and INTENSET read back the enabled interrupts: write only the
+    // bits to change.
+    saadc_registers->INTENCLR = (limit_lower_enable | limit_upper_enable);
     saadc_registers->CH[input_channel].LIMIT = limits;
 
     if (limit_lower == INT16_MIN)           // INT16_MIN: -32768, 0x8000
     {
-        saadc_registers->INTENSET |= limit_upper_enable;
+        saadc_registers->INTENSET = limit_upper_enable;
     }
     else if (limit_upper == INT16_MAX)      // INT16_MAX:  32767, 0x7FFF
     {
-        saadc_registers->INTENSET |= limit_lower_enable;
+        saadc_registers->INTENSET = limit_lower_enable;
     }
     else
     {
-        saadc_registers->INTENSET |= (limit_lower_enable | limit_upper_enable);
+        saadc_registers->INTENSET = (limit_lower_enable | limit_upper_enable);
     }
 }
 
-void saadc_enable_lower_limit_event(saadc_input_channel_t input_channel, uint16_t limit_lower)
+void saadc_enable_lower_limit_event(saadc_input_channel_t input_channel, int16_t limit_lower)
 {
     saadc_enable_limits_event(input_channel, limit_lower, INT16_MAX);
 }
@@ -465,17 +491,18 @@ void saadc_disable_limit_event(saadc_input_channel_t input_channel)
 {
     ASSERT(input_channel < SAADC_INPUT_COUNT);
     uint32_t const limits             = saadc_make_limits(INT16_MIN, INT16_MAX);
-    uint32_t const limit_lower_enable = (input_channel * 2u) << SAADC_INTENSET_CH0LIMITL_Pos;
-    uint32_t const limit_upper_enable = (input_channel * 2u) << SAADC_INTENSET_CH0LIMITH_Pos;
+    uint32_t const limit_lower_enable = saadc_limit_lower_interrupt(input_channel);
+    uint32_t const limit_upper_enable = saadc_limit_upper_interrupt(input_channel);
 
     NRF_SAADC_Type *saadc_registers = saadc_instance_0.saadc_registers;
 
-    saadc_registers->INTENCLR |= (limit_lower_enable | limit_upper_enable);
+    saadc_registers->INTENCLR = (limit_lower_enable | limit_upper_enable);
     saadc_registers->CH[input_channel].LIMIT = limits;
 }
 
 struct saadc_limits_t saadc_get_channel_limits(saadc_input_channel_t input_channel)
 {
+    ASSERT(input_channel < SAADC_INPUT_COUNT);
     NRF_SAADC_Type *saadc_registers = saadc_instance_0.saadc_registers;
 
     uint32_t const limits = saadc_registers->CH[input_channel].LIMIT;
@@ -512,10 +539,6 @@ static void irq_handler_saadc(struct saadc_control_block_t* saadc_control)
             }
         };
 
-        logger.debug("IRQ: EVENTS_STARTED: data: 0x%p, length: %u",
-                     event_info.conversion.data,
-                     event_info.conversion.length);
-
         saadc_control->handler(saadc_event_conversion_started,
                                &event_info,
                                saadc_control->context);
@@ -532,10 +555,6 @@ static void irq_handler_saadc(struct saadc_control_block_t* saadc_control)
             }
         };
 
-        logger.debug("IRQ: EVENTS_END: data: 0x%p, length: %u",
-                     event_info.conversion.data,
-                     event_info.conversion.length);
-
         saadc_control->handler(saadc_event_conversion_complete,
                                &event_info,
                                saadc_control->context);
@@ -547,13 +566,11 @@ static void irq_handler_saadc(struct saadc_control_block_t* saadc_control)
     if (saadc_registers->EVENTS_DONE)
     {
         saadc_clear_event_register(&saadc_registers->EVENTS_DONE);
-        logger.debug("IRQ: EVENTS_DONE");
     }
 
     if (saadc_registers->EVENTS_RESULTDONE)
     {
         saadc_clear_event_register(&saadc_registers->EVENTS_RESULTDONE);
-        logger.debug("IRQ: EVENTS_RESULTDONE");
     }
 
     if (saadc_registers->EVENTS_CALIBRATEDONE)
