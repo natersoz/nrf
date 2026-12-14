@@ -1,5 +1,5 @@
 /**
- * @file timer_observer.h
+ * @file timer_observer_generic.h
  * @copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
  *
  * Wrap a timer peripheral to provide a simpler interface.
@@ -9,6 +9,7 @@
 
 #include "timer.h"
 #include "timer_observable_generic.h"
+#include "nordic_critical_section.h"
 #include "project_assert.h"
 
 #include <cstddef>
@@ -17,7 +18,8 @@
 /**
  * @class timer_observer_generic
  * This is the part of the timer class intended to be used by a timer client.
- * In the user's class override the event_notify method for timer notifications.
+ * In the user's class override the expiration_notify method for timer
+ * notifications.
  *
  * @note A expiration tick count of UINT32_MAX is used within this class
  * to mean that the observer is disabled.
@@ -57,7 +59,8 @@ public:
         expiration_type_(expiration_type::one_shot),
         ticks_expiration_(UINT32_MAX),
         ticks_remaining_(UINT32_MAX),
-        is_expired_(false)
+        is_expired_(false),
+        notify_pending_(false)
     {
     }
 
@@ -67,7 +70,8 @@ public:
         expiration_type_(expiry_type),
         ticks_expiration_(expiry_ticks),
         ticks_remaining_(expiry_ticks),
-        is_expired_(false)
+        is_expired_(false),
+        notify_pending_(false)
     {
     }
 
@@ -96,10 +100,13 @@ public:
         // expiration value.
         ASSERT(ticks_expire < UINT32_MAX);
 
+        nordic::auto_critical_section critical_section;
+
         this->expiration_type_  = type;
         this->ticks_expiration_ = ticks_expire;
         this->ticks_remaining_  = ticks_expire;
         this->is_expired_       = false;
+        this->notify_pending_   = false;
 
         if (this->observable_)
         {
@@ -152,12 +159,13 @@ private:
     /// If null then the observer is unattached.
     observable_type * volatile observable_;
 
-    /// Alias the list hood class to something a little
+    /// The intrusive list hook which links the observer into the
+    /// observable's comparator observer list.
     using list_hook = boost::intrusive::list_member_hook<
         boost::intrusive::link_mode<boost::intrusive::auto_unlink>
         >;
 
-    /// @todo needs volatile
+    /// Changed only within critical sections.
     list_hook hook_;
 
     /// The timer comparator to assign this observer to.
@@ -174,9 +182,13 @@ private:
     /// The number of ticks remaining before the timer observer expires.
     uint32_t volatile ticks_remaining_;
 
+    /// The observer has expired. A one-shot observer stays expired until
+    /// its expiration is set again.
+    bool volatile is_expired_;
+
     /// The observer has expired, but the expiration_notify()
     /// has not yet been called.
-    bool volatile is_expired_;
+    bool volatile notify_pending_;
 
     /**
      * Update the ticks_remaining value.
@@ -184,15 +196,16 @@ private:
      * @param ticks_delta The number of ticks since the last update.
      *
      * @return int32_t The ticks remaining before expiration.
-     * If the timer observer has expired this value will be < timer::epsilon.
+     * If the timer observer has expired this value will be < timer_type::epsilon.
      * Negative values can be returned for expirations occurring late.
      */
     int32_t update_tick_count(uint32_t ticks_delta)
     {
         this->ticks_remaining_ -= ticks_delta;
-        if (static_cast<int32_t>(this->ticks_remaining_) < timer::epsilon)
+        if (static_cast<int32_t>(this->ticks_remaining_) < timer_type::epsilon)
         {
-            this->is_expired_ = true;
+            this->is_expired_     = true;
+            this->notify_pending_ = true;
             if (this->expiration_type_ == expiration_type::continuous)
             {
                 this->ticks_remaining_ += this->ticks_expiration_;
@@ -212,5 +225,6 @@ private:
     {
         this->ticks_remaining_ = this->ticks_expiration_;
         this->is_expired_      = false;
+        this->notify_pending_  = false;
     }
 };

@@ -309,7 +309,8 @@ extern "C" void rtc_event_handler(rtc_cc_index_t    cc_index,
 rtc::rtc(rtc_instance_t rtc_instance, uint8_t  prescaler, uint8_t irq_priority)
     : cc_alloc_count(rtc_instances[rtc_instance] ?
                      rtc_instances[rtc_instance]->cc_alloc_count : 0u),
-      rtc_instance_(rtc_instance)
+      rtc_instance_(rtc_instance),
+      is_running_(false)
 {
     rtc_init(rtc_instance, prescaler, irq_priority, rtc_event_handler, this);
 }
@@ -322,11 +323,13 @@ rtc::~rtc()
 void rtc::start()
 {
     rtc_start(this->rtc_instance_);
+    this->is_running_ = true;
 }
 
 void rtc::stop()
 {
     rtc_stop(this->rtc_instance_);
+    this->is_running_ = false;
 }
 
 void rtc::reset()

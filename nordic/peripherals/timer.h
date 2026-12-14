@@ -113,6 +113,9 @@ public:
     void stop();
     void reset();
 
+    /// @return true if start() has been called and stop() has not since.
+    bool is_running() const { return this->is_running_; }
+
     void     cc_set(cc_index_t cc_index, uint32_t timer_ticks);
     uint32_t cc_get(cc_index_t) const;
     uint32_t volatile* cc_get_event(cc_index_t);
@@ -139,6 +142,7 @@ public:
 
 private:
     timer_instance_t timer_instance_;
+    bool volatile    is_running_;
 };
 
 #endif

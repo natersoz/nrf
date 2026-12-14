@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <boost/intrusive/list.hpp>
 
+#include "nordic_critical_section.h"
 #include "project_assert.h"
 
 /**
@@ -24,8 +25,8 @@
  * cc_index_limit may be larger than the actual number of comparators
  * associated with a timer. Use timer_type::cc_alloc_count for the actual count.
  *
- * @tparam observer_type The observer type that can attach to this observable.
- * @example timer_observer, rtc_observer.
+ * @tparam observer_type The observer type that can attach to this observable,
+ * e.g. timer_observer, rtc_observer.
  *
  * @tparam cc_index_limit The number of comparators available for the timer
  * to use when setting up time interval event notifications.
@@ -38,6 +39,13 @@
  * - [0]   has  3 comparators active
  * - [1:2] have 4 comparators active
  * The cc_index_limit can be changed from the default to eliminate wasted RAM.
+ *
+ * The first attached observer starts the timer if it is not already running;
+ * the last observer to detach stops it only if an attach started it.
+ * A timer which its owner started keeps running.
+ *
+ * Attaching, detaching and expiration_set() are critical sections, since
+ * event_notify() traverses the observer lists in the timer interrupt.
  */
 template <typename timer_type, typename observer_type, size_t cc_index_limit = 6u>
 class timer_observable_generic : public timer_type
@@ -75,7 +83,8 @@ public:
                              uint8_t            prescaler,
                              uint8_t            irq_priority = 7u):
         timer_type(timer_instance, prescaler, irq_priority),
-        cc_index_attach_(0u)
+        cc_index_attach_(0u),
+        started_by_attach_(false)
     {
     }
 
@@ -102,8 +111,10 @@ public:
             observer_type &observer = *observer_iter;
             ++observer_iter;
 
-            if (observer.is_expired_)
+            if (observer.notify_pending_)
             {
+                // A one-shot observer stays expired, but is notified once.
+                observer.notify_pending_ = false;
                 if (observer.expiration_get_type() == observer_type::expiration_type::continuous)
                 {
                     observer.is_expired_ = false;
@@ -123,6 +134,8 @@ public:
      */
     void attach(observer_type& observer)
     {
+        nordic::auto_critical_section critical_section;
+
         ASSERT(not observer.is_attached());
         observer.observable_ = this;
 
@@ -137,7 +150,8 @@ public:
                 {
                     // No available CC's to attach to. All exclusively owned.
                     ASSERT(0);
-                    observer.cc_index_ = cc_index_unassigned;
+                    observer.cc_index_   = cc_index_unassigned;
+                    observer.observable_ = nullptr;
                     return;
                 }
                 else
@@ -157,11 +171,7 @@ public:
 
         this->observer_ticks_update(observer);
         this->cc_assoc_[observer.cc_index_].observer_list_.push_back(observer);
-
-        if (this->attached_count() == 1u)
-        {
-            this->start();
-        }
+        this->start_on_first_attach();
     }
 
     /**
@@ -176,6 +186,8 @@ public:
      */
     cc_index_t attach_exclusive(observer_type& observer)
     {
+        nordic::auto_critical_section critical_section;
+
         ASSERT(not observer.is_attached());
         observer.observable_ = this;
 
@@ -185,16 +197,9 @@ public:
         {
             if (this->cc_assoc_[observer.cc_index_get()].exclusive_owner == &observer)
             {
-                /// @todo duplicate code below:
                 this->observer_ticks_update(observer);
-                this->cc_assoc_[observer.cc_index_].exclusive_owner = &observer;
                 this->cc_assoc_[observer.cc_index_].observer_list_.push_back(observer);
-
-                if (this->attached_count() == 1u)
-                {
-                    this->start();
-                }
-
+                this->start_on_first_attach();
                 return observer.cc_index_;
             }
         }
@@ -213,17 +218,14 @@ public:
                 this->observer_ticks_update(observer);
                 this->cc_assoc_[observer.cc_index_].exclusive_owner = &observer;
                 this->cc_assoc_[observer.cc_index_].observer_list_.push_back(observer);
-
-                if (this->attached_count() == 1u)
-                {
-                    this->start();
-                }
-
+                this->start_on_first_attach();
                 return observer.cc_index_;
             }
         }
 
         // Failure: there is no exclusive comparator register available.
+        observer.cc_index_   = cc_index_unassigned;
+        observer.observable_ = nullptr;
         return cc_index_unassigned;
     }
 
@@ -235,6 +237,8 @@ public:
      */
     void detach(observer_type& observer)
     {
+        nordic::auto_critical_section critical_section;
+
         ASSERT(observer.is_attached());
 
         observer.hook_.unlink();
@@ -242,9 +246,10 @@ public:
         {
             this->cc_disable(observer.cc_index_);
 
-            if (this->attached_count() == 0u)
+            if ((this->attached_count() == 0u) and this->started_by_attach_)
             {
                 this->stop();
+                this->started_by_attach_ = false;
             }
         }
 
@@ -253,6 +258,8 @@ public:
 
     void detach_exclusive(observer_type& observer)
     {
+        nordic::auto_critical_section critical_section;
+
         ASSERT(this->cc_assoc_[observer.cc_index_].exclusive_owner == &observer);
 
         this->cc_assoc_[observer.cc_index_].exclusive_owner = nullptr;
@@ -320,10 +327,24 @@ private:
     /// Used distribute observers across the comparator array.
     cc_index_t cc_index_attach_;
 
+    /// The timer was started by an attach, so the last detach stops it.
+    bool started_by_attach_;
+
+    /// Start the timer upon the first attach, if it is not already running.
+    void start_on_first_attach()
+    {
+        if ((this->attached_count() == 1u) and not this->is_running())
+        {
+            this->start();
+            this->started_by_attach_ = true;
+        }
+    }
+
     /**
      * When the observable gets attached or the observable is attached and
      * the expiration is changed this function is called to get the observer
      * expiration ticks remaining count into the comparator count down.
+     * Called within a critical section.
      *
      * @param observer The observer whose expirations are being changed.
      */

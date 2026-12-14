@@ -329,7 +329,8 @@ timer::timer(timer_instance_t  timer_instance,
              uint8_t           irq_priority)
     : cc_alloc_count(timer_instances[timer_instance] ?
                      timer_instances[timer_instance]->cc_alloc_count : 0u),
-    timer_instance_(timer_instance)
+    timer_instance_(timer_instance),
+    is_running_(false)
 {
     timer_init(timer_instance,
                timer_mode_timer,
@@ -347,11 +348,13 @@ timer::~timer()
 void timer::start()
 {
     timer_start(this->timer_instance_);
+    this->is_running_ = true;
 }
 
 void timer::stop()
 {
     timer_stop(this->timer_instance_);
+    this->is_running_ = false;
 }
 
 void timer::reset()
