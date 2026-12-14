@@ -285,6 +285,59 @@ void saadc_deinit(void)
     }
 }
 
+/**
+ * Wait for an SAADC event, then clear it.
+ * @return bool true if the event occurred; false if the wait timed out.
+ */
+static bool saadc_event_wait(uint32_t volatile* saadc_event_register)
+{
+    // At 64 MHz this is a few milliseconds, well beyond the calibration time.
+    uint32_t const spin_limit = 100000u;
+    for (uint32_t spin = 0u; spin < spin_limit; ++spin)
+    {
+        if (*saadc_event_register)
+        {
+            saadc_clear_event_register(saadc_event_register);
+            return true;
+        }
+    }
+    return false;
+}
+
+bool saadc_calibrate(void)
+{
+    ASSERT(not saadc_conversion_in_progress());
+
+    NRF_SAADC_Type* const saadc_registers = saadc_instance_0.saadc_registers;
+
+    // Mask the SAADC interrupts so that the CALIBRATEDONE and STOPPED events
+    // are handled here and not passed to the client handler.
+    uint32_t const interrupts_enabled = saadc_registers->INTENSET;
+    saadc_registers->INTENCLR = interrupts_clear_all;
+
+    saadc_registers->ENABLE = 1u;
+
+    saadc_clear_event_register(&saadc_registers->EVENTS_CALIBRATEDONE);
+    saadc_clear_event_register(&saadc_registers->EVENTS_STOPPED);
+
+    saadc_registers->TASKS_CALIBRATEOFFSET = 1u;
+    bool const calibrated = saadc_event_wait(&saadc_registers->EVENTS_CALIBRATEDONE);
+
+    saadc_registers->TASKS_STOP = 1u;
+    bool const stopped = saadc_event_wait(&saadc_registers->EVENTS_STOPPED);
+
+    NVIC_ClearPendingIRQ(saadc_instance_0.irq_type);
+    saadc_registers->INTENSET = interrupts_enabled;
+
+    if (not (calibrated and stopped))
+    {
+        logger::instance().warn("saadc_calibrate(): timed out: calibrated: %u, stopped: %u",
+                                calibrated, stopped);
+    }
+
+    return calibrated;
+}
+
 void saadc_conversion_start(int16_t*              destination_pointer,
                             uint16_t              destination_length,
                             uint32_t volatile*    event_register)

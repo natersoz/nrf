@@ -292,6 +292,25 @@ void saadc_init(enum saadc_conversion_resolution_t  resolution,
 void saadc_deinit(void);
 
 /**
+ * Run the SAADC offset calibration and wait for it to complete.
+ * Nordic recommends calibrating after power up and whenever the temperature
+ * has changed by 10 degrees C or more since the last calibration.
+ *
+ * The SAADC must not be converting: call this before the first conversion,
+ * between conversions (for example from the saadc_event_conversion_complete
+ * handler, before the next trigger) or after saadc_event_conversion_stop.
+ * SAADC interrupts are masked while it runs, so no events are generated.
+ *
+ * @note After the calibration completes the STOP task is triggered, and
+ * STOPPED awaited, so that the next START begins from a stopped SAADC.
+ * This follows the workaround for nRF52832 erratum 86 (START after a
+ * calibration); see the nRF52832 errata sheet.
+ *
+ * @return bool true if the calibration completed; false if it timed out.
+ */
+bool saadc_calibrate(void);
+
+/**
  * Start a SAADC analog to digital conversion.
  * The conversion starts when this function is called.
  *

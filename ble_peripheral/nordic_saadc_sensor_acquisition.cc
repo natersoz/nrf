@@ -14,6 +14,9 @@
 #include "project_assert.h"
 
 #include <nrf_peripherals.h>
+#include <nrf_soc.h>
+
+#include <cstdlib>
 
 static_assert(nordic::saadc_input_channel_count == SAADC_CH_NUM,
               "The SAADC channel count must match the device.");
@@ -30,6 +33,8 @@ void saadc_sensor_acquisition::init()
                  saadc_event_handler,
                  this,
                  irq_priority);
+
+    this->calibrate();
 
     ::saadc_input_configure_single_ended(0u,
                                          saadc_input_AIN0,
@@ -77,6 +82,8 @@ void saadc_sensor_acquisition::conversion_start()
         logger.warn("conversion_start: saadc_sample_timer_ already attached");
     }
 
+    this->calibrate_on_temperature_change();
+
     sample_buffer& buffer = this->next_sample_buffer();
     logger.debug("conversion_start: buffer: 0x%p, index: %u",
                  buffer.data(), this->sample_buffer_bank_index);
@@ -111,6 +118,45 @@ void saadc_sensor_acquisition::saadc_conversion_complete(int16_t const* sample_d
                                                          uint16_t       sample_count)
 {
     this->adc_samples_characteristic_.sample_conversion_complete(sample_data, sample_count);
+
+    // The SAADC is idle until the next timer trigger: calibrate now if needed.
+    this->conversion_count_ += 1u;
+    if (this->conversion_count_ >= temperature_check_interval)
+    {
+        this->conversion_count_ = 0u;
+        this->calibrate_on_temperature_change();
+    }
+}
+
+void saadc_sensor_acquisition::calibrate()
+{
+    int32_t temperature = 0;
+    [[maybe_unused]] uint32_t const error = sd_temp_get(&temperature);
+    ASSERT(error == NRF_SUCCESS);
+
+    this->calibrated_ = ::saadc_calibrate();
+    this->calibration_temperature_ = temperature;
+
+    // The temperature is in units of 0.25 degrees C.
+    uint32_t const temperature_abs = static_cast<uint32_t>(std::abs(temperature));
+    logger::instance().info("SAADC calibration: %s, temperature: %s%u.%02u C",
+                            this->calibrated_ ? "done" : "failed",
+                            (temperature < 0) ? "-" : "",
+                            temperature_abs / 4u, (temperature_abs % 4u) * 25u);
+}
+
+void saadc_sensor_acquisition::calibrate_on_temperature_change()
+{
+    int32_t temperature = 0;
+    [[maybe_unused]] uint32_t const error = sd_temp_get(&temperature);
+    ASSERT(error == NRF_SUCCESS);
+
+    // A failed calibration is retried at the next check.
+    if ((not this->calibrated_) or
+        (std::abs(temperature - this->calibration_temperature_) >= calibration_temperature_delta))
+    {
+        this->calibrate();
+    }
 }
 
 size_t saadc_sensor_acquisition::sample_bank_increment(size_t index) const

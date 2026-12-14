@@ -60,7 +60,10 @@ public:
           timer_observable_(timer_observable),
           saadc_sample_timer_(timer_observable.msec_to_ticks(1000u)),
           saadc_trigger_event_(nullptr),
-          sample_buffer_bank_index(0u)
+          sample_buffer_bank_index(0u),
+          calibrated_(false),
+          calibration_temperature_(0),
+          conversion_count_(0u)
     {
         for (sample_buffer& buffer : sample_buffer_banks) { buffer.fill(0); }
     }
@@ -80,6 +83,29 @@ private:
 
     std::array<sample_buffer, sample_buffer_depth> sample_buffer_banks;
     size_t                                         sample_buffer_bank_index;
+
+    /// Recalibrate when the die temperature has moved this far, in units of
+    /// 0.25 degrees C (sd_temp_get()), from the last calibration: 10 degrees C.
+    static constexpr int32_t const calibration_temperature_delta = 40;
+
+    /// While sampling, check the temperature once per this many conversions.
+    static constexpr uint32_t const temperature_check_interval = 60u;
+
+    /// true if the last calibration completed.
+    bool     calibrated_;
+
+    /// The die temperature at the last calibration, in 0.25 degrees C.
+    int32_t  calibration_temperature_;
+
+    /// Conversions completed; used to pace the temperature checks.
+    uint32_t conversion_count_;
+
+    /// Run the SAADC offset calibration and record the die temperature.
+    void calibrate();
+
+    /// Calibrate if the die temperature has changed by
+    /// calibration_temperature_delta or more since the last calibration.
+    void calibrate_on_temperature_change();
 
     /**
      * The Nordic EVENTS_STARTED triggers this call,
