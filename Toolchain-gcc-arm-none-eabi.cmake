@@ -21,6 +21,12 @@ set(CMAKE_CXX_COMPILER  ${ARM_GCC_PATH}/arm-none-eabi/bin/arm-none-eabi-g++)
 set(CMAKE_OBJCOPY       ${ARM_GCC_PATH}/arm-none-eabi/bin/arm-none-eabi-objcopy)
 set(CMAKE_OBJDUMP       ${ARM_GCC_PATH}/arm-none-eabi/bin/arm-none-eabi-objdump)
 set(CMAKE_NM            ${ARM_GCC_PATH}/arm-none-eabi/bin/arm-none-eabi-nm)
+
+# Name the archiver and ranlib explicitly. Without these, CMake may fall
+# back to macOS /usr/bin/ar and /usr/bin/ranlib, and Apple's ranlib drops
+# the ELF members, leaving static libraries empty (only __.SYMDEF).
+set(CMAKE_AR            ${ARM_GCC_PATH}/arm-none-eabi/bin/arm-none-eabi-ar)
+set(CMAKE_RANLIB        ${ARM_GCC_PATH}/arm-none-eabi/bin/arm-none-eabi-ranlib)
 set(CMAKE_SIZE          ${ARM_GCC_PATH}/arm-none-eabi/bin/arm-none-eabi-size)
 
 # set(CMAKE_C_COMPILER_ID   ARMCC)
