@@ -93,22 +93,36 @@ inline size_t hex_digits_required(uint_type uint_value)
 }
 
 /**
+ * Fill the buffer with overflow_fill characters and a zero terminator.
+ * @return size_t The number of overflow_fill characters written.
+ */
+inline size_t conversion_overflow(char *buffer, size_t length)
+{
+    size_t const capacity = length - 1u;
+    memset(buffer, overflow_fill, capacity);
+    buffer[capacity] = 0;
+    return capacity;
+}
+
+/**
  * Convert an integer value to a string of base 16 character values.
  * The string is null terminated; occupying one byte of the user supplied buffer.
  *
  * @tparam int_type The integer type being passed in for conversion.
  *
  * @param buffer The user supplied output buffer of char values.
- * @param length The length of the output buffer.
+ * @param length The length of the output buffer, including the terminator.
  * @param int_value The integer value to convert to chars.
- * @param conv_length The requested length, in chars, of the conversion.
- * @param fill_value The padding value insert for leading zero in the result.
+ *                  Signed values are converted as their unsigned equivalent.
+ * @param conv_length The requested minimum length, in chars, of the conversion.
+ *                    Limited to length - 1.
+ * @param fill_value The padding value inserted before the digits to reach
+ *                   conv_length.
  *
- * @return size_t The number of bytes placed onto the conversion buffer,
+ * @return size_t The number of chars placed into the conversion buffer,
  * not including the zero terminator (like strlen).
- * This value will always be <= length.
- * The user supplied buffer is never overflowed.
- * No padding is applied when the number of chars converted < buffer length.
+ * The user supplied buffer is never overflowed. If the digits do not fit
+ * then the buffer is filled with overflow_fill chars.
  */
 template<typename int_type>
 inline size_t int_to_hex(char      *buffer,
@@ -117,47 +131,34 @@ inline size_t int_to_hex(char      *buffer,
                          size_t    conv_length = 0u,
                          char      fill_value  = '0')
 {
+    if (length == 0u) { return 0u; }
+
     using uint_type = typename std::make_unsigned<int_type>::type;
     auto uint_value = static_cast<uint_type>(int_value);
 
-    // Since shifting to test for the hex value length is less expensive
-    // than memmove(), use the hex_digits_required() to determine the number
-    // of bytes required for the hex conversion.
-
-    size_t const digits_required = hex_digits_required(uint_value);
-    bool   const conv_overflow   = (digits_required > length);
-
-    conv_length             = std::max<size_t>(conv_length, digits_required);
-    length                  = std::min<size_t>(conv_length + 1u, length);
-    char *ptr               = &buffer[length - 1u];
-    char const* const eptr  = ptr;
-
-    // Insert the null terminator.
-    *ptr-- = 0;
-
-    while (ptr >= buffer)
+    size_t const capacity = length - 1u;
+    size_t const digits   = hex_digits_required(uint_value);
+    if (digits > capacity)
     {
-        *ptr-- = nybble_to_char(static_cast<uint8_t>(uint_value));
+        return conversion_overflow(buffer, length);
+    }
+
+    size_t const conv_count = std::min(std::max(conv_length, digits), capacity);
+    char *ptr = buffer + conv_count;
+    *ptr = 0;
+
+    for (size_t digit = 0u; digit < digits; ++digit)
+    {
+        *--ptr = nybble_to_char(static_cast<uint8_t>(uint_value));
         uint_value >>= hex_bits_per_digit;
     }
 
-    if (conv_overflow)
+    while (ptr > buffer)
     {
-        memset(buffer, overflow_fill, length);
-    }
-    else
-    {
-        auto padding = (eptr - ptr) - length;
-        while ((padding > 0) and (ptr >= buffer))
-        {
-            *ptr-- = fill_value;
-            --padding;
-        }
+        *--ptr = fill_value;
     }
 
-    // Length is the conversion length including the zero terminator.
-    // Don't include the zero terminator as part of the count returned.
-    return length - 1u;
+    return conv_count;
 }
 
 /**
@@ -167,23 +168,19 @@ inline size_t int_to_hex(char      *buffer,
  * @tparam int_type The integer type being passed in for conversion.
  *
  * @param buffer The user supplied output buffer of char values.
- * @param length The length of the output buffer.
+ * @param length The length of the output buffer, including the terminator.
  * @param int_value The integer value to convert to chars.
- * @param conv_length The requested length, in chars, of the conversion.
- * @param fill_value The padding value insert for leading zero in the result.
- * @param prefix_plus When a value is negative a prefix_plus character is
- *        inserted prior to the conversion output if this value is non-zero.
- *        printf() format conversions will use '+' or ' ' to prefix positive
- *        values.
+ * @param conv_length The requested minimum length, in chars, of the conversion.
+ *                    Limited to length - 1.
+ * @param fill_value The padding value inserted to reach conv_length.
+ *                   With '0' the sign precedes the padding, as printf does.
+ * @param prefix_plus If non-zero, this character ('+' or ' ', as with printf)
+ *                    precedes values which are not negative.
  *
- * If true then prefix positive conversion values with
- *        a leading '+' sign.
- *
- * @return size_t The number of bytes placed onto the conversion buffer,
+ * @return size_t The number of chars placed into the conversion buffer,
  * not including the zero terminator (like strlen).
- * This value will always be <= length.
- * The user supplied buffer is never overflowed.
- * No padding is applied when the number of chars converted < buffer length.
+ * The user supplied buffer is never overflowed. If the conversion does not
+ * fit then the buffer is filled with overflow_fill chars.
  */
 template<typename int_type>
 inline size_t int_to_dec(char      *buffer,
@@ -193,79 +190,64 @@ inline size_t int_to_dec(char      *buffer,
                          char      fill_value  = ' ',
                          char      prefix_plus = 0)
 {
-    bool const is_negative  = (int_value < 0);
-    bool const has_prefix   = is_negative or (prefix_plus != 0);
-    char const prefix_value = is_negative? '-' : prefix_plus;
+    if (length == 0u) { return 0u; }
 
-    int_value *= is_negative? -1: 1;
-
-    // Since finding the number of digits required for a base 10 conversion
-    // is expensive (requires division) we will convert to digits in place
-    // within the user supplied buffer and remove leading zeros by moving
-    // the data once converted.
-
-    bool   conv_overflow = false;
-    size_t conv_count    = 0u;
-    char   *ptr          = &buffer[length - 1u];
-
-    // Insert the null terminator. Not counted as part of the conversion length.
-    *ptr-- = 0;
-
-    if (int_value == 0)     // Special case when the value == 0:
-    {                       // Insert a '0'; otherwise only a blank gets printed.
-        *ptr-- = '0';
-        conv_count +=  1u;
-    }
-
-    while ((ptr >= buffer) and (int_value != 0))
+    // Convert the magnitude as unsigned: negating the most negative value
+    // of a signed type overflows.
+    using uint_type = typename std::make_unsigned<int_type>::type;
+    bool      is_negative = false;
+    uint_type magnitude   = static_cast<uint_type>(int_value);
+    if constexpr (std::is_signed<int_type>::value)
     {
-        auto const digit_value = static_cast<unsigned short int>(int_value % 10u);
-        int_value  /= 10u;
-        conv_count +=  1u;
-        *ptr-- = static_cast<char>(digit_value + '0');
-    }
-
-    // There were more digits to convert than space in the buffer.
-    conv_overflow = (int_value != 0);
-
-    if (has_prefix)
-    {
-        if (ptr >= buffer)
+        is_negative = (int_value < 0);
+        if (is_negative)
         {
-            *ptr-- = prefix_value;
-            conv_count += 1u;
-        }
-        else
-        {
-            conv_overflow = true;
-            buffer[0] = prefix_value;
+            magnitude = static_cast<uint_type>(uint_type{0u} - magnitude);
         }
     }
 
-    // The conversion length cannot exceed the buffer length.
-    conv_length = std::min<size_t>(conv_length, length);
-    long int fill_length = conv_length - conv_count;
-    for ( ; fill_length > 0; --fill_length)
+    char const prefix_value = is_negative ? '-' : prefix_plus;
+
+    // The digits, least significant first.
+    char   digits[std::numeric_limits<uint_type>::digits10 + 1];
+    size_t digit_count = 0u;
+    do
     {
-        *ptr-- = fill_value;
-        conv_count += 1u;
+        digits[digit_count++] = static_cast<char>('0' + (magnitude % 10u));
+        magnitude /= 10u;
+    } while (magnitude != 0u);
+
+    size_t const capacity   = length - 1u;
+    size_t const char_count = digit_count + ((prefix_value != 0) ? 1u : 0u);
+    if (char_count > capacity)
+    {
+        return conversion_overflow(buffer, length);
     }
 
-    // ptr is pointing to the next insertion.
-    // Point it to the last inserted.
-    ptr += 1u;
+    size_t const conv_count = std::min(std::max(conv_length, char_count), capacity);
+    size_t       fill_count = conv_count - char_count;
+    char         *ptr       = buffer;
 
-    if (ptr > buffer)
+    if ((prefix_value != 0) and (fill_value == '0'))
     {
-        memmove(buffer, ptr, conv_count);
+        *ptr++ = prefix_value;
     }
 
-    if (conv_overflow)
+    for ( ; fill_count > 0u; --fill_count)
     {
-        memset(buffer, overflow_fill, length);
+        *ptr++ = fill_value;
     }
 
+    if ((prefix_value != 0) and (fill_value != '0'))
+    {
+        *ptr++ = prefix_value;
+    }
+
+    while (digit_count > 0u)
+    {
+        *ptr++ = digits[--digit_count];
+    }
+
+    *ptr = 0;
     return conv_count;
 }
-
-

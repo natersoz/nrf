@@ -17,10 +17,10 @@ extern "C" {
  */
 enum version_index
 {
-    major = 0u,
-    minor = 1u,
-    patch = 2u,
-    rfu   = 4u
+    version_index_major = 0u,
+    version_index_minor = 1u,
+    version_index_patch = 2u,
+    version_index_rfu   = 3u
 };
 
 struct version_info

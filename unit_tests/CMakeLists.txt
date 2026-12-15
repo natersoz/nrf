@@ -303,6 +303,20 @@ add_gtest(test_observer
     rtc_stubs.cc
 )
 
+add_gtest(test_text_conversions
+    test_text_conversions.cc
+    ${PROJECT_ROOT}/utility/gregorian.cc
+    ${PROJECT_ROOT}/utility/int_to_string.cc
+    ${PROJECT_ROOT}/utility/vwritef.cc
+    ${PROJECT_ROOT}/utility/format_conversion.cc
+    ${PROJECT_ROOT}/utility/write_data.cc
+
+    ${PROJECT_ROOT}/logger/logger.cc
+
+    assert_stubs.cc
+    rtc_stubs.cc
+)
+
 add_gtest(test_uuid
     test_uuid.cc
     ${PROJECT_ROOT}/ble/uuid.cc

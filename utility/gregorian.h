@@ -55,8 +55,9 @@ struct gregorian : public boost::less_than_comparable<gregorian>
         friday,
         saturday,
         sunday,
-        days_per_week
     };
+
+    static constexpr uint8_t  const days_per_week           =    7u;
 
     static constexpr uint16_t const epoch_year              = 1601u;
     static constexpr uint8_t  const months_per_year         =   12u;

@@ -93,7 +93,13 @@ void format_conversion::parse(char const *format_spec)
         format_iter = this->parse_precision(format_iter);
         format_iter = this->parse_length_modifiers(format_iter);
 
-        this->conversion_specifier = *format_iter++;
+        // A format string ending in the middle of a conversion has no
+        // conversion specifier; do not step past its zero terminator.
+        this->conversion_specifier = *format_iter;
+        if (this->conversion_specifier != 0)
+        {
+            format_iter += 1u;
+        }
 
         if (this->precision_state == format_conversion::modifier_state::use_default)
         {
@@ -182,6 +188,7 @@ char const* format_conversion::parse_field_width(char const *format_iter)
     if (*format_iter == '*')
     {
         this->width_state = modifier_state::use_asterisk;
+        format_iter += 1u;
     }
     else
     {
@@ -206,6 +213,7 @@ char const* format_conversion::parse_precision(char const *format_iter)
         if (*format_iter == '*')
         {
             this->precision_state = modifier_state::use_asterisk;
+            format_iter += 1u;
         }
         else
         {

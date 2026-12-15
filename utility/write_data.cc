@@ -105,8 +105,9 @@ size_t write_data(io::output_stream&    os,
             break;
         case io::data_prefix::address:
             {
-                uintptr_t const address = reinterpret_cast<uintptr_t>(&data_ptr[iter]);
-                char buffer[hex_conversion_size<uintptr_t> + 1];
+                // data_ptr points to the start of this line's data.
+                uintptr_t const address = reinterpret_cast<uintptr_t>(data_ptr);
+                char buffer[hex_conversion_size<uintptr_t>];
                 size_t const digits = sizeof(address) * 2u;
                 size_t hex_len = int_to_hex(buffer, sizeof(buffer), address, digits);
                 n_write += os.write(buffer, hex_len);
@@ -116,12 +117,11 @@ size_t write_data(io::output_stream&    os,
             }
             break;
         case io::data_prefix::index:
-            if (true)
             {
                 using size_type_t = decltype(iter);
                 char buffer[hex_conversion_size<size_type_t>];
                 size_t const digits = sizeof(iter) * 2u;
-                size_t hex_len = int_to_hex(buffer, digits, iter, digits);
+                size_t hex_len = int_to_hex(buffer, sizeof(buffer), iter, digits);
                 n_write += os.write(buffer, hex_len);
 
                 char const colon[] = ": ";

@@ -50,16 +50,14 @@ std::to_chars_result to_chars(std::array<uint8_t, count> const&  data,
     char *out_iter = begin;
     for (uint8_t const* i_array = data.begin(); i_array < data.end(); ++i_array)
     {
-        *out_iter++ = nybble_to_char(*i_array >> 4u);
-        *out_iter++ = nybble_to_char(*i_array >> 0u);
-        if (separator != 0)
+        if ((separator != 0) and (i_array != data.begin()))
         {
             *out_iter++ = separator;
         }
+        *out_iter++ = nybble_to_char(*i_array >> 4u);
+        *out_iter++ = nybble_to_char(*i_array >> 0u);
     }
-
-    --out_iter;                 // The last character was a separator.
-    *out_iter++ = 0;            // Replace it with a null-terminator.
+    *out_iter++ = 0;
 
     std::errc ec = std::errc{};
     return std::to_chars_result(out_iter, ec);

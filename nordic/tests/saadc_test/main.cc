@@ -82,7 +82,7 @@ static void saadc_event_handler(saadc_event_type_t              event_type,
                         conversion_ticks, conversion_usec);
             for (int16_t index = 0u; index < event_info->conversion.length; ++index)
             {
-                logger.info("%6d 0x%4x", event_info->conversion.data[index],
+                logger.info("%6d 0x%04x", event_info->conversion.data[index],
                                          event_info->conversion.data[index]);
             }
             logger.write_data(logger::level::debug,

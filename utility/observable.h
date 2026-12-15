@@ -7,6 +7,7 @@
 
 #include <cstddef>
 #include "observer.h"
+#include "project_assert.h"
 
 /**
  * @class observable
@@ -40,6 +41,7 @@ public:
      * when needed.
      *
      * @param observer The observer to notify with events.
+     *                 It must not already be attached to an observable.
      */
     void attach(observer<notification_type> &observer);
 
@@ -80,6 +82,8 @@ private:
 template <typename notification_type>
 void observable<notification_type>::attach(observer<notification_type> &observer)
 {
+    // Pushing a linked observer would corrupt both lists.
+    ASSERT(not observer.hook.is_linked());
     observer_list.push_back(observer);
 }
 

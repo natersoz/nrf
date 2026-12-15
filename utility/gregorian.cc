@@ -7,7 +7,7 @@
 #include "logger.h"
 #include "project_assert.h"
 
-#include <stdexcept>
+#include <cstdio>
 
 namespace utility
 {
@@ -19,13 +19,13 @@ constexpr uint8_t const days_per_month[gregorian::months_per_year + 1u] =
      0u,    // Not a month
     31u,    // January
     28u,    // February     note: except in a leap year.
-    30u,    // March
+    31u,    // March
     30u,    // April
     31u,    // May
     30u,    // June
     31u,    // July
     31u,    // August
-    31u,    // September
+    30u,    // September
     31u,    // October
     30u,    // November
     31u,    // December

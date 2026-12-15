@@ -1,6 +1,6 @@
 /**
  * @file float_to_string.h
- * @copyright (c) 2018, natersoz. Distributed under the Apache 2.o license.
+ * @copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
  *
  * Floating point numeric conversions; primarily as part of printf conversions.
  */
@@ -8,7 +8,7 @@
 #pragma once
 
 #include <cstdint>
-#include <iostream>
+#include <cstring>
 #include <type_traits>
 
 #include "int_to_string.h"
