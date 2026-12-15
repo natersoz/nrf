@@ -258,6 +258,19 @@ add_gtest(test_int_to_string
     ${PROJECT_ROOT}/utility/int_to_string.cc
 )
 
+add_gtest(test_logger
+    test_logger.cc
+    ${PROJECT_ROOT}/utility/int_to_string.cc
+    ${PROJECT_ROOT}/utility/vwritef.cc
+    ${PROJECT_ROOT}/utility/format_conversion.cc
+    ${PROJECT_ROOT}/utility/write_data.cc
+
+    ${PROJECT_ROOT}/logger/logger.cc
+
+    assert_stubs.cc
+    rtc_stubs.cc
+)
+
 add_gtest(test_make_array
     test_make_array.cc
 )

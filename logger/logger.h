@@ -2,8 +2,9 @@
  * @file logger.h
  * @copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
  *
- * @todo @bug logger::writer_ should be atomic for thread/ISR safety.
- * log_level should also, but is not fatal.
+ * Each log entry is formatted into a buffer on the stack and written to the
+ * output stream in one write, so that entries written from interrupts do
+ * not interleave within a line.
  */
 
 #pragma once
@@ -36,11 +37,7 @@ public:
     logger() : os_(nullptr), rtc_(nullptr), log_level_(logger::level::warning)
     {
     }
-/*
-    logger(output_stream& os,
-           level log_level = level::warning)
-        : os_(&os), log_level_(log_level) {}
-*/
+
     size_t error(char const* fmt, ...);
     size_t warn(char const* fmt, ...);
     size_t info(char const* fmt, ...);
@@ -53,6 +50,7 @@ public:
 
     size_t vwrite(logger::level log_level, char const* fmt, va_list& args);
 
+    /// Wait for the output stream to send what has been written.
     void flush();
 
     size_t write_data(
@@ -83,37 +81,7 @@ private:
     rtc*                rtc_;
     logger::level       log_level_;
 
-    size_t log_time();
-    size_t write_preamble(logger::level log_level);
-    size_t write_postamble(logger::level log_level);
+    size_t log_time(io::output_stream& os);
+    size_t write_preamble(io::output_stream& os, logger::level log_level);
+    size_t write_postamble(io::output_stream& os, logger::level log_level);
 };
-
-inline bool operator == (logger::level log_level_1, logger::level log_level_2)
-{
-    return static_cast<int>(log_level_1) == static_cast<int>(log_level_2);
-}
-
-inline bool operator != (logger::level log_level_1, logger::level log_level_2)
-{
-    return static_cast<int>(log_level_1) != static_cast<int>(log_level_2);
-}
-
-inline bool operator < (logger::level log_level_1, logger::level log_level_2)
-{
-    return static_cast<int>(log_level_1) < static_cast<int>(log_level_2);
-}
-
-inline bool operator <= (logger::level log_level_1, logger::level log_level_2)
-{
-    return static_cast<int>(log_level_1) <= static_cast<int>(log_level_2);
-}
-
-inline bool operator > (logger::level log_level_1, logger::level log_level_2)
-{
-    return static_cast<int>(log_level_1) > static_cast<int>(log_level_2);
-}
-
-inline bool operator >= (logger::level log_level_1, logger::level log_level_2)
-{
-    return static_cast<int>(log_level_1) >= static_cast<int>(log_level_2);
-}

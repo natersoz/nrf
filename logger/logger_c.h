@@ -8,6 +8,7 @@
 #pragma once
 
 #include <stddef.h>
+#include <stdbool.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -30,10 +31,15 @@ enum data_prefix
     data_prefix_address         ///< The data address.
 };
 
+/// NRF_LOG_INIT(): the C++ application sets up the logger; this does nothing.
 int    logger_init(void);
 
 size_t logger_write(enum logger_level log_level, char const *fmt, ...);
-//void   logger_process(void);    ///< @return the number of bytes pending output.
+
+/// NRF_LOG_PROCESS(): wait for the logger output to be sent.
+void   logger_process(void);
+
+/// NRF_LOG_FLUSH(): wait for the logger output to be sent.
 void   logger_flush(void);
 
 size_t logger_write_data(enum logger_level log_level,

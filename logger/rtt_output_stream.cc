@@ -6,6 +6,8 @@
 #include "rtt_output_stream.h"
 #include "segger_rtt.h"
 
+#include <cstdint>
+
 // This stream always writes to the RTT "Terminal" output.
 static constexpr rtt_channel_t const rtt_channel = 0u;
 
@@ -40,11 +42,24 @@ size_t rtt_output_stream::write_avail() const
     return SEGGER_RTT_WriteAvailable(rtt_channel);
 }
 
+/**
+ * Wait for the RTT host to read the pending output. Return when the output
+ * has been read, or when the host has stopped reading: when no host is
+ * attached the output would never be read.
+ */
 void rtt_output_stream::flush()
 {
-    while (this->write_pending() > 0)
+    // The number of polls without the host reading before giving up;
+    // several milliseconds at 64 MHz. J-Link polls RTT every few milliseconds.
+    constexpr uint32_t const stall_poll_limit = 20'000u;
+
+    size_t   pending    = this->write_pending();
+    uint32_t stall_poll = 0u;
+    while ((pending > 0u) and (stall_poll < stall_poll_limit))
     {
-        /// @todo a timeout should be used here.
+        size_t const pending_now = this->write_pending();
+        stall_poll = (pending_now < pending) ? 0u : (stall_poll + 1u);
+        pending    = pending_now;
     }
 }
 

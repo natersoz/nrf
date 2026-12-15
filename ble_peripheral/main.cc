@@ -69,10 +69,9 @@ int main(void)
 
     for (;;)
     {
+        // flush() returns once the RTT host has read the log output, or has
+        // stopped reading it. The host reads RTT memory while the CPU sleeps.
         logger.flush();
-        if (rtt_os.write_pending() == 0)
-        {
-            __WFE();
-        }
+        __WFE();
     }
 }
