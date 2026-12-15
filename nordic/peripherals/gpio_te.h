@@ -82,6 +82,9 @@ enum { gpio_te_channel_invalid = (gpio_te_channel_t)(-1) };
  * @note Calling this function disables the port events.
  * To enable port events call gpio_te_port_enable().
  * Port events are handled independently of pin events.
+ * @note If the module is already initialized, for instance by a driver that
+ * allocated a channel, only the interrupt priority is set; allocated channels
+ * and the port event are kept.
  *
  * @param irq_priority The interrupt priority for handling GPIO events.
  */

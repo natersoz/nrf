@@ -179,22 +179,13 @@ static void spis_event_handler(struct spi_event_t const *event, void* context)
     switch (event->type)
     {
     case spi_event_data_ready:
-        // The SPI slave is ready to queue another buffer.
+        // A queued buffer was armed. This test keeps one SPIS buffer in
+        // flight, queuing the next one on transfer complete below.
         logger.debug("SPIS [%u] ready: "
                      "mosi:(0x%p, %04x), miso:(0x%p, %04x)",
                      spim_transfer_count,
                      event->mosi_pointer, event->mosi_length,
                      event->miso_pointer, event->miso_length);
-
-        spis_enable_transfer(spis_port,
-                             spis_miso_buffer.to_queue().data(),
-                             spis_miso_buffer.to_queue().size(),
-                             spis_mosi_buffer.to_queue().data(),
-                             spis_mosi_buffer.to_queue().size());
-
-        // The SPIS will get prepared when transfer complete event gets hit
-        // below. It can happen that the semaphore gets transfered back to the
-        // SPIS driver before the transfer complete notification is sent.
         break;
 
     case spi_event_transfer_complete:
@@ -235,11 +226,14 @@ static void spis_event_handler(struct spi_event_t const *event, void* context)
                 spis_miso_buffer.index_increment(spis_miso_buffer.index_to_queue);
 
             // Enable the SPIS to receive a new transfer.
-            spis_enable_transfer(spis_port,
-                                 spis_miso_buffer.to_queue().data(),
-                                 spis_miso_buffer.to_queue().size(),
-                                 spis_mosi_buffer.to_queue().data(),
-                                 spis_mosi_buffer.to_queue().size());
+            [[maybe_unused]] bool const queued =
+                spis_enable_transfer(spis_port,
+                                     spis_miso_buffer.to_queue().data(),
+                                     spis_miso_buffer.to_queue().size(),
+                                     spis_mosi_buffer.to_queue().data(),
+                                     spis_mosi_buffer.to_queue().size());
+            // With one buffer in flight the queue always has room.
+            ASSERT(queued);
         }
         break;
 

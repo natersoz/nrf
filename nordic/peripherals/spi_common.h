@@ -142,13 +142,22 @@ uint32_t spi_configure_mode(enum spi_mode_t        spi_mode,
                             enum spi_shift_order_t spi_shift_order);
 
 /**
+ * Return a pin used by a SPIM or SPIS peripheral to its reset state:
+ * input, input buffer disconnected, no pull.
+ *
+ * @param psel The PSEL register value the peripheral had for the pin;
+ *             nothing is done if it is not connected.
+ */
+void spi_pin_release(uint32_t psel);
+
+/**
  * @enum spi_event_type_t
  * SPI event callback function event types; for both SPIS and SPIM.
  */
 enum spi_event_type_t
 {
-    /// The SPI driver is armed waiting for ready and waiting
-    /// for a call to enable_transfer().
+    /// SPIS: a queued buffer has been armed for the next transaction;
+    /// another buffer can be queued with spis_enable_transfer().
     spi_event_data_ready,
 
     /// SPI transaction has been completed.

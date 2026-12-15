@@ -47,3 +47,24 @@ uint32_t spi_configure_mode(enum spi_mode_t        spi_mode,
     return config;
 }
 
+void spi_pin_release(uint32_t psel)
+{
+    // SPIM and SPIS share the PSEL register layout.
+    static_assert(SPIM_PSEL_SCK_CONNECT_Msk == SPIS_PSEL_SCK_CONNECT_Msk);
+    static_assert(SPIM_PSEL_SCK_PIN_Msk     == SPIS_PSEL_SCK_PIN_Msk);
+    static_assert(SPIS_PSEL_CSN_CONNECT_Msk == SPIS_PSEL_SCK_CONNECT_Msk);
+    static_assert(SPIS_PSEL_CSN_PIN_Msk     == SPIS_PSEL_SCK_PIN_Msk);
+
+    if ((psel & SPIM_PSEL_SCK_CONNECT_Msk) == 0u)
+    {
+        gpio_pin_t const pin_no = static_cast<gpio_pin_t>(psel & SPIM_PSEL_SCK_PIN_Msk);
+        bool const connect_pin_input = false;
+        gpio_configure(pin_no,
+                       gpio_direction_in,
+                       connect_pin_input,
+                       gpio_pull_none,
+                       gpio_drive_s1s0,
+                       gpio_sense_disable);
+    }
+}
+

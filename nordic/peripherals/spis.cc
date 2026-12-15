@@ -2,7 +2,7 @@
  * @file spis.cc
  * @copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
  *
- * Perform transfers from the Noric device acting as a SPI slave using DMA.
+ * Perform transfers from the Nordic device acting as a SPI slave using DMA.
  */
 
 #include "spis.h"
@@ -14,6 +14,7 @@
 #include "nordic_critical_section.h"
 
 #include "nrf_cmsis.h"
+#include "nrf_erratas.h"
 #include "arm_utilities.h"
 
 #include "logger.h"
@@ -91,13 +92,14 @@ struct spis_buffer_t
 
 /**
  * @struct spis_double_buffer_t
- * Keep track of which spis_buffer_t has been queued into the DMA for transfer
- * and if there is a buffer pending for transfer.
+ * The SPIS peripheral holds one buffer pair (TXD, RXD) at a time: the armed
+ * buffer. One more buffer can be queued in the driver as pending; it is armed
+ * once the armed buffer's transaction has ended and the SPIS has handed the
+ * semaphore back to the CPU (END_ACQUIRE shortcut).
  */
 struct spis_double_buffer_t
 {
-    /// When a buffer index, queued or completed,
-    /// does not point to a valid DMA buffer.
+    /// When the armed or pending index does not refer to a buffer.
     static constexpr uint8_t buffer_index_none = std::numeric_limits<uint8_t>::max();
 
     ~spis_double_buffer_t()                                      = default;
@@ -108,71 +110,29 @@ struct spis_double_buffer_t
     spis_double_buffer_t& operator=(spis_double_buffer_t&&)      = delete;
 
     spis_double_buffer_t()
-    :   buffer_index_to_queue(0u),
-        buffer_index_enqueued(buffer_index_none)
+    :   armed(buffer_index_none),
+        pending(buffer_index_none)
     {}
 
     std::array<spis_buffer_t, 2u> buffer;
 
-    /**
-     * Increment the queued buffer index.
-     * @return uint8_t The index pointing to the next DMA buffer which can be
-     *                 queued.
-     * @note If buffer_index_to_queue == buffer_index_enqueued then all DMA
-     *       buffers have been used and the increment fails.
-     */
-    uint8_t next_queued_index() const {
-        uint8_t const index = this->buffer_index_to_queue + 1u;
-        return (index >= this->buffer.size()) ? 0u : index;
+    /// Whether a buffer is pending; no further buffer can be queued.
+    bool is_full() const { return this->pending != buffer_index_none; }
+
+    /// The buffer index to use for the next queued buffer; not the armed one.
+    uint8_t free_index() const { return (this->armed == 0u) ? 1u : 0u; }
+
+    void reset() {
+        this->armed   = buffer_index_none;
+        this->pending = buffer_index_none;
     }
 
-    /**
-     * Increment the enqueued buffer index.
-     * @note If buffer_index_enqueued is the same as the buffer_index_to_queue
-     *       then all queued buffers have been transferred.
-     *
-     * @return uint8_t The index pointing to the next enqueued buffer.
-     * @retval buffer_index_none If there are no pending queued buffers to transfer.
-     * @retval incremented buffer_index_enqueued which will be the next queued
-     *         buffer to transfer.
-     */
-    uint8_t next_enqueued_index() const {
-        if (this->buffer_index_enqueued == this->buffer_index_to_queue)
-        {
-            return buffer_index_none;
-        }
-        uint8_t const index = this->buffer_index_enqueued + 1u;
-        return (index >= this->buffer.size()) ? 0u : index;
-    }
+    /// The buffer set into the SPIS TXD, RXD registers.
+    uint8_t armed;
 
-    /// @{ Get the spis_buffer_t to queue as pending for DMA transfer.
-    spis_buffer_t const& buffer_to_queue() const {
-        ASSERT(this->buffer_index_to_queue < this->buffer.size());
-        return this->buffer[this->buffer_index_to_queue];
-    }
-
-    spis_buffer_t& buffer_to_queue() {
-        return const_cast<spis_buffer_t&>(std::as_const(*this).buffer_to_queue());
-    }
-    /// @}
-
-    /// @{ Get the spis_buffer_t which has been committed to the DMA transfer.
-    spis_buffer_t const& buffer_enqueued() const {
-        ASSERT(this->buffer_index_enqueued < this->buffer.size());
-        return this->buffer[this->buffer_index_enqueued];
-    }
-
-    spis_buffer_t& buffer_enqueued() {
-        return const_cast<spis_buffer_t&>(std::as_const(*this).buffer_enqueued());
-    }
-    /// @}
-
-    /// Index to the spis_buffer_t which is free and ready to queue.
-    uint8_t buffer_index_to_queue;
-
-    /// Index to the spis_buffer_t which has already been queued and is
-    /// committed to the transfer of data.
-    uint8_t buffer_index_enqueued;
+    /// The buffer queued in the driver, waiting for the armed buffer's
+    /// transaction to end.
+    uint8_t pending;
 };
 
 struct spis_control_block_t
@@ -187,8 +147,6 @@ struct spis_control_block_t
     spis_control_block_t(uintptr_t base_address, IRQn_Type irq_no)
     :   spis_registers(reinterpret_cast<NRF_SPIS_Type *>(base_address)),
         irq_type(irq_no),
-        spis_semaphore_owned(false),
-        data_is_ready(false),
         dma_buffer(),
         gpio_te_channel(gpio_te_channel_invalid),
         handler(nullptr),
@@ -198,44 +156,32 @@ struct spis_control_block_t
     }
 
     /**
-     * Pointer to the structure with SPI/SPIM peripheral instance registers.
+     * Pointer to the structure with SPIS peripheral instance registers.
      * This must be one of:
-     * {NRF_SPIM0_BASE, NRF_SPIM1_BASE, NRF_SPIM2_BASE, ...}
+     * {NRF_SPIS0_BASE, NRF_SPIS1_BASE, NRF_SPIS2_BASE}
      * @note The instance of the registers must match the ISR found in the
      * vector table for this set of registers.
-     * @example NRF_SPIM0_BASE must associate with
+     * @example NRF_SPIS0_BASE must associate with
      *          irq_type SPIM0_SPIS0_TWIM0_TWIS0_SPI0_TWI0_IRQn whose ISR
      *          is SPIM0_SPIS0_TWIM0_TWIS0_SPI0_TWI0_IRQHandler().
-     * @note NRF_SPIM3_BASE is supported only by nRF52840.
      */
     NRF_SPIS_Type* const spis_registers;
 
     /**
-     * SPI/SPIM peripheral instance IRQ number.
+     * SPIS peripheral instance IRQ number.
      * This will be one of
      * - SPIM0_SPIS0_TWIM0_TWIS0_SPI0_TWI0_IRQn,
      * - SPIM1_SPIS1_TWIM1_TWIS1_SPI1_TWI1_IRQn,
      * - SPIM2_SPIS2_SPI2_IRQn
-     * - SPIM3_IRQn (nRF52840)
      * @see association notes in .spis_registers above.
      */
     IRQn_Type const irq_type;
 
-    /// Does the firmware own the SPI semaphore?
-    /// true: The firmware owns it. false: The SPI peripheral owns it.
-    /// When the firmware owns it RXD, TDX registers may be written.
-    bool spis_semaphore_owned;
-
-    /// Indicates that the client has set the TX, Rx buffers into the driver
-    /// block via enable_transfer() and the data is ready to be set into the
-    /// SPIS peripheral TXD, RXD locations once the semaphore is acquired.
-    /// Once transferred into TXD, RXD, this flag is set false.
-    bool data_is_ready;
-
     /// User buffer interaction with DMA transfer bookkeeping structure.
     spis_double_buffer_t dma_buffer;
 
-    /// Used to work around DMA anomaly 109.
+    /// Used to work around DMA anomaly 109; gpio_te_channel_invalid when the
+    /// device does not have the anomaly.
     /// @see spis_init_dma_anomaly_109().
     gpio_te_channel_t gpio_te_channel;
 
@@ -259,7 +205,7 @@ static void spis_deinit_dma_anomaly_109(gpio_te_channel_t gpio_te_channel);
 static struct spis_control_block_t spis_instance_0(NRF_SPIS0_BASE, SPIS0_IRQn);
 static struct spis_control_block_t* const spis_instance_ptr_0 = &spis_instance_0;
 
-extern "C" void SPIS0_SPIS0_TWIM0_TWIS0_SPI0_TWI0_IRQHandler(void)
+extern "C" void SPIM0_SPIS0_TWIM0_TWIS0_SPI0_TWI0_IRQHandler(void)
 {
     irq_handler_spis(&spis_instance_0);
 }
@@ -283,7 +229,7 @@ static struct spis_control_block_t* const spis_instance_ptr_1 = nullptr;
 static struct spis_control_block_t spis_instance_2(NRF_SPIS2_BASE, SPIS2_IRQn);
 static struct spis_control_block_t* const spis_instance_ptr_2 = &spis_instance_2;
 
-extern "C" void SPIS2_SPIS2_SPI2_IRQHandler(void)
+extern "C" void SPIM2_SPIS2_SPI2_IRQHandler(void)
 {
     irq_handler_spis(&spis_instance_2);
 }
@@ -356,15 +302,17 @@ enum spi_result_t spis_init(spi_port_t                  spi_port,
 
     spis_control->handler = handler;
     spis_control->context = context;
+    spis_control->dma_buffer.reset();
 
-    // This uses up one of the GPIO TE channels.
-    // It should be enabled unless a determination is made that it does not apply.
-    spis_control->gpio_te_channel = spis_init_dma_anomaly_109(spi_config->ss_pin);
+    // The workaround uses up one of the GPIO TE channels.
+    spis_control->gpio_te_channel =
+        nrf52_errata_109() ? spis_init_dma_anomaly_109(spi_config->ss_pin)
+                           : static_cast<gpio_te_channel_t>(gpio_te_channel_invalid);
 
     logger &logger = logger::instance();
     logger.debug("spis_init: pins: ss: %u, sck: %u, mosi: %u, miso: %u",
                 spi_config->ss_pin,   spi_config->sck_pin,
-                spi_config->miso_pin, spi_config->mosi_pin);
+                spi_config->mosi_pin, spi_config->miso_pin);
 
     // Note: In the NRF52 Product Specification (v1.4) SPIS states that the
     // SPIS pins must all be set as inputs prior to the enabling the peripheral.
@@ -427,17 +375,12 @@ enum spi_result_t spis_init(spi_port_t                  spi_port,
     // When the END_ACQUIRE shortcut is enabled the semaphore is handed over to
     // the CPU automatically after the granted transaction has completed.
     // The CPU can update the TXPTR and RXPTR between every granted transaction.
-    spis_control->spis_registers->SHORTS |= SPIS_SHORTS_END_ACQUIRE_Msk;
+    spis_control->spis_registers->SHORTS = SPIS_SHORTS_END_ACQUIRE_Msk;
 
-    gpio_configure_input(spi_config->ss_pin,
-                         spi_config->input_pull,
-                         gpio_sense_disable);
     // Enable the SPIS peripheral.
+    // The semaphore owner is read from SEMSTAT when a buffer is armed.
     spis_control->spis_registers->ENABLE =
         (SPIS_ENABLE_ENABLE_Enabled << SPIS_ENABLE_ENABLE_Pos);
-
-    // When the SPIS is first enabled the semaphore is owned by firmware.
-    spis_control->spis_semaphore_owned = true;
 
     spis_control->spis_registers->INTENSET = spis_interrupt_mask;
 
@@ -454,47 +397,90 @@ void spis_deinit(spi_port_t spi_port)
     ASSERT(spis_control);
     ASSERT(spis_is_initialized(spis_control));
 
-    spis_control->spis_registers->ENABLE =
-        (SPIS_ENABLE_ENABLE_Disabled << SPIS_ENABLE_ENABLE_Pos);
+    NRF_SPIS_Type* const spis_registers = spis_control->spis_registers;
 
     NVIC_DisableIRQ(spis_control->irq_type);
-    spis_control->spis_registers->INTENCLR = spis_interrupt_mask;
+    spis_registers->INTENCLR = spis_interrupt_mask;
+
+    uint32_t const psel_csn  = spis_registers->PSEL.CSN;
+    uint32_t const psel_sck  = spis_registers->PSEL.SCK;
+    uint32_t const psel_miso = spis_registers->PSEL.MISO;
+    uint32_t const psel_mosi = spis_registers->PSEL.MOSI;
+
+    spis_registers->ENABLE = (SPIS_ENABLE_ENABLE_Disabled << SPIS_ENABLE_ENABLE_Pos);
+    spis_registers->SHORTS = 0u;
+    spis_clear_event_register(&spis_registers->EVENTS_END);
+    spis_clear_event_register(&spis_registers->EVENTS_ACQUIRED);
+    NVIC_ClearPendingIRQ(spis_control->irq_type);
+
+    uint32_t const pin_disconnected = UINT32_MAX;
+    spis_registers->PSEL.CSN  = pin_disconnected;
+    spis_registers->PSEL.SCK  = pin_disconnected;
+    spis_registers->PSEL.MISO = pin_disconnected;
+    spis_registers->PSEL.MOSI = pin_disconnected;
+
+    spi_pin_release(psel_csn);
+    spi_pin_release(psel_sck);
+    spi_pin_release(psel_miso);
+    spi_pin_release(psel_mosi);
 
     if (spis_control->gpio_te_channel != gpio_te_channel_invalid)
     {
         spis_deinit_dma_anomaly_109(spis_control->gpio_te_channel);
+        spis_control->gpio_te_channel = gpio_te_channel_invalid;
     }
+
+    spis_control->dma_buffer.reset();
+    spis_control->handler = nullptr;
+    spis_control->context = nullptr;
 }
 
-/* Enqueue a DMA buffer for SPIS transfer.
- * This function should only be called when:
- * - There is a valid buffer to queue.
- * - The SPIS semaphore is owned by firmware (not the CPU).
- * This function will release the SPIS semaphore.
+/**
+ * Arm the pending buffer, if there is one and the SPIS has no armed buffer.
+ * Called inside a critical section.
+ *
+ * The buffer can be set into TXD, RXD only while the CPU holds the semaphore.
+ * Otherwise the semaphore is requested; the ACQUIRED interrupt arms the buffer.
+ *
+ * @return bool true if the pending buffer was armed.
  */
-static void spis_arm_transfer(struct spis_control_block_t* spis_control)
+static bool spis_arm_pending(struct spis_control_block_t* spis_control)
 {
-    spis_buffer_t &buffer = spis_control->dma_buffer.buffer_to_queue();
-
-    spis_control->spis_registers->TXD.PTR    = buffer.miso_buffer.address;
-    spis_control->spis_registers->TXD.MAXCNT = buffer.miso_buffer.length;
-
-    spis_control->spis_registers->RXD.PTR    = buffer.mosi_buffer.address;
-    spis_control->spis_registers->RXD.MAXCNT = buffer.mosi_buffer.length;
-
-    // Release the SPI slave semaphore from CPU ownership.
-    spis_control->spis_semaphore_owned       = false;
-    spis_control->data_is_ready              = false;
-
-    // If buffer_index_enqueued is not in use then assign it to being used.
-    if (spis_control->dma_buffer.buffer_index_enqueued ==
-        spis_double_buffer_t::buffer_index_none)
+    spis_double_buffer_t& dma_buffer = spis_control->dma_buffer;
+    if ((dma_buffer.pending == spis_double_buffer_t::buffer_index_none) or
+        (dma_buffer.armed   != spis_double_buffer_t::buffer_index_none))
     {
-        spis_control->dma_buffer.buffer_index_enqueued =
-            spis_control->dma_buffer.buffer_index_to_queue;
+        return false;
     }
 
-    spis_control->spis_registers->TASKS_RELEASE = 1u;
+    NRF_SPIS_Type* const spis_registers = spis_control->spis_registers;
+    uint32_t const semaphore =
+        (spis_registers->SEMSTAT & SPIS_SEMSTAT_SEMSTAT_Msk) >> SPIS_SEMSTAT_SEMSTAT_Pos;
+
+    if (semaphore == SPIS_SEMSTAT_SEMSTAT_CPU)
+    {
+        spis_buffer_t const& buffer = dma_buffer.buffer[dma_buffer.pending];
+
+        spis_registers->TXD.PTR    = buffer.miso_buffer.address;
+        spis_registers->TXD.MAXCNT = buffer.miso_buffer.length;
+
+        spis_registers->RXD.PTR    = buffer.mosi_buffer.address;
+        spis_registers->RXD.MAXCNT = buffer.mosi_buffer.length;
+
+        dma_buffer.armed   = dma_buffer.pending;
+        dma_buffer.pending = spis_double_buffer_t::buffer_index_none;
+
+        // Hand the semaphore to the SPIS for the transaction.
+        spis_registers->TASKS_RELEASE = 1u;
+        return true;
+    }
+
+    if (semaphore != SPIS_SEMSTAT_SEMSTAT_CPUPending)
+    {
+        // Free, or held by the SPIS with no armed buffer: request it.
+        spis_registers->TASKS_ACQUIRE = 1u;
+    }
+    return false;
 }
 
 bool spis_enable_transfer(spi_port_t  spi_port,
@@ -513,54 +499,30 @@ bool spis_enable_transfer(spi_port_t  spi_port,
     ASSERT(mosi_length > 0u);
     ASSERT(mosi_length <= max_dma_length);
 
-    logger &logger = logger::instance();
-
     // Modify spis_control inside a critical section.
     nordic::auto_critical_section cs;
 
-    uint8_t const next_queued_index = spis_control->dma_buffer.next_queued_index();
-    logger.debug("spis_enable_transfer, "
-                 "sem_owned: %u, next_q_idx: %u en_q_idx: %u",
-                 spis_control->spis_semaphore_owned, next_queued_index,
-                 spis_control->dma_buffer.buffer_index_enqueued);
-    if (next_queued_index == spis_control->dma_buffer.buffer_index_enqueued)
+    spis_double_buffer_t& dma_buffer = spis_control->dma_buffer;
+    logger::instance().debug("spis_enable_transfer, armed: %u, pending: %u",
+                             dma_buffer.armed, dma_buffer.pending);
+    if (dma_buffer.is_full())
     {
-        return false;       // All DMA buffers are in use.
+        return false;       // A buffer is armed and another is pending.
     }
 
-    spis_control->dma_buffer.buffer_index_to_queue = next_queued_index;
-    spis_buffer_t &buffer = spis_control->dma_buffer.buffer_to_queue();
+    uint8_t const index = dma_buffer.free_index();
+    dma_buffer.buffer[index].miso_buffer.set(miso_buffer, miso_length);
+    dma_buffer.buffer[index].mosi_buffer.set(mosi_buffer, mosi_length);
+    dma_buffer.pending = index;
 
-    buffer.miso_buffer.set(miso_buffer, miso_length);
-    buffer.mosi_buffer.set(mosi_buffer, mosi_length);
-    spis_control->data_is_ready = true;
-
-    if (spis_control->spis_semaphore_owned)
-    {
-        // If we own the semaphore it means that the SPIS peripheral is waiting
-        // for the software to load the Rx, Tx buffers.
-        // Load the Rx, Tx buffers and release the semaphore.
-        spis_arm_transfer(spis_control);
-    }
-    else
-    {
-        // Request ownership of the spis semaphore.
-        // When the EVENTS_ACQUIRED gets triggered in the ISR,
-        // the firmware owns the semaphore.
-        spis_control->spis_registers->TASKS_ACQUIRE = 1u;
-    }
-
-    // Note: Either TASKS_RELEASE (releasing  semaphore) or
-    //              TASKS_ACQUIRE (requesting semaphore)
-    // was set based on whether the semaphore was owned.
+    spis_arm_pending(spis_control);
     return true;
 }
 
 /**
- * @note Since multiple events can be pending for processing,
- *       the correct event processing order is:
- * - SPI semaphore   acquired event.
- * - SPI transaction complete event.
+ * @note Since multiple events can be pending for processing, END is handled
+ * first: its transaction used the armed buffer, which must be reported before
+ * the pending buffer is armed in its place.
  */
 static void irq_handler_spis(spis_control_block_t* spis_control)
 {
@@ -570,37 +532,28 @@ static void irq_handler_spis(spis_control_block_t* spis_control)
     nordic::critical_section cs;
     cs.enter();
 
-    if (spis_control->spis_registers->EVENTS_ACQUIRED)
+    NRF_SPIS_Type* const spis_registers = spis_control->spis_registers;
+    spis_double_buffer_t& dma_buffer = spis_control->dma_buffer;
+
+    if (spis_registers->EVENTS_END)
     {
-        // The CPU acquires the semaphore when the ACQUIRED event is received.
-        spis_clear_event_register(&spis_control->spis_registers->EVENTS_ACQUIRED);
-        spis_control->spis_semaphore_owned = true;
+        spis_clear_event_register(&spis_registers->EVENTS_END);
+        logger.debug("spis_irq: EVENTS_END, armed: %u, pending: %u",
+                     dma_buffer.armed, dma_buffer.pending);
 
-        logger.debug("spis_irq: EVENTS_ACQUIRED, "
-                     "data ready: %u, to_q_idx: %u en_q_idx: %u",
-                     spis_control->data_is_ready,
-                     spis_control->dma_buffer.buffer_index_to_queue,
-                     spis_control->dma_buffer.buffer_index_enqueued);
-
-        if (spis_control->data_is_ready)
+        if (dma_buffer.armed != spis_double_buffer_t::buffer_index_none)
         {
-            spis_arm_transfer(spis_control);
-        }
-
-        // If there is room for another DMA buffer to be queued as pending then
-        // notify the client that we can accept new data.
-        uint8_t const next_queued_index = spis_control->dma_buffer.next_queued_index();
-        if (next_queued_index != spis_control->dma_buffer.buffer_index_enqueued)
-        {
-            // Notify the client that the current buffer that was queued.
-            spis_buffer_t const &buffer = spis_control->dma_buffer.buffer_to_queue();
+            // Notify the client that the armed MOSI, MISO buffers have been
+            // used to complete a SPIS transfer.
+            spis_buffer_t const& buffer = dma_buffer.buffer[dma_buffer.armed];
             struct spi_event_t const event = {
-                .type         = spi_event_data_ready,
+                .type         = spi_event_transfer_complete,
                 .mosi_pointer = buffer.mosi_buffer.get_pointer(),
-                .mosi_length  = buffer.mosi_buffer.length,
+                .mosi_length  = spis_registers->RXD.AMOUNT,
                 .miso_pointer = buffer.miso_buffer.get_pointer(),
-                .miso_length  = buffer.miso_buffer.length
+                .miso_length  = spis_registers->TXD.AMOUNT
             };
+            dma_buffer.armed = spis_double_buffer_t::buffer_index_none;
 
             cs.exit();
             spis_control->handler(&event, spis_control->context);
@@ -608,32 +561,23 @@ static void irq_handler_spis(spis_control_block_t* spis_control)
         }
     }
 
-    // Check for SPI transaction complete event.
-    if (spis_control->spis_registers->EVENTS_END)
+    // The semaphore owner is read from SEMSTAT; the event only wakes us.
+    if (spis_registers->EVENTS_ACQUIRED)
     {
-        logger.debug("spis_irq: EVENTS_END, "
-                     "data ready: %u, to_q_idx: %u en_q_idx: %u",
-                     spis_control->data_is_ready,
-                     spis_control->dma_buffer.buffer_index_to_queue,
-                     spis_control->dma_buffer.buffer_index_enqueued);
+        spis_clear_event_register(&spis_registers->EVENTS_ACQUIRED);
+    }
 
-        // The SPI data transfer has completed.
-        spis_clear_event_register(&spis_control->spis_registers->EVENTS_END);
-
-        // Notify the client that the MOSI, MISO buffer buffers have been
-        // used to complete a SPIS transfer.
-        spis_buffer_t &buffer = spis_control->dma_buffer.buffer_enqueued();
-
+    if (spis_arm_pending(spis_control))
+    {
+        // The pending buffer is armed; the client can queue another.
+        spis_buffer_t const& buffer = dma_buffer.buffer[dma_buffer.armed];
         struct spi_event_t const event = {
-            .type         = spi_event_transfer_complete,
+            .type         = spi_event_data_ready,
             .mosi_pointer = buffer.mosi_buffer.get_pointer(),
-            .mosi_length  = spis_control->spis_registers->RXD.AMOUNT,
+            .mosi_length  = buffer.mosi_buffer.length,
             .miso_pointer = buffer.miso_buffer.get_pointer(),
-            .miso_length  = spis_control->spis_registers->TXD.AMOUNT
+            .miso_length  = buffer.miso_buffer.length
         };
-
-        spis_control->dma_buffer.buffer_index_enqueued =
-            spis_control->dma_buffer.next_enqueued_index();
 
         cs.exit();
         spis_control->handler(&event, spis_control->context);
@@ -667,6 +611,8 @@ static void gpio_te_pin_event_handler(gpio_te_channel_t gpio_te_channel,
  */
 static gpio_te_channel_t spis_init_dma_anomaly_109(gpio_pin_t spis_ss_pin)
 {
+    // If the application has not initialized GPIO TE, do it here.
+    // A later gpio_te_init() call by the application keeps this channel.
     if (not gpio_te_is_initialized())
     {
         uint8_t const irq_priority = 7u;
@@ -680,6 +626,7 @@ static gpio_te_channel_t spis_init_dma_anomaly_109(gpio_pin_t spis_ss_pin)
                                        gpio_te_polarity_falling,
                                        gpio_te_pin_event_handler,
                                        nullptr);
+    ASSERT(gpio_te_channel != gpio_te_channel_invalid);
 
     gpio_te_channel_enable_event(gpio_te_channel);
 

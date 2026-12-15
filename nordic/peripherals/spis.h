@@ -2,13 +2,12 @@
  * @file spis.h
  * @copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
  *
- * Perform transfers from the Noric device acting as a SPI slave using DMA.
+ * Perform transfers from the Nordic device acting as a SPI slave using DMA.
  */
 
 #pragma once
 
 #include "spi_common.h"
-#include <cstddef>
 
 #ifdef __cplusplus
 extern "C" {
@@ -57,10 +56,14 @@ void spis_deinit(spi_port_t spi_port);
  *                    wire from the master.
  * @param mosi_length The maximum number of data bytes that the slave will
  *                    accept. This value is typically sizeof(rx_buffer).
+ * The SPIS peripheral holds one buffer at a time. While a buffer is armed one
+ * more can be queued; it is armed when the armed buffer's transaction ends,
+ * and the handler then receives spi_event_data_ready for it.
+ *
  * @return bool       true  If the buffer was successfully queued for SPI slave
  *                          transfers.
- *                    false If the buffer could not be queued. This happens if
- *                    more than 2 buffers are queued at a time.
+ *                    false If the buffer could not be queued: a buffer is
+ *                          armed and another is already queued.
  */
 bool spis_enable_transfer(spi_port_t  spi_port,
                           void const* miso_buffer, size_t miso_length,

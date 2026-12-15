@@ -2,7 +2,7 @@
  * @file spim.h
  * @copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
  *
- * Perform transfers from the Noric device acting as a SPI master using DMA.
+ * Perform transfers from the Nordic device acting as a SPI master using DMA.
  */
 
 #pragma once
@@ -23,12 +23,9 @@ enum spim_flags_t
     /// Used for chaining successive Rx DMA buffers.
     SPIM_FLAG_RX_POSTINC = (1u << 1u),
 
-    /// Set up the transfer but do not start it.
+    /// Set up the transfer but do not start it; TASKS_START is triggered
+    /// elsewhere, for instance through PPI. Requires a handler.
     SPIM_FLAG_HOLD_XFER = (1u << 2u),
-
-    /// Flag indicating that the transfer will be executed multiple times.
-    /// @note @todo This value is not used.
-    SPIM_FLAG_REPEATED_XFER = (1u << 3u)
 };
 
 /**
@@ -62,16 +59,22 @@ void spim_deinit(spi_port_t spi_port);
  * Start the SPIM data transfer using DMA.
  * Nordic DMA requires that the buffers being transferred be in RAM.
  *
+ * @note nRF52832 anomaly 58: a transfer with rx_length 1 and tx_length 0 or 1
+ *       clocks out an extra byte. Such transfers are rejected by ASSERT on
+ *       devices with the anomaly.
+ *
  * @param spi_port  The SPIM peripheral to perform the data transfer.
- * @param tx_buffer
- * @param tx_length
- * @param rx_buffer
- * @param rx_length
- * @param handler
- * @param context
- * @param flags
+ * @param tx_buffer The data to send on MOSI; null if tx_length is 0.
+ * @param tx_length The number of bytes to send.
+ * @param rx_buffer The buffer receiving MISO data; null if rx_length is 0.
+ * @param rx_length The number of bytes to receive.
+ * @param handler   Called from the SPIM interrupt when the transfer completes.
+ *                  If null the transfer blocks until it completes.
+ * @param context   Passed to handler.
+ * @param flags     enum spim_flags_t values.
  *
  * @return enum spi_result_t
+ * @retval spi_result_transfer_busy If a transfer is already in progress.
  */
 enum spi_result_t spim_transfer(spi_port_t              spi_port,
                                 void const*             tx_buffer,

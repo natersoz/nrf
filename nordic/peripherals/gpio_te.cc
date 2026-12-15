@@ -127,6 +127,14 @@ void gpio_te_init(uint8_t irq_priority)
 
     ASSERT(interrupt_priority_is_valid(irq_priority));
 
+    if (gpio_te_instance_0.initialized)
+    {
+        // Already initialized, for instance by a driver (SPIS anomaly 109);
+        // keep the allocated channels and only set the priority.
+        NVIC_SetPriority(gpio_te_instance_0.irq_type, irq_priority);
+        return;
+    }
+
     gpio_te_instance_0.initialized = true;
 
     // Disable all interrupts.

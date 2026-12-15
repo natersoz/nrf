@@ -1,5 +1,5 @@
 /**
- * @file spim.c
+ * @file spim.cc
  * @copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
  *
  * Perform transfers from the Nordic device acting as a SPI master using DMA.
@@ -10,6 +10,8 @@
 #include "gpio.h"
 #include "logger.h"
 #include "nrf_cmsis.h"
+#include "nrf_erratas.h"
+#include "nordic_critical_section.h"
 #include "arm_utilities.h"
 #include "project_assert.h"
 
@@ -47,6 +49,8 @@ struct spim_control_block_t
         irq_type(irq_no),
         handler(nullptr),
         context(nullptr),
+        tx_buffer(nullptr),
+        rx_buffer(nullptr),
         transfer_in_progress(false),
         ss_pin(spi_pin_not_used),
         orc(0xFFu)
@@ -84,6 +88,12 @@ struct spim_control_block_t
     /// The user supplied context.
     /// This is carried by the SPI interface but never modified by the SPI driver.
     void *context;
+
+    /// @{ The buffers of the transfer in progress, reported on completion.
+    /// TXD.PTR, RXD.PTR advance past the data when list mode is used.
+    void const* tx_buffer;
+    void*       rx_buffer;
+    /// @}
 
     /// Transfer in progress flag.
     /// This volatile flag allows for interrupt/task resource arbitration.
@@ -137,7 +147,7 @@ static struct spim_control_block_t* const spim_instance_ptr_2 = nullptr;
 #endif  // SPIM2_ENABLED
 
 #if defined SPIM3_ENABLED
-static struct spim_control_block_t spim_instance_3(NRF_SPIM3_BASE, SPIM3_IRQn)
+static struct spim_control_block_t spim_instance_3(NRF_SPIM3_BASE, SPIM3_IRQn);
 static struct spim_control_block_t* const spim_instance_ptr_3 = &spim_instance_3;
 
 extern "C" void SPIM3_IRQHandler(void)
@@ -272,8 +282,10 @@ enum spi_result_t spim_init(spi_port_t                 spi_port,
                                                                  spi_config->shift_order);
     spim_control->spim_registers->ORC       = spi_config->orc;
 
+    spim_control->spim_registers->INTENCLR  = UINT32_MAX;
+    spim_clear_event_register(&spim_control->spim_registers->EVENTS_END);
+    spim_clear_event_register(&spim_control->spim_registers->EVENTS_STOPPED);
     spim_control->spim_registers->ENABLE    = (SPIM_ENABLE_ENABLE_Enabled << SPIM_ENABLE_ENABLE_Pos);
-    spim_control->spim_registers->INTENSET  = 0u;
 
     NVIC_SetPriority(spim_control->irq_type, spi_config->irq_priority);
     NVIC_ClearPendingIRQ(spim_control->irq_type);
@@ -290,7 +302,32 @@ void spim_deinit(spi_port_t spi_port)
     ASSERT(spim_is_initialized(spim_control));
 
     spim_abort_transfer(spi_port);
-    spim_control->spim_registers->ENABLE = (SPIM_ENABLE_ENABLE_Disabled << SPIM_ENABLE_ENABLE_Pos);
+
+    NRF_SPIM_Type* const spim_registers = spim_control->spim_registers;
+    uint32_t const psel_sck  = spim_registers->PSEL.SCK;
+    uint32_t const psel_mosi = spim_registers->PSEL.MOSI;
+    uint32_t const psel_miso = spim_registers->PSEL.MISO;
+
+    spim_registers->ENABLE = (SPIM_ENABLE_ENABLE_Disabled << SPIM_ENABLE_ENABLE_Pos);
+    NVIC_DisableIRQ(spim_control->irq_type);
+    NVIC_ClearPendingIRQ(spim_control->irq_type);
+
+    uint32_t const pin_disconnected = UINT32_MAX;
+    spim_registers->PSEL.SCK  = pin_disconnected;
+    spim_registers->PSEL.MOSI = pin_disconnected;
+    spim_registers->PSEL.MISO = pin_disconnected;
+
+    spi_pin_release(psel_sck);
+    spi_pin_release(psel_mosi);
+    spi_pin_release(psel_miso);
+    if (spim_control->ss_pin != spi_pin_not_used)
+    {
+        spi_pin_release(spim_control->ss_pin);
+        spim_control->ss_pin = spi_pin_not_used;
+    }
+
+    spim_control->handler = nullptr;
+    spim_control->context = nullptr;
 }
 
 enum spi_result_t spim_transfer(spi_port_t              spi_port,
@@ -307,12 +344,16 @@ enum spi_result_t spim_transfer(spi_port_t              spi_port,
     ASSERT(spim_control);
     ASSERT(spim_is_initialized(spim_control));
 
-    // If buffer pointers are not null then their length must not be zero
-    // and they must be RAM based.
+    // A buffer and its length are both given or both absent;
+    // buffers must be RAM based.
     if (tx_buffer != nullptr)
     {
         ASSERT(tx_length > 0u);
         ASSERT(is_valid_ram(tx_buffer, tx_length));
+    }
+    else
+    {
+        ASSERT(tx_length == 0u);
     }
 
     if (rx_buffer != nullptr)
@@ -320,20 +361,43 @@ enum spi_result_t spim_transfer(spi_port_t              spi_port,
         ASSERT(rx_length > 0u);
         ASSERT(is_valid_ram(rx_buffer, rx_length));
     }
-
-    enum spi_result_t result = spi_result_success;
-
-    if (spim_control->transfer_in_progress)
+    else
     {
-        result = spi_result_transfer_busy;
-        logger &logger = logger.instance();
-        logger.error("%s, error: %d", __func__, result);
-        return result;
+        ASSERT(rx_length == 0u);
     }
 
-    spim_control->transfer_in_progress = true;
-    spim_control->handler              = handler;
-    spim_control->context              = context;
+    // Anomaly 58: an extra byte is clocked out when RXD.MAXCNT == 1 and
+    // TXD.MAXCNT <= 1.
+    if (nrf52_errata_58())
+    {
+        ASSERT(not ((rx_length == 1u) and (tx_length <= 1u)));
+    }
+
+    // A held transfer is started elsewhere; without a handler there would be
+    // nothing to wait for.
+    if (flags & SPIM_FLAG_HOLD_XFER)
+    {
+        ASSERT(handler);
+    }
+
+    {
+        // Check and claim the SPIM atomically; a transfer may be started from
+        // the completion handler of the previous one.
+        nordic::auto_critical_section critical_section;
+        if (spim_control->transfer_in_progress)
+        {
+            enum spi_result_t const result = spi_result_transfer_busy;
+            logger &logger = logger.instance();
+            logger.error("%s, error: %d", __func__, result);
+            return result;
+        }
+        spim_control->transfer_in_progress = true;
+    }
+
+    spim_control->handler   = handler;
+    spim_control->context   = context;
+    spim_control->tx_buffer = tx_buffer;
+    spim_control->rx_buffer = rx_buffer;
 
     if (spim_control->ss_pin != spi_pin_not_used)
     {
@@ -348,48 +412,48 @@ enum spi_result_t spim_transfer(spi_port_t              spi_port,
 
     spim_clear_event_register(&spim_control->spim_registers->EVENTS_END);
 
-    /// @todo Understand how the DMA list operations work.
     spim_control->spim_registers->TXD.LIST = (SPIM_FLAG_TX_POSTINC & flags) ? 1u : 0u;
     spim_control->spim_registers->RXD.LIST = (SPIM_FLAG_RX_POSTINC & flags) ? 1u : 0u;
 
-    /// @todo This conditional is the notion of setting up without actually
-    /// starting the transfer. Determine whether this is useful or not.
-    /// Supporting this case seems related to somehow being triggered by an
-    /// event. In this case we have to be concerned with errata
-    /// SPIM_NRF52_ANOMALY_109_WORKAROUND.
+    // Set up the completion interrupt before starting the transfer.
+    if (spim_control->handler)
+    {
+        spim_control->spim_registers->INTENSET = SPIM_INTENSET_END_Msk;
+        NVIC_EnableIRQ(spim_control->irq_type);
+    }
+    else
+    {
+        spim_control->spim_registers->INTENCLR = SPIM_INTENSET_END_Msk;
+    }
+
+    /// @todo SPIM_FLAG_HOLD_XFER: a transfer started by an event may need the
+    /// anomaly 109 workaround (see nrfx_spim.c).
     if (not bool(flags & SPIM_FLAG_HOLD_XFER))
     {
         // Start the DMA transfer
         spim_control->spim_registers->TASKS_START = 1u;
     }
 
-    if (spim_control->handler)
+    if (not spim_control->handler)
     {
-        spim_control->spim_registers->INTENSET = SPIM_INTENSET_END_Msk;
-
-        NVIC_ClearPendingIRQ(spim_control->irq_type);
-        NVIC_EnableIRQ(spim_control->irq_type);
-    }
-    else
-    {
-        spim_control->spim_registers->INTENCLR = SPIM_INTENSET_END_Msk;
         while (spim_control->spim_registers->EVENTS_END == 0u)
         {
             /// @todo need timeout with error handling.
         }
         spim_clear_event_register(&spim_control->spim_registers->EVENTS_END);
-        spim_control->transfer_in_progress = false;
 
         if (spim_control->ss_pin != spi_pin_not_used)
         {
             gpio_pin_set(spim_control->ss_pin);
         }
+        spim_control->transfer_in_progress = false;
     }
 
-    // log_spim_registers(spim_control->spim_registers);
-
-    return result;
+    return spi_result_success;
 }
+
+/// The limit on polling for EVENTS_STOPPED in spim_abort_transfer().
+static constexpr uint32_t const spim_stop_wait_limit = 100000u;
 
 void spim_abort_transfer(spi_port_t spi_port)
 {
@@ -405,16 +469,31 @@ void spim_abort_transfer(spi_port_t spi_port)
 
     if (spim_control->transfer_in_progress)
     {
+        // Clear a STOPPED left by an earlier stop, so that the wait below is
+        // for this one.
+        spim_clear_event_register(&spim_control->spim_registers->EVENTS_STOPPED);
         spim_control->spim_registers->TASKS_STOP = 1u;
 
+        uint32_t wait_count = 0u;
         while (not spim_control->spim_registers->EVENTS_STOPPED)
         {
-            // Block while pending SPI transactions complete.
+            if (++wait_count >= spim_stop_wait_limit)
+            {
+                logger::instance().warn("spim_abort_transfer: STOPPED timeout");
+                break;
+            }
+        }
+        spim_clear_event_register(&spim_control->spim_registers->EVENTS_STOPPED);
+
+        if (spim_control->ss_pin != spi_pin_not_used)
+        {
+            gpio_pin_set(spim_control->ss_pin);
         }
         spim_control->transfer_in_progress = false;
     }
 
     spim_clear_event_register(&spim_control->spim_registers->EVENTS_END);
+    NVIC_ClearPendingIRQ(spim_control->irq_type);
 }
 
 /** Called from the SPIM interrupt completion ISR. */
@@ -434,9 +513,9 @@ static void finish_transfer(struct spim_control_block_t* const spim_control)
     {
         spi_event_t const spi_event = {
             .type         = spi_event_transfer_complete,
-            .mosi_pointer = reinterpret_cast<void*>(spim_control->spim_registers->TXD.PTR),
+            .mosi_pointer = spim_control->tx_buffer,
             .mosi_length  = spim_control->spim_registers->TXD.AMOUNT,
-            .miso_pointer = reinterpret_cast<void*>(spim_control->spim_registers->RXD.PTR),
+            .miso_pointer = spim_control->rx_buffer,
             .miso_length  = spim_control->spim_registers->RXD.AMOUNT,
         };
         spim_control->handler(&spi_event, spim_control->context);
