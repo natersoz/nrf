@@ -39,12 +39,11 @@ public:
 static timer_observable<> timer_test_observable(1u);
 static timer_gpio_te timer_gpio_te(timer_test_observable.msec_to_ticks(500u));
 
-static void gpio_te_port_event_handler(uint32_t latched, void* context)
+static void gpio_te_port_event_handler(uint32_t pins, uint32_t pins_high, void* context)
 {
-    (void)latched;
     (void)context;
     logger &logger = logger::instance();
-    logger.debug("GPIO PORT event");
+    logger.debug("GPIO PORT event, pins: 0x%08x, high: 0x%08x", pins, pins_high);
 }
 
 void gpio_te_pin_event_handler(gpio_te_channel_t gpio_te_channel,

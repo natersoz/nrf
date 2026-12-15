@@ -24,7 +24,23 @@ typedef uint8_t gpio_te_channel_t;
 typedef void (* gpio_te_pin_event_handler_t) (gpio_te_channel_t gpio_te_channel,
                                               void*             context);
 
-typedef void (* gpio_te_port_event_handler_t) (uint32_t latch_detect_pins,
+/**
+ * The GPIO TE PORT event handler function signature.
+ *
+ * Each GPIO pin configured with a SENSE level reports when its input matches
+ * that level. The driver then switches the pin's SENSE to the opposite level,
+ * so that the pin's DETECT signal goes low and the pin reports again when its
+ * input changes back. Each pin therefore reports both of its transitions,
+ * for a button both the press and the release.
+ *
+ * @param pins      The pins whose input matched their SENSE level,
+ *                  one bit per pin number.
+ * @param pins_high Of those pins, the ones whose input was sensed high.
+ *                  The others in pins were sensed low.
+ * @param context   The user supplied context passed to gpio_te_port_enable().
+ */
+typedef void (* gpio_te_port_event_handler_t) (uint32_t pins,
+                                               uint32_t pins_high,
                                                void*    context);
 
 /**
@@ -83,15 +99,16 @@ bool gpio_te_is_initialized(void);
  *
  * Once GPIO pins have been configured as the source for DETECT, this function
  * can be called to enable the Port event.
+ * Pins that already match their SENSE level are reported straight away.
  *
  * @param port_event_handler When the Port event occurs this function will be called.
  * @param port_event_context When the Port event occurs the port event handler
  *                           will be passed context as its parameter.
- * @param latched_detection  true Latches GPIO pin values to their 'detect' state
- *                           when the gpio is configure for detect. The latched
- *                           value is stored in the LATCH register.
- *                           false  TBD
- * @todo Determine the DETECT behavior - its not well documented.
+ * @param latched_detection  true:  DETECT follows the LATCH register
+ *                                  (DETECTMODE LDETECT), so a pin that changes
+ *                                  for a short time is still reported.
+ *                           false: DETECT follows the pin inputs directly.
+ *                           Either way the pins are reported from LATCH.
  */
 void gpio_te_port_enable(gpio_te_port_event_handler_t   port_event_handler,
                          void*                          port_event_context,

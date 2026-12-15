@@ -58,11 +58,11 @@ void rtc1_observer::expiration_notify()
     led_state_set(led_index_on, true);
 }
 
-static void gpio_port_event_handler(uint32_t latched, void* context)
+static void gpio_port_event_handler(uint32_t pins, uint32_t pins_high, void* context)
 {
     (void)context;
     logger &logger = logger::instance();
-    logger.info("GPIO PORT, latched 0x%08x", latched);
+    logger.info("GPIO PORT, pins: 0x%08x, high: 0x%08x", pins, pins_high);
     logger.info("Button: %u, %u, %u, %u",
                  button_state_get(0u),
                  button_state_get(1u),
@@ -94,9 +94,8 @@ int main()
     uint8_t gpio_irq_priority = 7u;
     gpio_te_init(gpio_irq_priority);
 
-    // Note: ldetect of true will yield an EVENTS_PORT interrupt storm.
-    // Do not use until that gets figured out.
-    bool const ldetect = false;
+    // DETECT follows LATCH (LDETECT), so a short button press is still seen.
+    bool const ldetect = true;
     gpio_te_port_enable(gpio_port_event_handler, nullptr, ldetect);
 
     uint32_t const timer_ticks_per_second = rtc1_observable.ticks_per_second();

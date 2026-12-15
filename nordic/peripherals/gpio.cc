@@ -91,14 +91,18 @@ void gpio_set_sense_level(gpio_pin_t                pin_no,
     ASSERT(pin_no < gpio_pin_limit);
     ASSERT(static_cast<unsigned int>(sense) < gpio_sense_limit);
 
-    uint32_t sense_bits = static_cast<uint32_t>(sense) << GPIO_PIN_CNF_SENSE_Pos;
+    uint32_t const sense_bits = static_cast<uint32_t>(sense) << GPIO_PIN_CNF_SENSE_Pos;
     NRF_GPIO_Type* const gpio_registers = reinterpret_cast<NRF_GPIO_Type *>(NRF_P0_BASE);
-    gpio_registers->PIN_CNF[pin_no] &= GPIO_PIN_CNF_SENSE_Msk;
-    gpio_registers->PIN_CNF[pin_no] |= sense_bits;
+
+    // Change only the SENSE field, in a single write, keeping the rest of the
+    // pin configuration.
+    uint32_t const config = gpio_registers->PIN_CNF[pin_no];
+    gpio_registers->PIN_CNF[pin_no] = (config & ~GPIO_PIN_CNF_SENSE_Msk) | sense_bits;
 }
 
 enum gpio_sense_level_t gpio_get_sense_level(gpio_pin_t pin_no)
 {
+    ASSERT(pin_no < gpio_pin_limit);
     NRF_GPIO_Type* const gpio_registers = reinterpret_cast<NRF_GPIO_Type *>(NRF_P0_BASE);
     uint32_t const config = gpio_registers->PIN_CNF[pin_no];
     uint32_t const sense = (config & GPIO_PIN_CNF_SENSE_Msk) >> GPIO_PIN_CNF_SENSE_Pos;

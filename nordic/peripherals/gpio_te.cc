@@ -4,6 +4,7 @@
  */
 
 #include "gpio_te.h"
+#include "gpio.h"
 #include "logger.h"
 #include "nrf_cmsis.h"
 #include "arm_utilities.h"
@@ -152,11 +153,19 @@ void gpio_te_port_enable(gpio_te_port_event_handler_t   port_event_handler,
         (GPIO_DETECTMODE_DETECTMODE_LDETECT << GPIO_DETECTMODE_DETECTMODE_Pos) :
         (GPIO_DETECTMODE_DETECTMODE_Default << GPIO_DETECTMODE_DETECTMODE_Pos) ;
 
-    gpio_te_instance_0.gpio_registers->DETECTMODE  = detect_mode;
-    gpio_te_instance_0.gpio_registers->LATCH       = UINT32_MAX;
     gpio_te_instance_0.gpio_te_registers->INTENCLR = GPIOTE_INTENSET_PORT_Msk;
+    gpio_te_instance_0.gpio_registers->DETECTMODE  = detect_mode;
     gpio_te_clear_event_register(&gpio_te_instance_0.gpio_te_registers->EVENTS_PORT);
     gpio_te_instance_0.gpio_te_registers->INTENSET = GPIOTE_INTENSET_PORT_Msk;
+
+    // LATCH is left as it is: a pin that already matches its SENSE level
+    // cannot be cleared from LATCH, and with DETECTMODE LDETECT it would hold
+    // DETECT high so that no PORT event ever occurs. Have the interrupt handler
+    // report such pins now.
+    if (gpio_te_instance_0.gpio_registers->LATCH != 0u)
+    {
+        NVIC_SetPendingIRQ(gpio_te_instance_0.irq_type);
+    }
 }
 
 void gpio_te_port_disable(void)
@@ -383,6 +392,88 @@ void gpio_te_channel_bind_event(gpio_te_channel_t channel,
         reinterpret_cast<uintptr_t>(event_in_register_pointer);
 }
 
+/**
+ * The number of LATCH reads made by one call to port_event_process().
+ * A pin whose input keeps changing while it is processed is reported again;
+ * past this limit the remaining pins are left for the next interrupt.
+ */
+static constexpr unsigned int const port_event_pass_limit = 4u;
+
+/**
+ * Report the pins latched in LATCH to the PORT event handler.
+ *
+ * A LATCH bit cannot be cleared while its pin's input still matches the pin's
+ * SENSE level, and with DETECTMODE LDETECT that bit holds DETECT high, so no
+ * further PORT event can occur. Each latched pin therefore has its SENSE level
+ * switched to the opposite level before its LATCH bit is cleared; the pin then
+ * reports again when its input changes back.
+ *
+ * Only the bits read are cleared, so that a pin latched after LATCH was read
+ * is not lost; it is read on the next pass.
+ */
+static void port_event_process(struct gpio_te_control_block_t* gpio_te_control)
+{
+    NRF_GPIO_Type* const gpio_registers = gpio_te_control->gpio_registers;
+
+    for (unsigned int pass = 0u; pass < port_event_pass_limit; ++pass)
+    {
+        uint32_t const pins = gpio_registers->LATCH;
+        if (pins == 0u)
+        {
+            return;
+        }
+
+        uint32_t pins_high = 0u;
+        for (gpio_pin_t pin_no = 0u; pin_no < gpio_pin_limit; ++pin_no)
+        {
+            uint32_t const pin_mask = 1u << pin_no;
+            if (pins & pin_mask)
+            {
+                enum gpio_sense_level_t const sense = gpio_get_sense_level(pin_no);
+                if (sense == gpio_sense_high)
+                {
+                    pins_high |= pin_mask;
+                    gpio_set_sense_level(pin_no, gpio_sense_low);
+                }
+                else if (sense == gpio_sense_low)
+                {
+                    gpio_set_sense_level(pin_no, gpio_sense_high);
+                }
+            }
+        }
+
+        gpio_registers->LATCH = pins;
+
+        /*
+         * Errata nRF52832 Rev2 [173]
+         * GPIO: Writes to LATCH register take several CPU cycles to take effect.
+         * A read right after the write returns the old value, which would
+         * report these pins again, now against their switched SENSE levels.
+         * Workaround: 3 dummy reads of LATCH between the write and the read.
+         */
+        for (unsigned int dummy_read = 0u; dummy_read < 3u; ++dummy_read)
+        {
+            uint32_t volatile const dummy = gpio_registers->LATCH;
+            (void) dummy;
+        }
+
+        logger::instance().debug("GPIO TE event: port, pins: 0x%08x, high: 0x%08x",
+                                 pins, pins_high);
+
+        gpio_te_control->port_event_handler(pins,
+                                            pins_high,
+                                            gpio_te_control->port_event_context);
+    }
+
+    // Pins are still latched after the pass limit; with DETECTMODE LDETECT
+    // DETECT stays high and gives no new PORT event, so process them on the
+    // next interrupt.
+    if (gpio_registers->LATCH != 0u)
+    {
+        NVIC_SetPendingIRQ(gpio_te_control->irq_type);
+    }
+}
+
 static void irq_handler_gpio_te(struct gpio_te_control_block_t* gpio_te_control)
 {
     logger &logger = logger::instance();
@@ -390,35 +481,14 @@ static void irq_handler_gpio_te(struct gpio_te_control_block_t* gpio_te_control)
     if (gpio_te_control->gpio_te_registers->EVENTS_PORT)
     {
         gpio_te_clear_event_register(&gpio_te_control->gpio_te_registers->EVENTS_PORT);
+    }
 
-        /**
-         * I have not idea why this works, but it does. Clearing the LATCH before
-         * reading should reset its value to zero, but it does not.
-         * LATCH carries the correct value when it should be zero.
-         *
-         * If LATCH is written after reading then the value of the previous
-         * EVENTS_PORT is bit-wise or'd with the current value most of the time.
-         *
-         * This is probably related to:
-         * Errata nRF52832 Rev2, v1.0 3.44 [173]
-         * GPIO: Writes to LATCH register take several CPU cycles to take effect
-         * Conditions:   Reading the LATCH register right after writing to it.
-         * Consequences: Old value of the LATCH register is read.
-         * Workaround:   Have at least 3 CPU cycles of delay between the write
-         *               and the subsequent read to the LATCH register.
-         *               This can be achieved by having 3 dummy reads to the
-         *               LATCH register.
-         *
-         * @note I have tried the errata workaround with no success.
-         *       Also tried reading the NRF_GPIO_Type::IN - which has the bit
-         *       expected set, but others set as well.
-         */
-        gpio_te_control->gpio_registers->LATCH = UINT32_MAX;
-        uint32_t const latched = gpio_te_control->gpio_registers->LATCH;
-
-        logger.debug("GPIO TE event: port, latched: 0x%08x", latched);
-        gpio_te_control->port_event_handler(latched,
-                                            gpio_te_control->port_event_context);
+    // Also process LATCH without EVENTS_PORT: gpio_te_port_enable() and
+    // port_event_process() pend this interrupt for pins already latched.
+    if (gpio_te_control->port_event_handler and
+        (gpio_te_control->gpio_te_registers->INTENSET & GPIOTE_INTENSET_PORT_Msk))
+    {
+        port_event_process(gpio_te_control);
     }
 
     for (gpio_te_channel_t channel = 0u; channel < gpio_te_instance_0.channel_count; ++channel)
