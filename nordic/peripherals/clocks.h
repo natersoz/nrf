@@ -32,7 +32,7 @@ enum lfclk_source
  * @param source
  */
 void lfclk_enable(enum lfclk_source source);
-void lfclk_disable();
+void lfclk_disable(void);
 
 #ifdef __cplusplus
 }

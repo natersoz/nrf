@@ -43,6 +43,9 @@ static char rtt_os_buffer[4096u];
 static uint8_t usart_tx_buffer[2048u];
 static uint8_t usart_rx_buffer[  32u];
 
+/// The client buffer for usart_read(); usart_rx_buffer belongs to the driver.
+static uint8_t usart_read_buffer[32u];
+
 static const char test_data[] = {
     'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h',
     'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p',
@@ -77,11 +80,11 @@ static void usart_event_handler(usart_event_t const* event, void* context)
     case usart_rx_complete:
         {
             size_t const n_read = usart_read(usart_port,
-                                             usart_rx_buffer,
-                                             sizeof(usart_rx_buffer));
+                                             usart_read_buffer,
+                                             sizeof(usart_read_buffer));
             logger.info("rx_read: %4u, event rx: %4u", n_read, event->value);
             logger.write_data(logger::level::info,
-                              usart_rx_buffer,
+                              usart_read_buffer,
                               n_read,
                               true);
         }

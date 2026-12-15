@@ -1,5 +1,5 @@
 /**
- * @file clocks.cc A Real Time Counter class based on the Nordic RTC peripheral.
+ * @file clocks.cc Enable and disable the Nordic LFCLK.
  * @copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
  */
 
@@ -31,8 +31,6 @@ void lfclk_enable(enum lfclk_source source)
         break;
     }
 
-    (void) source_bits;
-
     NRF_CLOCK->LFCLKSRC            = source_bits;
     NRF_CLOCK->EVENTS_LFCLKSTARTED = 0;
     NRF_CLOCK->TASKS_LFCLKSTART    = 1;
@@ -43,13 +41,7 @@ void lfclk_enable(enum lfclk_source source)
     }
 }
 
-void lfclk_disable(enum lfclk_source source)
+void lfclk_disable(void)
 {
-    (void)source;
     NRF_CLOCK->TASKS_LFCLKSTOP = 1u;
-}
-
-extern "C"
-void POWER_CLOCK_IRQHandler(void)
-{
 }

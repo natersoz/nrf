@@ -3,6 +3,8 @@
  * Enable/Disable the nRF5x Memory watch unit.
  */
 
+#pragma once
+
 #ifdef __cplusplus
 extern "C" {
 #endif

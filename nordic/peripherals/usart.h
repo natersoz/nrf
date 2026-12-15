@@ -2,7 +2,7 @@
  * @file usart.h
  * @copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
  *
- * Perform transfers from the Noric device acting as a SPI master using DMA.
+ * Nordic UARTE driver: USART transfers using DMA.
  */
 
 #pragma once
@@ -34,8 +34,8 @@ struct usart_config_t
     gpio_pin_t tx_pin;
     gpio_pin_t rx_pin;
 
-    /// Set to usart_pin_not_used if not used.
-    /// @note Nordic USART supports CTS/RTS as flow control.
+    /// Set both to usart_pin_not_used if not used; when both are set,
+    /// hardware flow control is enabled. CTS is an input, RTS an output.
     gpio_pin_t cts_pin;
     gpio_pin_t rts_pin;
 
@@ -58,6 +58,8 @@ enum usart_event_type
     /// Member value contains the number of bytes received.
     usart_rx_complete,
 
+    /// The UARTE reported an overrun (value 0), or received data was dropped
+    /// since the Rx buffer was full (value: the number of bytes dropped).
     usart_rx_error_overrun,
     usart_rx_error_parity,
     usart_rx_error_framing,
@@ -73,7 +75,7 @@ struct usart_event_t
 /**
  * @brief USART event handler type.
  */
-typedef void (* usart_event_handler_t) (usart_event_t const* event, void *context);
+typedef void (* usart_event_handler_t) (struct usart_event_t const* event, void *context);
 
 /**
  * Initialize the USART device driver for use. The device driver will be in the
@@ -95,12 +97,12 @@ typedef void (* usart_event_handler_t) (usart_event_t const* event, void *contex
  * @param rx_length     The length of the Rx buffer allocation in bytes.
  * @param context       A client supplied context.
  *
- * @note The rx_buffer is split into 2 parts so the the DMA double buffering
- * can be exploited. One half is pre-queued into the DMA handler while the
- * other half is actively processing or ready to process Rx data. If an odd
- * value length is passed in, one byte will be wasted.
+ * @note The rx_buffer is split: half holds two DMA buffers of rx_length / 4
+ * bytes each (at most 255 each on the nRF52832), so that DMA double buffering
+ * can be exploited; the rest holds the received data waiting to be read.
+ * rx_length must be at least 4.
  * @note If usart_rx_complete notifications are required for every byte received
- * then pass in an rx_length of two. This will cause a Rx DMA notification for
+ * then pass in an rx_length of four to seven. This will cause a Rx DMA notification for
  * every byte received. For Rx buffers larger than 1 byte per DMA fill it may
  * be useful, depending on the application, to call usart_read_fill() based on a
  * timer tick or some other event. This will force the Rx DMA buffers to fill,
@@ -123,6 +125,13 @@ void usart_init(usart_port_t                 usart_port,
  * @param usart_port The USART instance.
  */
 void usart_deinit(usart_port_t usart_port);
+
+/**
+ * Get the baud rate set into the USART.
+ * @param usart_port The USART instance.
+ * @return uint32_t The baud rate, calculated from the BAUDRATE register.
+ */
+uint32_t usart_get_baud_rate(usart_port_t usart_port);
 
 /**
  * Write data to the USART.
@@ -221,7 +230,8 @@ void usart_read_start(usart_port_t usart_port);
 
 /**
  * Stop the USART Rx read process. Although the read operations are halted
- * the data buffer integrity is intact. Data can be read using the read()
+ * the data buffer integrity is intact: data already received, including the
+ * Rx FIFO, is kept in the driver as far as it fits. Data can be read using the read()
  * operation and re-enabled using usart_read_start(). The data stream will
  * be received without interruption unless the Rx buffer overflows.
  *

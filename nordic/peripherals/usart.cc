@@ -34,6 +34,10 @@ static constexpr size_t const max_dma_length = std::numeric_limits<uint8_t>::max
 
 static constexpr uint32_t const hfclk = 16'000'000u;        // HFCLK in Hz.
 
+/// The Rx buffer holds two DMA buffers of at least 1 byte and an Rx circular
+/// buffer of at least 2 bytes.
+static constexpr size_t const usart_rx_length_min = 4u;
+
 using usart_allocator = fixed_allocator<uint8_t>;
 using usart_buffer    = boost::circular_buffer<uint8_t, usart_allocator>;
 
@@ -154,13 +158,12 @@ struct usart_control_block_t
      */
     IRQn_Type const irq_type;
 
-    /// The user supplied callback function.
-    /// When the spi transfer is complete this function is called.
+    /// The user supplied callback function, called on USART events.
     usart_event_handler_t handler;
 
     /// The user supplied context.
     /// This is carried by the USART interface but never modified by the USART driver.
-    void const* context;
+    void* context;
 
     /// Set to true when the DMA TXD.PTR, TXD.MAXCNT registeres are set.
     /// Set to false when EVENTS_tXSTARTED has been received.
@@ -254,12 +257,25 @@ static void usart_clear_event_register(uint32_t volatile* usart_event_register)
     (void) dummy;
 }
 
-static void usart_wait_for_event_register(uint32_t volatile* usart_event_register)
+/// The limit on polling for an event in usart_wait_for_event_register().
+static constexpr uint32_t const usart_event_wait_limit = 1000000u;
+
+/**
+ * Wait for an event, then clear it.
+ * @return bool true if the event occurred; false on timeout.
+ */
+static bool usart_wait_for_event_register(uint32_t volatile* usart_event_register)
 {
-    while (not *usart_event_register)
+    for (uint32_t wait_count = 0u; not *usart_event_register; ++wait_count)
     {
+        if (wait_count >= usart_event_wait_limit)
+        {
+            logger::instance().warn("usart: event wait timeout");
+            return false;
+        }
     }
     usart_clear_event_register(usart_event_register);
+    return true;
 }
 
 // Set the pin as an output, with the initial value high.
@@ -273,6 +289,26 @@ static void usart_pin_config_input(gpio_pin_t pin)
 {
     gpio_pin_clear(pin);
     gpio_configure_input(pin, gpio_pull_none, gpio_sense_disable);
+}
+
+/**
+ * Return a pin used by the UARTE to its reset state: input, input buffer
+ * disconnected, no pull.
+ * @param psel The PSEL register value; nothing is done if not connected.
+ */
+static void usart_pin_release(uint32_t psel)
+{
+    if ((psel & UARTE_PSEL_TXD_CONNECT_Msk) == 0u)
+    {
+        gpio_pin_t const pin_no = static_cast<gpio_pin_t>(psel & UARTE_PSEL_TXD_PIN_Msk);
+        bool const connect_pin_input = false;
+        gpio_configure(pin_no,
+                       gpio_direction_in,
+                       connect_pin_input,
+                       gpio_pull_none,
+                       gpio_drive_s1s0,
+                       gpio_sense_disable);
+    }
 }
 
 /* Note: The lookup table method, which is what PS 1.4 Section 35.10.11
@@ -333,14 +369,39 @@ static void usart_dma_queue_rx_buffer(struct usart_control_block_t* usart_contro
     usart_control->rx_dma_index ^= 1u;
 }
 
-static size_t usart_dma_dequeue_rx_buffer(struct usart_control_block_t* usart_control)
+/**
+ * Move received data into the Rx circular buffer, as much as fits.
+ * @return size_t The number of bytes that did not fit and were dropped.
+ */
+static size_t usart_rx_buffer_insert(struct usart_control_block_t* usart_control,
+                                     uint8_t const* rx_ptr, size_t rx_len)
+{
+    size_t const insert_len = std::min(rx_len, usart_control->rx_buffer.reserve());
+    usart_control->rx_buffer.insert(usart_control->rx_buffer.end(), rx_ptr, rx_ptr + insert_len);
+    return rx_len - insert_len;
+}
+
+/**
+ * Dequeue the Rx DMA buffer which has completed (ENDRX).
+ * @param rx_dropped Set to the number of bytes dropped since the Rx circular
+ *                   buffer was full.
+ * @return size_t The number of bytes received into the DMA buffer.
+ */
+static size_t usart_dma_dequeue_rx_buffer(struct usart_control_block_t* usart_control,
+                                          size_t& rx_dropped)
 {
     ASSERT(usart_control->rx_dma_state > 0u);
 
-    uint8_t const* rx_ptr = usart_control->rx_dma_buffer[usart_control->rx_dma_index].ptr;
+    // rx_dma_index is the buffer to queue next. With two buffers queued it is
+    // also the older one, which has completed; with one buffer queued the
+    // completed buffer is the other one.
+    uint8_t const index = (usart_control->rx_dma_state == rx_dma_buffer_count) ?
+        usart_control->rx_dma_index : (usart_control->rx_dma_index ^ 1u);
+
+    uint8_t const* rx_ptr = usart_control->rx_dma_buffer[index].ptr;
     size_t  const  rx_len = usart_control->usart_registers->RXD.AMOUNT;
 
-    usart_control->rx_buffer.insert(usart_control->rx_buffer.end(), rx_ptr, rx_ptr + rx_len);
+    rx_dropped = usart_rx_buffer_insert(usart_control, rx_ptr, rx_len);
     usart_control->rx_dma_state -= 1u;
 
     return rx_len;
@@ -365,17 +426,28 @@ void usart_init(usart_port_t                    usart_port,
     ASSERT(is_valid_ram(tx_buffer, tx_length));
     ASSERT(is_valid_ram(rx_buffer, rx_length));
 
+    // The Rx buffer is split: the first part holds the two Rx DMA buffers,
+    // the rest holds the Rx circular buffer the client reads from.
+    ASSERT(rx_length >= usart_rx_length_min);
+    size_t const rx_chunk = std::min(rx_length / 4u, max_dma_length);
+    size_t const rx_dma_length = rx_chunk * rx_dma_buffer_count;
+    uint8_t* const rx_buffer_8 = static_cast<uint8_t*>(rx_buffer);
+
+    // RTS and CTS are used together, for hardware flow control.
+    bool const flow_control = (usart_config->cts_pin != usart_pin_not_used);
+    ASSERT(flow_control == (usart_config->rts_pin != usart_pin_not_used));
+
     usart_control->handler = usart_event_handler;
     usart_control->context = usart_context;
     usart_control->tx_dma_in_progress = false;
 
-    usart_control->rx_allocator.assign(static_cast<uint8_t*>(rx_buffer), rx_length);
+    usart_control->rx_allocator.assign(rx_buffer_8 + rx_dma_length, rx_length - rx_dma_length);
     usart_control->tx_allocator.assign(static_cast<uint8_t*>(tx_buffer), tx_length);
 
     usart_control->rx_buffer.get_allocator() = usart_control->rx_allocator;
     usart_control->tx_buffer.get_allocator() = usart_control->tx_allocator;
 
-    usart_control->rx_buffer.set_capacity(rx_length);
+    usart_control->rx_buffer.set_capacity(rx_length - rx_dma_length);
     usart_control->tx_buffer.set_capacity(tx_length);
 
     if (usart_config->tx_pin != usart_pin_not_used)
@@ -384,9 +456,10 @@ void usart_init(usart_port_t                    usart_port,
         usart_control->usart_registers->PSEL.TXD = usart_config->tx_pin;
     }
 
+    // CTS: input from the peer; low when the peer can receive.
     if (usart_config->cts_pin != usart_pin_not_used)
     {
-        usart_pin_config_output(usart_config->cts_pin);
+        usart_pin_config_input(usart_config->cts_pin);
         usart_control->usart_registers->PSEL.CTS = usart_config->cts_pin;
     }
 
@@ -396,23 +469,24 @@ void usart_init(usart_port_t                    usart_port,
         usart_control->usart_registers->PSEL.RXD = usart_config->rx_pin;
     }
 
+    // RTS: output to the peer, initially high (not ready to receive).
     if (usart_config->rts_pin != usart_pin_not_used)
     {
-        usart_pin_config_input(usart_config->rts_pin);
-        usart_control->usart_registers->PSEL.RTS = usart_config->rx_pin;
+        usart_pin_config_output(usart_config->rts_pin);
+        usart_control->usart_registers->PSEL.RTS = usart_config->rts_pin;
     }
 
     // Init will start with everything disabled.
     // The user must call usart_read_start() to enable the Rx data flow.
     usart_control->usart_registers->BAUDRATE = usart_baud_rate_to_reg(usart_config->baud_rate);
+    usart_control->usart_registers->CONFIG   = flow_control ?
+        (UARTE_CONFIG_HWFC_Enabled  << UARTE_CONFIG_HWFC_Pos) :
+        (UARTE_CONFIG_HWFC_Disabled << UARTE_CONFIG_HWFC_Pos) ;
     usart_control->usart_registers->ENABLE   = (UARTE_ENABLE_ENABLE_Enabled << UARTE_ENABLE_ENABLE_Pos);
     usart_control->usart_registers->SHORTS   = 0u;
     usart_control->usart_registers->INTENCLR = std::numeric_limits<uint32_t>::max();
 
     // Set up the Rx DMA buffers, but don't queue anything. Rx is not yet started.
-    size_t rx_chunk = std::min(rx_length / 2u, max_dma_length / 2u);
-    uint8_t* rx_buffer_8 = static_cast<uint8_t*>(rx_buffer);
-
     usart_control->rx_dma_buffer[0u].ptr       = rx_buffer_8;
     usart_control->rx_dma_buffer[0u].length    = rx_chunk;
 
@@ -440,7 +514,29 @@ void usart_deinit(usart_port_t usart_port)
     usart_write_stop(usart_port);
     usart_read_stop(usart_port);
 
-    usart_control->usart_registers->ENABLE = (UARTE_ENABLE_ENABLE_Disabled << UARTE_ENABLE_ENABLE_Pos);
+    NRF_UARTE_Type* const usart_registers = usart_control->usart_registers;
+    uint32_t const psel_txd = usart_registers->PSEL.TXD;
+    uint32_t const psel_rxd = usart_registers->PSEL.RXD;
+    uint32_t const psel_cts = usart_registers->PSEL.CTS;
+    uint32_t const psel_rts = usart_registers->PSEL.RTS;
+
+    usart_registers->ENABLE = (UARTE_ENABLE_ENABLE_Disabled << UARTE_ENABLE_ENABLE_Pos);
+    NVIC_DisableIRQ(usart_control->irq_type);
+    NVIC_ClearPendingIRQ(usart_control->irq_type);
+
+    uint32_t const pin_disconnected = UINT32_MAX;
+    usart_registers->PSEL.TXD = pin_disconnected;
+    usart_registers->PSEL.RXD = pin_disconnected;
+    usart_registers->PSEL.CTS = pin_disconnected;
+    usart_registers->PSEL.RTS = pin_disconnected;
+
+    usart_pin_release(psel_txd);
+    usart_pin_release(psel_rxd);
+    usart_pin_release(psel_cts);
+    usart_pin_release(psel_rts);
+
+    usart_control->handler = nullptr;
+    usart_control->context = nullptr;
 }
 
 static void usart_start_tx_dma(struct usart_control_block_t*    usart_control,
@@ -576,9 +672,10 @@ void usart_read_fill(usart_port_t usart_port)
     nordic::auto_critical_section cs;
     if (usart_control->rx_dma_state > 0u)
     {
-        // Setting STOPRX will cause an ENDRX event to occur and the data.
-        // Leave the SHORTS set to UARTE_SHORTS_ENDRX_STARTRX_Msk so that Rx
-        // processing continues.
+        // STOPRX ends the current Rx DMA buffer: ENDRX, then RXTO.
+        // The ENDRX_STARTRX shortcut stays set, so reception restarts into
+        // the next queued DMA buffer; FLUSHRX is not used here since the
+        // receiver is running again.
         usart_control->usart_registers->TASKS_STOPRX = 1u;
     }
 }
@@ -612,12 +709,13 @@ void usart_read_stop(usart_port_t usart_port)
     ASSERT(usart_control);
 
     nordic::auto_critical_section cs;
-    usart_control->usart_registers->INTENCLR = usart_rx_interrupt_mask;
-    usart_control->usart_registers->SHORTS   = 0u;
+    NRF_UARTE_Type* const usart_registers = usart_control->usart_registers;
+    usart_registers->INTENCLR = usart_rx_interrupt_mask;
+    usart_registers->SHORTS   = 0u;
 
     // Ignore any errors, we are shutting down.
-    usart_clear_event_register(&usart_control->usart_registers->EVENTS_ERROR);
-    usart_clear_event_register(&usart_control->usart_registers->EVENTS_TXDRDY);
+    usart_clear_event_register(&usart_registers->EVENTS_ERROR);
+    usart_clear_event_register(&usart_registers->EVENTS_RXDRDY);
 
     if (usart_control->rx_dma_state > 0u)
     {
@@ -628,15 +726,36 @@ void usart_read_stop(usart_port_t usart_port)
          *     event: RXTO
          *     task:  FLUSHRX
          *     event: ENDRX
-         * Disable the UARTE_SHORTS_ENDRX_STARTRX_Msk so that Rx does not
-         * restart automatically.
+         * The ENDRX_STARTRX shortcut is disabled above so that Rx does not
+         * restart automatically. The data received is kept for reading.
          */
-        usart_control->usart_registers->SHORTS = 0u;
-        usart_control->usart_registers->TASKS_STOPRX = 1u;
-        usart_wait_for_event_register(&usart_control->usart_registers->EVENTS_RXTO);
+        usart_registers->TASKS_STOPRX = 1u;
+        usart_wait_for_event_register(&usart_registers->EVENTS_RXTO);
 
-        usart_control->usart_registers->TASKS_FLUSHRX = 1u;
-        usart_wait_for_event_register(&usart_control->usart_registers->EVENTS_ENDRX);
+        size_t rx_dropped = 0u;
+        if (usart_registers->EVENTS_ENDRX)
+        {
+            usart_clear_event_register(&usart_registers->EVENTS_ENDRX);
+            usart_dma_dequeue_rx_buffer(usart_control, rx_dropped);
+        }
+
+        // Flush the bytes left in the Rx FIFO (up to 4) into the DMA area.
+        uint8_t* const flush_ptr = usart_control->rx_dma_buffer[0u].ptr;
+        size_t const flush_length = usart_control->rx_dma_buffer[0u].length * rx_dma_buffer_count;
+        usart_registers->RXD.PTR    = reinterpret_cast<uintptr_t>(flush_ptr);
+        usart_registers->RXD.MAXCNT = flush_length;
+        usart_registers->TASKS_FLUSHRX = 1u;
+        if (usart_wait_for_event_register(&usart_registers->EVENTS_ENDRX))
+        {
+            rx_dropped += usart_rx_buffer_insert(usart_control, flush_ptr,
+                                                 usart_registers->RXD.AMOUNT);
+        }
+
+        if (rx_dropped > 0u)
+        {
+            logger::instance().warn("usart_read_stop: %u bytes dropped, buffer full",
+                                    rx_dropped);
+        }
 
         usart_control->rx_dma_state = 0u;
         usart_control->rx_dma_index = 0u;
@@ -647,7 +766,7 @@ void usart_read_stop(usart_port_t usart_port)
 
 static void irq_handler_usart(struct usart_control_block_t* const usart_control)
 {
-    void* usart_context = const_cast<void*>(usart_control->context);
+    void* const usart_context = usart_control->context;
 
     // A auto critical section is not used here.
     // When the USART event handler is called the critical section is exited.
@@ -796,7 +915,20 @@ static void irq_handler_usart(struct usart_control_block_t* const usart_control)
         ASSERT(usart_control->rx_dma_state > 0u);
 
         usart_control->rx_bytes_ready = 0u;
-        size_t const rx_len = usart_dma_dequeue_rx_buffer(usart_control);
+        size_t rx_dropped = 0u;
+        size_t const rx_len = usart_dma_dequeue_rx_buffer(usart_control, rx_dropped);
+
+        if (usart_control->handler and (rx_dropped > 0u))
+        {
+            // The Rx circular buffer is full; the client is not reading.
+            cs.exit();
+            struct usart_event_t const usart_event = {
+                .type  = usart_rx_error_overrun,
+                .value = rx_dropped
+            };
+            usart_control->handler(&usart_event, usart_context);
+            cs.enter();
+        }
 
         // Only send an Rx notification if there is data for the client to read.
         if (usart_control->handler and not usart_control->rx_buffer.empty())
@@ -812,11 +944,12 @@ static void irq_handler_usart(struct usart_control_block_t* const usart_control)
     }
 
     // Receiver timeout.
-    // This event is triggered after a TASKS_STOPRX is set.
+    // This event is triggered after a TASKS_STOPRX, from usart_read_fill().
+    // The ENDRX_STARTRX shortcut has already restarted the receiver, so the
+    // Rx FIFO is not flushed here.
     if (usart_control->usart_registers->EVENTS_RXTO)
     {
         usart_clear_event_register(&usart_control->usart_registers->EVENTS_RXTO);
-        usart_control->usart_registers->TASKS_FLUSHRX;
     }
 
     // UART receiver has started.
