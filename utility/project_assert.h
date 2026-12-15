@@ -14,6 +14,12 @@
 extern "C" {
 #endif
 
+/**
+ * Stop in the debugger with a breakpoint, if a debugger is attached;
+ * otherwise do nothing.
+ */
+void debugger_break(void);
+
 void assertion_failed(char const*  file_name,
                       char const*  func_name,
                       size_t       line_no,

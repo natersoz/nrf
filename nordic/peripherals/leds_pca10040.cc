@@ -1,5 +1,5 @@
 /**
- * @file leds.cc
+ * @file leds_pca10040.cc
  * @copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
  */
 
@@ -44,11 +44,12 @@ void led_state_toggle(led_index_t led_index)
 
 void leds_board_init(void)
 {
-    led_index_t led_index = 0u;
-    for (gpio_pin_t gpio_pin : led_gpio_pin_list)
+    // Set the pin levels to "off" before the pins become outputs;
+    // OUT resets to 0, which lights the active low LEDs.
+    for (led_index_t led_index = 0u; led_index < led_count; ++led_index)
     {
-        gpio_configure_output(gpio_pin, gpio_pull_none, gpio_drive_s1h0);
-        led_state_set(led_index++, false);
+        led_state_set(led_index, false);
+        gpio_configure_output(led_gpio_pin_list[led_index], gpio_pull_none, gpio_drive_s1h0);
     }
 }
 

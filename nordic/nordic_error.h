@@ -14,7 +14,8 @@
  * @param nordic_error The Nordic error codes found in the softdevice
  * header file nrf_error.h.
  *
- * @return std::error_code A std::generic_category() error_code.
+ * @return std::errc The std::errc value; 0 for NRF_SUCCESS and -1 for codes
+ *         that are not known.
  */
 std::errc nordic_to_system_error(uint32_t nordic_error);
 

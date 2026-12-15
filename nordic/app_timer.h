@@ -1,22 +1,10 @@
 /**
+ * @file app_timer.h
+ * @copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
  *
- * @details This module enables the application to create multiple timer instances based on the RTC1
- *          peripheral. Checking for time-outs and invocation of user time-out handlers is performed
- *          in the RTC1 interrupt handler. List handling is done using a software interrupt (SWI0).
- *          Both interrupt handlers are running in APP_LOW priority level.
- *
- * @details When calling app_timer_start() or app_timer_stop(), the timer operation is just queued,
- *          and the software interrupt is triggered. The actual timer start/stop operation is
- *          executed by the SWI0 interrupt handler. Since the SWI0 interrupt is running in APP_LOW,
- *          if the application code calling the timer function is running in APP_LOW or APP_HIGH,
- *          the timer operation will not be performed until the application handler has returned.
- *          This will be the case, for example, when stopping a timer from a time-out handler when not using
- *          the scheduler.
- *
- * @details Use the USE_SCHEDULER parameter of the APP_TIMER_INIT() macro to select if the
- *          @ref app_scheduler should be used or not. Even if the scheduler is
- *          not used, app_timer.h will include app_scheduler.h, so when
- *          compiling, app_scheduler.h must be available in one of the compiler include paths.
+ * An implementation of the Nordic SDK app_timer interface. Each app_timer is
+ * an rtc_observer attached to the rtc_observable passed to app_timer_init();
+ * timer expirations are notified from that RTC's interrupt.
  */
 
 #pragma once
@@ -24,10 +12,9 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#include "rtc.h"
-
 #ifdef __cplusplus
 
+#include "rtc.h"
 #include "rtc_observer.h"
 
 /**
@@ -55,8 +42,9 @@ typedef enum
     APP_TIMER_MODE_REPEATED         /// The timer will restart each time it expires.
 } app_timer_mode_t;
 
-/// @todo comments.
-#define APP_TIMER_NODE_SIZE     ((size_t) 56u)
+/// The size of the memory reserved for each timer; at least the size of the
+/// rtc_observer implementing it (checked in app_timer.cc).
+#define APP_TIMER_NODE_SIZE     ((size_t) 64u)
 struct app_timer_t
 {
     uint32_t data[APP_TIMER_NODE_SIZE / sizeof(uint32_t)];
@@ -100,18 +88,41 @@ uint32_t APP_TIMER_TICKS(uint32_t time_in_msec);
  * @param timeout_handler The timer expiration completion handler.
  *
  * @return uint32_t Always NRF_SUCCESS (can be ignored).
+ * @note A timer must be stopped before it is created again.
  */
 uint32_t app_timer_create(app_timer_id_t const        *p_timer_id,
                           app_timer_mode_t            mode,
                           app_timer_timeout_handler_t timeout_handler);
 
+/**
+ * Start a timer, or restart a running one with a new timeout.
+ *
+ * @param timer_id      The timer created with app_timer_create().
+ * @param timeout_ticks The timeout; at least APP_TIMER_MIN_TIMEOUT_TICKS.
+ * @param context       Passed to the timeout handler.
+ *
+ * @return uint32_t NRF_SUCCESS, or NRF_ERROR_INVALID_PARAM if timeout_ticks
+ *                  is less than APP_TIMER_MIN_TIMEOUT_TICKS.
+ */
 uint32_t app_timer_start(app_timer_id_t   timer_id,
                          uint32_t         timeout_ticks,
                          void             *context);
 
+/// Stop a timer. @return uint32_t Always NRF_SUCCESS.
 uint32_t app_timer_stop(app_timer_id_t timer_id);
 
+/// Stop all timers created with app_timer_create(). @return Always NRF_SUCCESS.
 uint32_t app_timer_stop_all(void);
+
+/**
+ * @{
+ * Pause and resume all timers by stopping and starting the RTC.
+ * @note The RTC is shared with its other observers, such as the logger
+ *       timestamps; they are paused as well.
+ */
+void app_timer_pause(void);
+void app_timer_resume(void);
+/** @} */
 
 /** @return uint32_t The difference between 2 application timer counts. */
 static inline uint32_t app_timer_cnt_diff_compute(uint32_t   ticks_to,

@@ -9,12 +9,9 @@
 
 #include <iterator>
 
-// Set to true  for buttons when pressed the logic leven is high.
-// Set to false for buttons when pressed the logic leven is low.
+// Set to true  for buttons when pressed the logic level is high.
+// Set to false for buttons when pressed the logic level is low.
 static bool const button_active_high = false;
-
-// The pull down configuration for the button gpio.
-//static nrf_gpio_pin_pull_t const button_gpio_pull = NRF_GPIO_PIN_PULLUP;
 
 // Buttons to gpio pin mapping.
 static gpio_pin_t const button_gpio_pin_list[] = { 13u, 14u, 15u, 16u };

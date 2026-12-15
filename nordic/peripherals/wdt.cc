@@ -106,13 +106,8 @@ extern "C" void WDT_IRQHandler(void)
     logger &logger = logger.instance();
     logger.error("%s", __func__);
 
-    // Stop in the debugger, if attached; without a debugger BKPT would
-    // escalate to a HardFault. The WDT resets the device two LFCLK cycles
-    // after the timeout.
-    if (CoreDebug->DHCSR & CoreDebug_DHCSR_C_DEBUGEN_Msk)
-    {
-        __BKPT(0);
-    }
+    // The WDT resets the device two LFCLK cycles after the timeout.
+    debugger_break();
 
     wdt_clear_event_register(&wdt_instance.wdt_registers->EVENTS_TIMEOUT);
     if (wdt_instance.handler)

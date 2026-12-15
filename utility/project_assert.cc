@@ -9,6 +9,20 @@
 #include "project_assert.h"
 #include "logger.h"
 
+#include <cstdint>
+
+void debugger_break(void)
+{
+    // ARMv7-M Debug Halting Control and Status Register; C_DEBUGEN is set
+    // while a debugger is attached. Without one BKPT escalates to HardFault.
+    uint32_t volatile const* const dhcsr = reinterpret_cast<uint32_t volatile*>(0xE000EDF0u);
+    uint32_t const c_debugen = 1u << 0u;
+    if (*dhcsr & c_debugen)
+    {
+        __asm("bkpt #0");
+    }
+}
+
 void assertion_failed(char const*  file_name,
                       char const*  func_name,
                       size_t       line_no,
@@ -19,7 +33,7 @@ void assertion_failed(char const*  file_name,
                  file_name, func_name, line_no, condition);
     logger.flush();
 
-    __asm("bkpt #0");
+    debugger_break();
 
     while (true)
     {
@@ -38,7 +52,7 @@ void assertion_check_failed(char const*  file_name,
                  file_name, func_name, line_no, param_1, reason, param_2);
     logger.flush();
 
-    __asm("bkpt #0");
+    debugger_break();
 
     while (true)
     {

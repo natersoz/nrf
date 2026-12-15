@@ -109,7 +109,7 @@ char const* nordic_error_string(uint32_t nordic_error)
     case NRF_SUCCESS:                           return "success";
     case NRF_ERROR_SVC_HANDLER_MISSING:         return "SVC handler missing";
     case NRF_ERROR_SOFTDEVICE_NOT_ENABLED:      return "softdevice not enabled";
-    case NRF_ERROR_INTERNAL:                    return "internal Error";
+    case NRF_ERROR_INTERNAL:                    return "internal error";
     case NRF_ERROR_NO_MEM:                      return "no memory";
     case NRF_ERROR_NOT_FOUND:                   return "not found";
     case NRF_ERROR_NOT_SUPPORTED:               return "not supported";
@@ -126,6 +126,14 @@ char const* nordic_error_string(uint32_t nordic_error)
     case NRF_ERROR_BUSY:                        return "busy";
     case NRF_ERROR_CONN_COUNT:                  return "too many connections";
     case NRF_ERROR_RESOURCES:                   return "no resources";
+    case BLE_ERROR_NOT_ENABLED:                 return "BLE not enabled";
+    case BLE_ERROR_INVALID_CONN_HANDLE:         return "invalid connection handle";
+    case BLE_ERROR_INVALID_ATTR_HANDLE:         return "invalid attribute handle";
+    case BLE_ERROR_INVALID_ADV_HANDLE:          return "invalid advertising handle";
+    case BLE_ERROR_INVALID_ROLE:                return "invalid role";
+    case BLE_ERROR_BLOCKED_BY_OTHER_LINKS:      return "blocked by other links";
+    case BLE_ERROR_GATTS_INVALID_ATTR_TYPE:     return "invalid attribute type";
+    case BLE_ERROR_GATTS_SYS_ATTR_MISSING:      return "system attributes missing";
     default:                                    return "unknown error";
     }
 }

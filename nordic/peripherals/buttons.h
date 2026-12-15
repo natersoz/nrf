@@ -1,5 +1,5 @@
 /**
- * @file leds.cc
+ * @file buttons.h
  * @copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
  */
 
@@ -17,7 +17,6 @@ typedef uint8_t button_index_t;
 extern button_index_t const button_count;
 
 bool button_state_get(button_index_t button_index);
-void button_init(button_index_t button_index);
 void buttons_board_init(void);
 
 #ifdef __cplusplus

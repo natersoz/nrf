@@ -1,5 +1,5 @@
 /**
- * @file app_timer.h
+ * @file app_timer.cc
  * @copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
  *
  * Public interface for a app_timer instance using the the rtc_observer
@@ -11,6 +11,7 @@
 #include "logger.h"
 #include "project_assert.h"
 #include "nrf_error.h"
+#include "nordic_critical_section.h"
 #include <functional>
 
 static rtc_observable<> *app_timer_rtc_observable = nullptr;
@@ -28,7 +29,8 @@ public:
         expiration_handler   expiry_handler  = nullptr)
     : rtc_observer(expiry_type, expiry_ticks),
       expiration_handler_(expiry_handler),
-      context_(nullptr)
+      context_(nullptr),
+      next_(nullptr)
     {
     }
 
@@ -48,11 +50,36 @@ public:
 private:
     expiration_handler expiration_handler_;
     void               *context_;
+
+public:
+    /// The next timer in the list of created timers.
+    app_timer_rtc1_observer* next_;
 };
 
 #if defined __arm__
 static_assert(sizeof(struct app_timer_t) >= sizeof(app_timer_rtc1_observer));
 #endif  // __arm__
+
+/// The timers created with app_timer_create(), for app_timer_stop_all().
+static app_timer_rtc1_observer* app_timer_list = nullptr;
+
+static app_timer_rtc1_observer* app_timer_observer(app_timer_id_t timer_id)
+{
+    return reinterpret_cast<app_timer_rtc1_observer*>(timer_id->data);
+}
+
+/// Whether the timer has been created; it is then in app_timer_list.
+static bool app_timer_is_created(app_timer_rtc1_observer const* observer)
+{
+    for (app_timer_rtc1_observer const* node = app_timer_list; node; node = node->next_)
+    {
+        if (node == observer)
+        {
+            return true;
+        }
+    }
+    return false;
+}
 
 void app_timer_init(rtc_observable<> &rtc)
 {
@@ -105,13 +132,31 @@ uint32_t app_timer_create(app_timer_id_t const *      p_timer_id,
 
     ASSERT(p_timer_id);
     ASSERT(*p_timer_id);
-    struct app_timer_t *app_timer = *p_timer_id;
+    app_timer_rtc1_observer* const observer = app_timer_observer(*p_timer_id);
 
-    // rtc_observer *rtc_observer =
-    new(app_timer->data) app_timer_rtc1_observer(
+    nordic::auto_critical_section critical_section;
+
+    // Creating a timer again keeps its place in app_timer_list.
+    // It must not be running: the RTC observable links attached observers.
+    bool const created = app_timer_is_created(observer);
+    app_timer_rtc1_observer* next = app_timer_list;
+    if (created)
+    {
+        ASSERT(not observer->is_attached());
+        next = observer->next_;
+        observer->~app_timer_rtc1_observer();
+    }
+
+    new(observer) app_timer_rtc1_observer(
         expiration_mode_to_type(mode),
         UINT32_MAX,
         timeout_handler);
+    observer->next_ = next;
+
+    if (not created)
+    {
+        app_timer_list = observer;
+    }
 
     return NRF_SUCCESS;
 }
@@ -122,7 +167,14 @@ uint32_t app_timer_start(app_timer_id_t   timer_id,
 {
     ASSERT(app_timer_rtc_observable);
     ASSERT(timer_id);
-    app_timer_rtc1_observer *observer = reinterpret_cast<app_timer_rtc1_observer*>(timer_id->data);
+    app_timer_rtc1_observer *observer = app_timer_observer(timer_id);
+    ASSERT(app_timer_is_created(observer));
+
+    if (expiration_ticks < APP_TIMER_MIN_TIMEOUT_TICKS)
+    {
+        return NRF_ERROR_INVALID_PARAM;
+    }
+
     observer->expiration_set(expiration_ticks);
     observer->set_context(context);
 
@@ -138,7 +190,7 @@ uint32_t app_timer_stop(app_timer_id_t timer_id)
 {
     ASSERT(app_timer_rtc_observable);
     ASSERT(timer_id);
-    app_timer_rtc1_observer *observer = reinterpret_cast<app_timer_rtc1_observer*>(timer_id->data);
+    app_timer_rtc1_observer *observer = app_timer_observer(timer_id);
 
     if (observer->is_attached())
     {
@@ -151,7 +203,15 @@ uint32_t app_timer_stop(app_timer_id_t timer_id)
 uint32_t app_timer_stop_all(void)
 {
     ASSERT(app_timer_rtc_observable);
-    app_timer_rtc_observable->stop();
+
+    // Detach the timers; the RTC keeps running for its other observers.
+    for (app_timer_rtc1_observer* node = app_timer_list; node; node = node->next_)
+    {
+        if (node->is_attached())
+        {
+            app_timer_rtc_observable->detach(*node);
+        }
+    }
     return NRF_SUCCESS;
 }
 
