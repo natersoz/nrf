@@ -7,3 +7,6 @@ external/googletest*
 external/boost*
 external/nrf_sdk
 _doxygen
+.DS_Store
+.vscode/
+__pycache__/
