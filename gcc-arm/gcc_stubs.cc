@@ -11,25 +11,25 @@ extern "C" void __cxa_pure_virtual()
     while (true) {}
 }
 
-void operator delete(void*)
+void operator delete(void*) noexcept
 {
     ASSERT(0);
     while (true) {}
 }
 
-void operator delete(void*, std::size_t)
+void operator delete(void*, std::size_t) noexcept
 {
     ASSERT(0);
     while (true) {}
 }
 
-void operator delete[] (void*)
+void operator delete[] (void*) noexcept
 {
     ASSERT(0);
     while (true) {}
 }
 
-void operator delete [](void*, std::size_t)
+void operator delete [](void*, std::size_t) noexcept
 {
     ASSERT(0);
     while (true) {}
