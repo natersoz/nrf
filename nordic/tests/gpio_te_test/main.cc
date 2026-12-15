@@ -129,7 +129,6 @@ int main()
     gpio_te_channel_t gpio_event_channel =
         gpio_te_allocate_channel_event(gpio_event_pin,
                                        gpio_te_polarity_rising,
-                                       nullptr,
                                        gpio_te_pin_event_handler,
                                        nullptr);
 

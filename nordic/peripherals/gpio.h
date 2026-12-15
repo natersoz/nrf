@@ -56,6 +56,8 @@ enum gpio_detect_mode_t
  *
  * @param pin_no    The pin number [0:31].
  * @param direction The direction: input or output.
+ * @param input_connect true to connect the input buffer, so that the pin
+ *                  level can be read; false to disconnect it.
  * @param pull      The pull up/down type.
  * @param drive     The drive strength and type.
  * @param sense     If the input level matches the sense setting then the
@@ -88,7 +90,7 @@ void gpio_configure_input(gpio_pin_t                pin_no,
                           enum gpio_sense_level_t   sense);
 
 /**
- * A specialized for setting an nRF GPIO pin as an input.
+ * A specialized for setting an nRF GPIO pin as an output.
  * The input buffer is connected so that the output level can be read.
  *
  * @param pin_no    The pin number [0:31].
@@ -135,11 +137,11 @@ void gpio_set_sense_level(gpio_pin_t                pin_no,
  */
 enum gpio_sense_level_t gpio_get_sense_level(gpio_pin_t pin_no);
 
-void gpio_set_sense_detect_mode_direct();
-void gpio_set_sense_detect_mode_latched();
+void gpio_set_sense_detect_mode_direct(void);
+void gpio_set_sense_detect_mode_latched(void);
 
-bool gpio_sense_detect_mode_is_direct();
-bool gpio_sense_detect_mode_is_latched();
+bool gpio_sense_detect_mode_is_direct(void);
+bool gpio_sense_detect_mode_is_latched(void);
 bool gpio_sense_detect_is_latched(gpio_pin_t pin_no);
 
 bool gpio_pin_read(gpio_pin_t pin_no);

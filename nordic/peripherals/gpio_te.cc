@@ -7,6 +7,7 @@
 #include "gpio.h"
 #include "logger.h"
 #include "nrf_cmsis.h"
+#include "nordic_critical_section.h"
 #include "arm_utilities.h"
 #include "project_assert.h"
 
@@ -30,6 +31,7 @@ static size_t const task_set_count = std::size(reinterpret_cast<NRF_GPIOTE_Type 
 // Likely due to their volatile type nature.
 // Set the channel count here and check it at run time against the others.
 static constexpr gpio_te_channel_t const gpio_te_channel_count = 8u;
+static_assert(gpio_te_channel_count <= 8u, "allocated_tasks, allocated_events hold 8 channels");
 
 // The maximum number of NRF GPIO pins that can be accessed within a GPIO port.
 static constexpr gpio_pin_t const gpio_pin_limit = 32u;
@@ -51,6 +53,16 @@ struct gpio_te_control_block_t
 
     /// Is the GPIO TE module initialized? true if so, false if not.
     bool initialized;
+
+    /**
+     * @{
+     * The channels allocated as tasks and as events, one bit per channel.
+     * Allocation is kept here rather than read back from CONFIG.MODE, since
+     * disabling a channel clears its MODE.
+     */
+    uint8_t allocated_tasks;
+    uint8_t allocated_events;
+    /** @} */
 
     /**
      * @{
@@ -78,6 +90,8 @@ static struct gpio_te_control_block_t gpio_te_instance_0 =
     .irq_type               = GPIOTE_IRQn,
     .channel_count          = gpio_te_channel_count,
     .initialized            = false,
+    .allocated_tasks        = 0u,
+    .allocated_events       = 0u,
 
     .pin_event_handlers     = {nullptr},
     .pin_event_contexts     = {nullptr},
@@ -122,13 +136,17 @@ void gpio_te_init(uint8_t irq_priority)
     // Also clears port_event_handler, port_event_context.
     gpio_te_port_disable();
 
-    // Clear all gpio te channel events and configuration.
-    // Also clears pin_event_handlers[] and pin_event_contexts[].
+    // Clear all gpio te channel events, configuration and allocations,
+    // pin_event_handlers[] and pin_event_contexts[].
     for (gpio_te_channel_t channel = 0u; channel < gpio_te_instance_0.channel_count; ++channel)
     {
         gpio_te_channel_disable(channel);
         gpio_te_instance_0.gpio_te_registers->CONFIG[channel] = 0u;
+        gpio_te_instance_0.pin_event_handlers[channel] = nullptr;
+        gpio_te_instance_0.pin_event_contexts[channel] = nullptr;
     }
+    gpio_te_instance_0.allocated_tasks  = 0u;
+    gpio_te_instance_0.allocated_events = 0u;
 
     NVIC_SetPriority(gpio_te_instance_0.irq_type, irq_priority);
     NVIC_ClearPendingIRQ(gpio_te_instance_0.irq_type);
@@ -177,10 +195,13 @@ void gpio_te_port_disable(void)
     gpio_te_instance_0.port_event_context = nullptr;
 }
 
+static uint8_t channel_mask(gpio_te_channel_t channel)
+{
+    return static_cast<uint8_t>(1u << channel);
+}
+
 bool gpio_te_channel_is_allocated(gpio_te_channel_t channel)
 {
-    ASSERT(channel < gpio_te_instance_0.channel_count);
-
     return gpio_te_channel_is_allocated_as_task(channel) or
            gpio_te_channel_is_allocated_as_event(channel);
 }
@@ -193,23 +214,26 @@ bool gpio_te_channel_is_free(gpio_te_channel_t channel)
 bool gpio_te_channel_is_allocated_as_task(gpio_te_channel_t channel)
 {
     ASSERT(channel < gpio_te_instance_0.channel_count);
-
-    uint32_t const config = gpio_te_instance_0.gpio_te_registers->CONFIG[channel];
-    bool const config_task = (config & GPIOTE_CONFIG_MODE_Msk) ==
-                             (GPIOTE_CONFIG_MODE_Task << GPIOTE_CONFIG_MODE_Pos);
-    return config_task;
+    return bool(gpio_te_instance_0.allocated_tasks & channel_mask(channel));
 }
 
 bool gpio_te_channel_is_allocated_as_event(gpio_te_channel_t channel)
 {
     ASSERT(channel < gpio_te_instance_0.channel_count);
+    return bool(gpio_te_instance_0.allocated_events & channel_mask(channel));
+}
 
-    uint32_t const config = gpio_te_instance_0.gpio_te_registers->CONFIG[channel];
-    bool const config_event = (config & GPIOTE_CONFIG_MODE_Msk) ==
-                              (GPIOTE_CONFIG_MODE_Event << GPIOTE_CONFIG_MODE_Pos);
-    return config_event or
-        bool(gpio_te_instance_0.gpio_te_registers->EVENTS_IN[channel]) or
-        bool(gpio_te_instance_0.pin_event_handlers[channel]);
+/// Find a free channel; the caller holds a critical section.
+static gpio_te_channel_t gpio_te_channel_find_free(void)
+{
+    for (gpio_te_channel_t channel = 0u; channel < gpio_te_instance_0.channel_count; ++channel)
+    {
+        if (gpio_te_channel_is_free(channel))
+        {
+            return channel;
+        }
+    }
+    return gpio_te_channel_invalid;
 }
 
 gpio_te_channel_t gpio_te_allocate_channel_task(
@@ -221,84 +245,73 @@ gpio_te_channel_t gpio_te_allocate_channel_task(
     ASSERT(polarity       < gpio_te_polarity_limit);
     ASSERT(initial_output < gpio_te_output_init_limit);
 
-    for (gpio_te_channel_t channel = 0u; channel < gpio_te_instance_0.channel_count; ++channel)
+    nordic::auto_critical_section critical_section;
+
+    gpio_te_channel_t const channel = gpio_te_channel_find_free();
+    if (channel != gpio_te_channel_invalid)
     {
-        if (gpio_te_channel_is_free(channel))
-        {
-            *gpio_te_channel_get_task_out(channel) = 0u;    // Clear all tasks
-            *gpio_te_channel_get_task_clr(channel) = 0u;
-            *gpio_te_channel_get_task_set(channel) = 0u;
+        uint32_t const config =
+            (GPIOTE_CONFIG_MODE_Task               << GPIOTE_CONFIG_MODE_Pos)     |
+            (static_cast<uint32_t>(pin_no)         << GPIOTE_CONFIG_PSEL_Pos)     |
+            (static_cast<uint32_t>(polarity)       << GPIOTE_CONFIG_POLARITY_Pos) |
+            (static_cast<uint32_t>(initial_output) << GPIOTE_CONFIG_OUTINIT_Pos)  |
+            0u;
 
-            uint32_t const config =
-                (GPIOTE_CONFIG_MODE_Task               << GPIOTE_CONFIG_MODE_Pos)     |
-                (static_cast<uint32_t>(pin_no)         << GPIOTE_CONFIG_PSEL_Pos)     |
-                (static_cast<uint32_t>(polarity)       << GPIOTE_CONFIG_POLARITY_Pos) |
-                (static_cast<uint32_t>(initial_output) << GPIOTE_CONFIG_OUTINIT_Pos)  |
-                0u;
-
-            gpio_te_instance_0.gpio_te_registers->CONFIG[channel] = config;
-            return channel;
-        }
+        gpio_te_instance_0.gpio_te_registers->CONFIG[channel] = config;
+        gpio_te_instance_0.allocated_tasks |= channel_mask(channel);
     }
 
-    // Failed to allocate a GPIO TE channel.
-    return gpio_te_channel_invalid;
+    return channel;
 }
 
 gpio_te_channel_t gpio_te_allocate_channel_event(
     gpio_pin_t                  pin_no,
     enum gpio_te_polarity_t     polarity,
-    uint32_t volatile*          event_register_pointer,
     gpio_te_pin_event_handler_t pin_event_handler,
     void*                       pin_context)
 {
     ASSERT(pin_no   < gpio_pin_limit);
     ASSERT(polarity < gpio_te_polarity_limit);
 
-    // A GPIO event must either trigger an interrupt or trigger a task or both.
-    ASSERT(bool(event_register_pointer) or bool(pin_event_handler));
-
     // An interrupt context only makes sense if there is a handler.
     if (pin_context) { ASSERT(pin_event_handler); }
 
-    for (gpio_te_channel_t channel = 0u; channel < gpio_te_instance_0.channel_count; ++channel)
+    nordic::auto_critical_section critical_section;
+
+    gpio_te_channel_t const channel = gpio_te_channel_find_free();
+    if (channel != gpio_te_channel_invalid)
     {
-        if (gpio_te_channel_is_free(channel))
-        {
-            uint32_t const config =
-                (GPIOTE_CONFIG_MODE_Event           << GPIOTE_CONFIG_MODE_Pos)     |
-                (static_cast<uint32_t>(pin_no)      << GPIOTE_CONFIG_PSEL_Pos)     |
-                (static_cast<uint32_t>(polarity)    << GPIOTE_CONFIG_POLARITY_Pos) |
-                0u;
+        uint32_t const config =
+            (GPIOTE_CONFIG_MODE_Event           << GPIOTE_CONFIG_MODE_Pos)     |
+            (static_cast<uint32_t>(pin_no)      << GPIOTE_CONFIG_PSEL_Pos)     |
+            (static_cast<uint32_t>(polarity)    << GPIOTE_CONFIG_POLARITY_Pos) |
+            0u;
 
-            gpio_te_instance_0.pin_event_handlers[channel] = pin_event_handler;
-            gpio_te_instance_0.pin_event_contexts[channel] = pin_context;
+        gpio_te_instance_0.pin_event_handlers[channel] = pin_event_handler;
+        gpio_te_instance_0.pin_event_contexts[channel] = pin_context;
 
-            gpio_te_instance_0.gpio_te_registers->CONFIG[channel] = config;
-            gpio_te_channel_bind_event(channel, event_register_pointer);
-
-            return channel;
-        }
+        gpio_te_instance_0.gpio_te_registers->CONFIG[channel] = config;
+        gpio_te_clear_event_register(&gpio_te_instance_0.gpio_te_registers->EVENTS_IN[channel]);
+        gpio_te_instance_0.allocated_events |= channel_mask(channel);
     }
 
-    // Failed to allocate a GPIO TE channel.
-    return gpio_te_channel_invalid;
+    return channel;
 }
 
 void gpio_te_channel_release(gpio_te_channel_t channel)
 {
     ASSERT(gpio_te_channel_is_allocated(channel));
 
+    nordic::auto_critical_section critical_section;
+
     gpio_te_channel_disable(channel);
     gpio_te_instance_0.gpio_te_registers->CONFIG[channel] = 0u;
 
-     gpio_te_channel_bind_event(  channel,   nullptr);
-    *gpio_te_channel_get_task_out(channel) = 0u;
-    *gpio_te_channel_get_task_clr(channel) = 0u;
-    *gpio_te_channel_get_task_set(channel) = 0u;
-
     gpio_te_instance_0.pin_event_handlers[channel] = nullptr;
     gpio_te_instance_0.pin_event_contexts[channel] = nullptr;
+
+    gpio_te_instance_0.allocated_tasks  &= static_cast<uint8_t>(~channel_mask(channel));
+    gpio_te_instance_0.allocated_events &= static_cast<uint8_t>(~channel_mask(channel));
 }
 
 gpio_pin_t gpio_te_channel_get_pin(gpio_te_channel_t channel)
@@ -354,13 +367,12 @@ void gpio_te_channel_disable(gpio_te_channel_t channel)
 {
     ASSERT(channel < gpio_te_instance_0.channel_count);
 
-    // Clear configuration for the channel.
-    gpio_te_instance_0.gpio_te_registers->CONFIG[channel] &=
-        ~(GPIOTE_CONFIG_MODE_Msk << GPIOTE_CONFIG_MODE_Pos);
+    // Clear the mode for the channel; the channel stays allocated.
+    gpio_te_instance_0.gpio_te_registers->CONFIG[channel] &= ~GPIOTE_CONFIG_MODE_Msk;
 
     // Disable the event interrupt. Do it even if its allocated a task.
     gpio_te_instance_0.gpio_te_registers->INTENCLR =
-        (GPIOTE_INTENSET_IN0_Pos << channel);
+        (GPIOTE_INTENCLR_IN0_Msk << channel);
 
     // Clear events which may have been queued.
     gpio_te_clear_event_register(&gpio_te_instance_0.gpio_te_registers->EVENTS_IN[channel]);
@@ -384,12 +396,10 @@ uint32_t volatile* gpio_te_channel_get_task_set(gpio_te_channel_t channel)
     return &gpio_te_instance_0.gpio_te_registers->TASKS_SET[channel];
 }
 
-void gpio_te_channel_bind_event(gpio_te_channel_t channel,
-                                uint32_t volatile* event_in_register_pointer)
+uint32_t volatile* gpio_te_channel_get_event_in(gpio_te_channel_t channel)
 {
     ASSERT(channel < gpio_te_instance_0.channel_count);
-    gpio_te_instance_0.gpio_te_registers->EVENTS_IN[channel] =
-        reinterpret_cast<uintptr_t>(event_in_register_pointer);
+    return &gpio_te_instance_0.gpio_te_registers->EVENTS_IN[channel];
 }
 
 /**
@@ -491,28 +501,24 @@ static void irq_handler_gpio_te(struct gpio_te_control_block_t* gpio_te_control)
         port_event_process(gpio_te_control);
     }
 
-    for (gpio_te_channel_t channel = 0u; channel < gpio_te_instance_0.channel_count; ++channel)
+    // Only channels with their interrupt enabled are handled here; the
+    // EVENTS_IN of an event channel used only through PPI is left alone.
+    uint32_t const intenset = gpio_te_control->gpio_te_registers->INTENSET;
+    for (gpio_te_channel_t channel = 0u; channel < gpio_te_control->channel_count; ++channel)
     {
-        if (gpio_te_control->gpio_te_registers->EVENTS_IN[channel])
+        if ((intenset & (GPIOTE_INTENSET_IN0_Msk << channel)) and
+            gpio_te_control->gpio_te_registers->EVENTS_IN[channel])
         {
-            if (channel < gpio_te_control->channel_count)
-            {
-                gpio_te_clear_event_register(
-                    &gpio_te_control->gpio_te_registers->EVENTS_IN[channel]);
+            gpio_te_clear_event_register(
+                &gpio_te_control->gpio_te_registers->EVENTS_IN[channel]);
 
-                logger.debug("GPIO TE event: channel[%u]", channel);
+            logger.debug("GPIO TE event: channel[%u]", channel);
 
-                if (gpio_te_control->pin_event_handlers[channel])
-                {
-                    gpio_te_control->pin_event_handlers[channel](
-                        channel,
-                        gpio_te_control->pin_event_contexts[channel]);
-                }
-            }
-            else
+            gpio_te_pin_event_handler_t const handler =
+                gpio_te_control->pin_event_handlers[channel];
+            if (handler)
             {
-                logger.error("irq_handler_gpio_te: invalid channel: %u / %u",
-                             channel, gpio_te_control->channel_count);
+                handler(channel, gpio_te_control->pin_event_contexts[channel]);
             }
         }
     }

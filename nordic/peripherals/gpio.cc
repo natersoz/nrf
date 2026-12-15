@@ -4,9 +4,7 @@
  */
 
 #include "gpio.h"
-#include "logger.h"
 #include "nrf_cmsis.h"
-#include "arm_utilities.h"
 #include "project_assert.h"
 
 // Note that the nrf CMSIS symbol NRF_GPIO_BASE was changed to NRF_P0_BASE.
@@ -71,18 +69,24 @@ void gpio_configure_output(gpio_pin_t               pin_no,
                    gpio_sense_disable);
 }
 
+/// Change only the INPUT field of the pin configuration, in a single write.
+static void gpio_set_input_buffer(gpio_pin_t pin_no, uint32_t input)
+{
+    ASSERT(pin_no < gpio_pin_limit);
+    NRF_GPIO_Type* const gpio_registers = reinterpret_cast<NRF_GPIO_Type *>(NRF_P0_BASE);
+    uint32_t const config = gpio_registers->PIN_CNF[pin_no];
+    gpio_registers->PIN_CNF[pin_no] = (config & ~GPIO_PIN_CNF_INPUT_Msk) |
+                                      (input << GPIO_PIN_CNF_INPUT_Pos);
+}
+
 void gpio_connect_input_buffer(gpio_pin_t pin_no)
 {
-    NRF_GPIO_Type* const gpio_registers = reinterpret_cast<NRF_GPIO_Type *>(NRF_P0_BASE);
-    gpio_registers->PIN_CNF[pin_no] &= ~GPIO_PIN_CNF_INPUT_Msk;
-    gpio_registers->PIN_CNF[pin_no] |= GPIO_PIN_CNF_INPUT_Connect << GPIO_PIN_CNF_INPUT_Pos;
+    gpio_set_input_buffer(pin_no, GPIO_PIN_CNF_INPUT_Connect);
 }
 
 void gpio_disconnect_input_buffer(gpio_pin_t pin_no)
 {
-    NRF_GPIO_Type* const gpio_registers = reinterpret_cast<NRF_GPIO_Type *>(NRF_P0_BASE);
-    gpio_registers->PIN_CNF[pin_no] &= ~GPIO_PIN_CNF_INPUT_Msk;
-    gpio_registers->PIN_CNF[pin_no] |= GPIO_PIN_CNF_INPUT_Disconnect << GPIO_PIN_CNF_INPUT_Pos;
+    gpio_set_input_buffer(pin_no, GPIO_PIN_CNF_INPUT_Disconnect);
 }
 
 void gpio_set_sense_level(gpio_pin_t                pin_no,
@@ -177,6 +181,17 @@ void gpio_pin_toggle(gpio_pin_t pin_no)
 {
     ASSERT(pin_no < gpio_pin_limit);
     NRF_GPIO_Type* const gpio_registers = reinterpret_cast<NRF_GPIO_Type *>(NRF_P0_BASE);
-    gpio_registers->OUT ^= (1u << pin_no);
+
+    // Write only this pin, through OUTSET or OUTCLR; writing OUT would undo a
+    // change made to another pin by an interrupt between the read and write.
+    uint32_t const pin_mask = 1u << pin_no;
+    if (gpio_registers->OUT & pin_mask)
+    {
+        gpio_registers->OUTCLR = pin_mask;
+    }
+    else
+    {
+        gpio_registers->OUTSET = pin_mask;
+    }
 }
 

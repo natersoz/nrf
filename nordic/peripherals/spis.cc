@@ -678,7 +678,6 @@ static gpio_te_channel_t spis_init_dma_anomaly_109(gpio_pin_t spis_ss_pin)
     gpio_te_channel_t const gpio_te_channel =
         gpio_te_allocate_channel_event(spis_ss_pin,
                                        gpio_te_polarity_falling,
-                                       nullptr,
                                        gpio_te_pin_event_handler,
                                        nullptr);
 

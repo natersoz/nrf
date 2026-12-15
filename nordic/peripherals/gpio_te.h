@@ -158,14 +158,13 @@ bool gpio_te_channel_is_allocated_as_task(gpio_te_channel_t channel);
 
 /**
  * Allocate a GPIO TE channel for handling tasks;
- * that is, providing a GIPO output level when the attached event occurs.
+ * that is, providing a GPIO output level when the task is triggered,
+ * for instance by an event connected to it through PPI.
+ * The channel is configured as a task straight away.
  *
- * @param pin_no
- * @param polarity
- * @param initial_output
- * @param task_out_register_pointer
- * @param task_clr_register_pointer
- * @param task_set_register_pointer
+ * @param pin_no         The GPIO pin driven by the channel.
+ * @param polarity       What TASKS_OUT does to the pin: set, clear or toggle.
+ * @param initial_output The pin level when the channel is configured.
  *
  * @return gpio_te_channel_t The GPIO TE channel allocated for use.
  * @retval gpio_te_channel_invalid If no channel was free for allocation.
@@ -177,15 +176,17 @@ gpio_te_channel_t gpio_te_allocate_channel_task(
 
 /**
  * Allocate a GPIO TE channel for handling events.
- * - The event will trigger an interrupt which can be caught with the type
- *   gpio_te_event_handler_t passed into gpio_init().
- * - The event can be used to trigger a task.
+ * The channel is configured as an event straight away.
+ * - When there is a pin_event_handler, gpio_te_channel_enable_event()
+ *   enables the channel interrupt and the handler is called on each event.
+ * - The event can trigger a task through PPI;
+ *   see gpio_te_channel_get_event_in().
  *
- * @param pin_no
- * @param polarity
- * @param event_register_pointer
- * @param pin_event_handler
- * @param pin_context
+ * @param pin_no            The GPIO pin sensed by the channel.
+ * @param polarity          The pin transition that generates the event.
+ * @param pin_event_handler Called on each event; may be null.
+ * @param pin_context       Passed to pin_event_handler; null if there is
+ *                          no handler.
  *
  * @return gpio_te_channel_t The GPIO TE channel allocated for use.
  * @retval gpio_te_channel_invalid If no channel was free for allocation.
@@ -193,12 +194,11 @@ gpio_te_channel_t gpio_te_allocate_channel_task(
 gpio_te_channel_t gpio_te_allocate_channel_event(
     gpio_pin_t                  pin_no,
     enum gpio_te_polarity_t     polarity,
-    uint32_t volatile*          event_register_pointer,
     gpio_te_pin_event_handler_t pin_event_handler,
     void*                       pin_context);
 
 /**
- * Allocate a GPIO TE channel from use.
+ * Release a GPIO TE channel from use.
  * @param channel The GPIO TE channel.
  */
 void gpio_te_channel_release(gpio_te_channel_t channel);
@@ -226,6 +226,8 @@ void gpio_te_channel_enable_event(gpio_te_channel_t channel);
 
 /**
  * Disable the channel. The channel may be either a task or event.
+ * The channel stays allocated; enable it again with
+ * gpio_te_channel_enable_task() or gpio_te_channel_enable_event().
  * @param channel The GPIO TE channel.
  */
 void gpio_te_channel_disable(gpio_te_channel_t channel);
@@ -244,13 +246,12 @@ uint32_t volatile* gpio_te_channel_get_task_set(gpio_te_channel_t channel);
 /** @} */
 
 /**
- * Bind an event to a GPIO TE channel.
+ * Get the event register of a channel, for connecting it to a task with PPI.
  *
  * @param channel The GPIO TE channel.
- * @param event_in_register_pointer
+ * @return uint32_t volatile* The EVENTS_IN register pointer.
  */
-void gpio_te_channel_bind_event(gpio_te_channel_t channel,
-                                uint32_t volatile* event_in_register_pointer);
+uint32_t volatile* gpio_te_channel_get_event_in(gpio_te_channel_t channel);
 
 #ifdef __cplusplus
 }   // extern "C"
