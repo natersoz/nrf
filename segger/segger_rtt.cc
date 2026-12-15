@@ -167,7 +167,7 @@ static char rtt_terminal_active;
 
 void segger_rtt_channel_allocate(struct rtt_channel_alloc const* channel_alloc)
 {
-    // Channel allocations must occur before calling segger_rtt_init().
+    // Channel allocations must occur before calling segger_rtt_enable().
     ASSERT(rtt_control_block.signature[0] == 0);
     ASSERT(channel_alloc);
     ASSERT(channel_alloc->buffer);

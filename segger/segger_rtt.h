@@ -37,8 +37,8 @@ struct rtt_channel_alloc
  * There is a maximum number of channels that can be open.
  * This is statically set by the internal module variable channel_count_max.
  *
- * @note RTT allocations must be made prior to calling segger_rtt_init() and
- *       not performed after segger_rtt_init() has been called.
+ * @note RTT allocations must be made prior to calling segger_rtt_enable() and
+ *       not performed after segger_rtt_enable() has been called.
  *
  * @note The channel_alloc buffers must have lifetimes for the duration of
  *       RTT usage; most likely forever in an embedded system.

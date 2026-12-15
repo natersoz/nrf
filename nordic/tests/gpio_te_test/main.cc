@@ -73,7 +73,8 @@ int main()
     logger.set_level(logger::level::debug);
     logger.set_output_stream(rtt_os);
     logger.set_rtc(rtc_1);
-    logger.set_output_stream(rtt_os);
+
+    segger_rtt_enable();
 
     logger.info("---------- GPIO TE test ----------");
 
