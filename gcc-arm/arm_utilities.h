@@ -1,52 +1,61 @@
 /**
  * @file arm_utilities.h
+ * @copyright (c) 2018, natersoz. Distributed under the Apache 2.0 license.
+ *
+ * ARM Cortex-M helpers: interrupt context and priority, memory ranges and
+ * debugger detection.
  */
 
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include "nrf_cmsis.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-/**
- * @todo Move these functions to a generic ARM utilities header file.
- *
- * @return bool
- */
+/// @return bool true if called from an exception or interrupt handler.
 static inline bool interrupt_context_check()
 {
     return bool(SCB->ICSR & SCB_ICSR_VECTACTIVE_Msk);
 }
 
-static inline bool is_valid_ram(void const *ptr, size_t length)
+/**
+ * @return bool true if [begin, end) holds [ptr, ptr + length).
+ * @param end One past the last address of the region.
+ * The check is arranged so that ptr + length cannot wrap around.
+ */
+static inline bool is_within_range(uintptr_t   begin,
+                                   uintptr_t   end,
+                                   void const* ptr,
+                                   size_t      length)
 {
-    extern uint32_t __ram_begin__;
-    extern uint32_t __ram_end__;
-
-    uintptr_t const ram_begin = reinterpret_cast<uintptr_t>(&__ram_begin__);
-    uintptr_t const ram_end   = reinterpret_cast<uintptr_t>(&__ram_end__);
-
-    uintptr_t const addr_begin = reinterpret_cast<uintptr_t>(ptr);
-    uintptr_t const addr_end   = addr_begin + length;
-
-    return (addr_begin >= ram_begin) && (addr_end < ram_end);
+    uintptr_t const addr = reinterpret_cast<uintptr_t>(ptr);
+    return (addr >= begin) and (addr <= end) and (length <= end - addr);
 }
 
+/// @return bool true if the length bytes at ptr are application RAM.
+static inline bool is_valid_ram(void const *ptr, size_t length)
+{
+    extern uint32_t __ram_begin__;      // Linker symbols; __ram_end__ is
+    extern uint32_t __ram_end__;        // one past the end of RAM.
+
+    return is_within_range(reinterpret_cast<uintptr_t>(&__ram_begin__),
+                           reinterpret_cast<uintptr_t>(&__ram_end__),
+                           ptr, length);
+}
+
+/// @return bool true if the length bytes at ptr are application flash.
 static inline bool is_valid_flash(void const *ptr, size_t length)
 {
-    extern uint32_t __flash_begin__;
-    extern uint32_t __flash_end__;
+    extern uint32_t __flash_begin__;    // Linker symbols; __flash_end__ is
+    extern uint32_t __flash_end__;      // one past the end of flash.
 
-    uintptr_t const flash_begin = reinterpret_cast<uintptr_t>(&__flash_begin__);
-    uintptr_t const flash_end   = reinterpret_cast<uintptr_t>(&__flash_end__);
-
-    uintptr_t const addr_begin = reinterpret_cast<uintptr_t>(ptr);
-    uintptr_t const addr_end   = addr_begin + length;
-
-    return (addr_begin >= flash_begin) && (addr_end < flash_end);
+    return is_within_range(reinterpret_cast<uintptr_t>(&__flash_begin__),
+                           reinterpret_cast<uintptr_t>(&__flash_end__),
+                           ptr, length);
 }
 
 /**
@@ -60,14 +69,14 @@ static inline bool interrupt_priority_is_valid(uint8_t irq_priority)
 {
 #if defined NRF51
     #ifdef SOFTDEVICE_PRESENT
-        return (irq_priority == 1u) || (irq_priority == 3u);
+        return (irq_priority == 1u) or (irq_priority == 3u);
     #else
         return (irq_priority < 4u);
     #endif
 #else
     #ifdef SOFTDEVICE_PRESENT
-        return ((irq_priority > 1u) && (irq_priority < 4u)) ||
-               ((irq_priority > 4u) && (irq_priority < 8u));
+        return ((irq_priority > 1u) and (irq_priority < 4u)) or
+               ((irq_priority > 4u) and (irq_priority < 8u));
     #else
         return (irq_priority < 8u);
     #endif
@@ -89,7 +98,8 @@ static inline bool interrupt_priority_is_valid(uint8_t irq_priority)
  *     6: UsageFault       16: IRQ0.
  *
  * By subtracting 16 from the IPSR number we get back to the original Cortex
- * enum IRQn_Type
+ * enum IRQn_Type. In thread mode the result is -16, which is not an IRQn_Type
+ * value; @see interrupt_context_check().
  *
  * https://developer.arm.com/docs/dui0553/latest/the-cortex-m4-processor/programmers-model/core-registers
  *
@@ -101,29 +111,33 @@ static inline IRQn_Type interrupt_type_get(void)
     return (IRQn_Type) (irq_num - 16);
 }
 
-static inline uint32_t interrupt_priority_get(void)
-{
-    IRQn_Type const irq_type = interrupt_type_get();
-    return NVIC_GetPriority(irq_type);
-}
+/// The value interrupt_priority_get() returns in thread mode: lower in
+/// urgency than any configurable priority.
+static constexpr int32_t const thread_mode_priority = (1 << __NVIC_PRIO_BITS);
 
-#if 0
-static inline uint8_t privilege_level_get(void)
+/**
+ * @return int32_t The priority of the running exception or interrupt:
+ *         0 is the most urgent configurable priority.
+ * @retval -2 NMI.
+ * @retval -1 HardFault.
+ * @retval thread_mode_priority Thread mode: no exception is active.
+ *
+ * NVIC_GetPriority() reads the System Handler Priority Registers only for
+ * MemManage and above; NMI and HardFault have fixed priorities.
+ */
+static inline int32_t interrupt_priority_get(void)
 {
-#if __CORTEX_M == (0x00U) || defined(_WIN32) || defined(__unix) || defined(__APPLE__)
-    /* the Cortex-M0 has no concept of privilege */
-        /* Thread Mode, check nPRIV */
-        int32_t control = __get_CONTROL();
-        return control & CONTROL_nPRIV_Msk ? APP_LEVEL_UNPRIVILEGED : APP_LEVEL_PRIVILEGED;
-    }
-    else
+    uint32_t const irq_num = __get_IPSR() & IPSR_ISR_Msk;
+    switch (irq_num)
     {
-        /* Handler Mode, always privileged */
-        return APP_LEVEL_PRIVILEGED;
+    case 0u: return thread_mode_priority;
+    case 2u: return -2;
+    case 3u: return -1;
+    default: break;
     }
-#endif
+
+    return static_cast<int32_t>(NVIC_GetPriority(interrupt_type_get()));
 }
-#endif
 
 static inline bool debugger_detected(void)
 {
@@ -137,4 +151,3 @@ static inline bool debugger_detected(void)
 #ifdef __cplusplus
 }
 #endif
-

@@ -8,8 +8,9 @@ I would love to use exceptions, however, the size increase does not justify
 the code improvements.
 
 To enable exceptions and RTTI, the flags can be found in the
-`make_rules/arm_gcc_rules.mak` file.
-The `gcc-arm/gcc_exception_stubs.cc` will also need to be included.
+`Toolchain-gcc-arm-none-eabi.cmake` file (`-fno-exceptions`, `-fno-rtti`).
+The toolchain's libstdc++ provides the exception runtime (personality
+routine, `__cxa_*` functions and the ARM unwinder); stubs are not needed.
 
 Static allocation of class based objects
 ----------------------------------------
