@@ -29,7 +29,7 @@ void assertion_failed(char const*  file_name,
                       char const*  condition)
 {
     logger& logger = logger::instance();
-    logger.error("file: %s, func: %s, line: %4d: '%s'",
+    logger.error("file: %s, func: %s, line: %4zu: '%s'",
                  file_name, func_name, line_no, condition);
     logger.flush();
 
@@ -48,7 +48,7 @@ void assertion_check_failed(char const*  file_name,
                             char const*  param_2)
 {
     logger& logger = logger::instance();
-    logger.error("file: %s, func: %s, line: %4d: failed: '%s %s %s'",
+    logger.error("file: %s, func: %s, line: %4zu: failed: '%s %s %s'",
                  file_name, func_name, line_no, param_1, reason, param_2);
     logger.flush();
 

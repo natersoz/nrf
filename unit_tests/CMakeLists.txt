@@ -41,29 +41,55 @@ include(FetchContent)
 
 FetchContent_Declare(
     googletest
-    URL https://github.com/google/googletest/archive/refs/tags/v1.17.0.zip
+    URL      https://github.com/google/googletest/archive/refs/tags/v1.17.0.zip
+    URL_HASH SHA256=40d4ec942217dcc84a9ebe2a68584ada7d4a33a8ee958755763278ea1c5e18ff
 )
-
-# Prevent GoogleTest from overriding your compiler/linker settings
-set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
 
 FetchContent_MakeAvailable(googletest)
 
 enable_testing()
+include(GoogleTest)
+
+set(TEST_INCLUDE_DIRS
+    ${PROJECT_ROOT}
+    ${PROJECT_ROOT}/utility
+    ${PROJECT_ROOT}/logger
+    ${PROJECT_ROOT}/nordic/peripherals
+)
+
+# Warnings for the project's code and the tests; GoogleTest builds with its own.
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+    set(TEST_WARNINGS -Wall -Wextra -Wpedantic -Werror)
+elseif(MSVC)
+    set(TEST_WARNINGS /W4 /WX)
+endif()
+
+# The formatting and logging sources most tests link, built once:
+# the logger with its host stubs for ASSERT() and the RTC.
+add_library(test_logger_support STATIC
+    ${PROJECT_ROOT}/utility/int_to_string.cc
+    ${PROJECT_ROOT}/utility/vwritef.cc
+    ${PROJECT_ROOT}/utility/format_conversion.cc
+    ${PROJECT_ROOT}/utility/write_data.cc
+    ${PROJECT_ROOT}/logger/logger.cc
+    assert_stubs.cc
+    rtc_stubs.cc
+)
+target_include_directories(test_logger_support PRIVATE ${TEST_INCLUDE_DIRS})
+target_compile_options(test_logger_support PRIVATE ${TEST_WARNINGS})
 
 function(add_gtest name)
     add_executable(${name} ${ARGN})
 
     target_include_directories(${name}
         PRIVATE
-            ${PROJECT_ROOT}
-            ${PROJECT_ROOT}/utility
-            ${PROJECT_ROOT}/logger
-            ${PROJECT_ROOT}/nordic/peripherals
+            ${TEST_INCLUDE_DIRS}
 
         PRIVATE SYSTEM
             ${BOOST_ROOT}
     )
+
+    target_compile_options(${name} PRIVATE ${TEST_WARNINGS})
 
     target_link_libraries(${name}
         PRIVATE
@@ -71,7 +97,6 @@ function(add_gtest name)
             GTest::gtest_main
     )
 
-    include(GoogleTest)
     gtest_discover_tests(${name})
 endfunction()
 
@@ -117,17 +142,8 @@ add_gtest(test_ble_service_container
     ${PROJECT_ROOT}/ble/gatt_write_ostream.cc
     ${PROJECT_ROOT}/ble/uuid.cc
     ${PROJECT_ROOT}/ble/gatt_enum_types_strings.cc
-
-    ${PROJECT_ROOT}/utility/int_to_string.cc
-    ${PROJECT_ROOT}/utility/vwritef.cc
-    ${PROJECT_ROOT}/utility/format_conversion.cc
-    ${PROJECT_ROOT}/utility/write_data.cc
-
-    ${PROJECT_ROOT}/logger/logger.cc
-
-    assert_stubs.cc
-    rtc_stubs.cc
 )
+target_link_libraries(test_ble_service_container PRIVATE test_logger_support)
 
 add_gtest(test_gap_connection
     test_gap_connection.cc
@@ -140,17 +156,8 @@ add_gtest(test_gap_connection
     ${PROJECT_ROOT}/ble/gatt_service_discovery_iterator.cc
     ${PROJECT_ROOT}/ble/uuid.cc
     ${PROJECT_ROOT}/ble/gatt_enum_types_strings.cc
-
-    ${PROJECT_ROOT}/utility/int_to_string.cc
-    ${PROJECT_ROOT}/utility/vwritef.cc
-    ${PROJECT_ROOT}/utility/format_conversion.cc
-    ${PROJECT_ROOT}/utility/write_data.cc
-
-    ${PROJECT_ROOT}/logger/logger.cc
-
-    assert_stubs.cc
-    rtc_stubs.cc
 )
+target_link_libraries(test_gap_connection PRIVATE test_logger_support)
 
 add_gtest(test_gatts_event_observer
     test_gatts_event_observer.cc
@@ -168,17 +175,8 @@ add_gtest(test_gatts_event_observer
     ${PROJECT_ROOT}/ble/gatt_service_discovery_iterator.cc
     ${PROJECT_ROOT}/ble/uuid.cc
     ${PROJECT_ROOT}/ble/gatt_enum_types_strings.cc
-
-    ${PROJECT_ROOT}/utility/int_to_string.cc
-    ${PROJECT_ROOT}/utility/vwritef.cc
-    ${PROJECT_ROOT}/utility/format_conversion.cc
-    ${PROJECT_ROOT}/utility/write_data.cc
-
-    ${PROJECT_ROOT}/logger/logger.cc
-
-    assert_stubs.cc
-    rtc_stubs.cc
 )
+target_link_libraries(test_gatts_event_observer PRIVATE test_logger_support)
 
 add_gtest(test_gattc_service_builder
     test_gattc_service_builder.cc
@@ -190,17 +188,8 @@ add_gtest(test_gattc_service_builder
     ${PROJECT_ROOT}/ble/gatt_service_discovery_iterator.cc
     ${PROJECT_ROOT}/ble/uuid.cc
     ${PROJECT_ROOT}/ble/gatt_enum_types_strings.cc
-
-    ${PROJECT_ROOT}/utility/int_to_string.cc
-    ${PROJECT_ROOT}/utility/vwritef.cc
-    ${PROJECT_ROOT}/utility/format_conversion.cc
-    ${PROJECT_ROOT}/utility/write_data.cc
-
-    ${PROJECT_ROOT}/logger/logger.cc
-
-    assert_stubs.cc
-    rtc_stubs.cc
 )
+target_link_libraries(test_gattc_service_builder PRIVATE test_logger_support)
 
 add_gtest(test_ble_service
     test_ble_service.cc
@@ -214,17 +203,8 @@ add_gtest(test_ble_service
     ${PROJECT_ROOT}/ble/gatt_write_ostream.cc
     ${PROJECT_ROOT}/ble/uuid.cc
     ${PROJECT_ROOT}/ble/gatt_enum_types_strings.cc
-
-    ${PROJECT_ROOT}/utility/int_to_string.cc
-    ${PROJECT_ROOT}/utility/vwritef.cc
-    ${PROJECT_ROOT}/utility/format_conversion.cc
-    ${PROJECT_ROOT}/utility/write_data.cc
-
-    ${PROJECT_ROOT}/logger/logger.cc
-
-    assert_stubs.cc
-    rtc_stubs.cc
 )
+target_link_libraries(test_ble_service PRIVATE test_logger_support)
 
 add_gtest(test_intrusive_list_notify
     test_intrusive_list_notify.cc
@@ -239,19 +219,16 @@ add_gtest(test_format_conversion
     ${PROJECT_ROOT}/utility/format_conversion.cc
 )
 
+add_gtest(test_float_to_string
+    test_float_to_string.cc
+    ${PROJECT_ROOT}/utility/int_to_string.cc
+)
+
 add_gtest(test_gregorian
     test_gregorian.cc
     ${PROJECT_ROOT}/utility/gregorian.cc
-    ${PROJECT_ROOT}/utility/int_to_string.cc
-    ${PROJECT_ROOT}/utility/vwritef.cc
-    ${PROJECT_ROOT}/utility/format_conversion.cc
-    ${PROJECT_ROOT}/utility/write_data.cc
-
-    ${PROJECT_ROOT}/logger/logger.cc
-
-    assert_stubs.cc
-    rtc_stubs.cc
 )
+target_link_libraries(test_gregorian PRIVATE test_logger_support)
 
 add_gtest(test_int_to_string
     test_int_to_string.cc
@@ -260,16 +237,8 @@ add_gtest(test_int_to_string
 
 add_gtest(test_logger
     test_logger.cc
-    ${PROJECT_ROOT}/utility/int_to_string.cc
-    ${PROJECT_ROOT}/utility/vwritef.cc
-    ${PROJECT_ROOT}/utility/format_conversion.cc
-    ${PROJECT_ROOT}/utility/write_data.cc
-
-    ${PROJECT_ROOT}/logger/logger.cc
-
-    assert_stubs.cc
-    rtc_stubs.cc
 )
+target_link_libraries(test_logger PRIVATE test_logger_support)
 
 add_gtest(test_make_array
     test_make_array.cc
@@ -291,31 +260,14 @@ add_gtest(test_observer
     ${PROJECT_ROOT}/ble/gatt_write_ostream.cc
     ${PROJECT_ROOT}/ble/uuid.cc
     ${PROJECT_ROOT}/ble/gatt_enum_types_strings.cc
-
-    ${PROJECT_ROOT}/utility/int_to_string.cc
-    ${PROJECT_ROOT}/utility/vwritef.cc
-    ${PROJECT_ROOT}/utility/format_conversion.cc
-    ${PROJECT_ROOT}/utility/write_data.cc
-
-    ${PROJECT_ROOT}/logger/logger.cc
-
-    assert_stubs.cc
-    rtc_stubs.cc
 )
+target_link_libraries(test_observer PRIVATE test_logger_support)
 
 add_gtest(test_text_conversions
     test_text_conversions.cc
     ${PROJECT_ROOT}/utility/gregorian.cc
-    ${PROJECT_ROOT}/utility/int_to_string.cc
-    ${PROJECT_ROOT}/utility/vwritef.cc
-    ${PROJECT_ROOT}/utility/format_conversion.cc
-    ${PROJECT_ROOT}/utility/write_data.cc
-
-    ${PROJECT_ROOT}/logger/logger.cc
-
-    assert_stubs.cc
-    rtc_stubs.cc
 )
+target_link_libraries(test_text_conversions PRIVATE test_logger_support)
 
 add_gtest(test_uuid
     test_uuid.cc
@@ -323,13 +275,3 @@ add_gtest(test_uuid
     ${PROJECT_ROOT}/ble/service/custom_uuid.cc
     ${PROJECT_ROOT}/utility/int_to_string.cc
 )
-
-# ---- Warnings (per target) ----
-if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
-    add_compile_options(unit_tests PRIVATE -Wall -Wextra -Wpedantic)
-elseif(MSVC)
-    add_compile_options(unit_tests PRIVATE /W4)
-endif()
-
-# ---- Discover tests automatically ----
-include(GoogleTest)

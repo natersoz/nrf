@@ -13,7 +13,7 @@ namespace io
 {
 
 /**
- * @class stdout_stream
+ * @class nullout_stream
  * Implement io::stream for a null stream (prints nothing).
  */
 class nullout_stream: public io::output_stream
@@ -23,7 +23,7 @@ private:
 public:
     using super::super;
 
-    virtual std::size_t write(void const *buffer, size_t length) override
+    virtual std::size_t write(void const*, size_t length) override
     {
         return length;
     }

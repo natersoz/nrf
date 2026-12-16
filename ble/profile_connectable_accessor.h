@@ -13,7 +13,7 @@ namespace ble
 namespace profile
 {
 
-class connectable;
+struct connectable;
 
 /**
  * @class connectable_accessor

@@ -64,13 +64,18 @@ inline double_parts double_extract_parts(double value)
     return parts;
 }
 
-inline size_t double_to_hex(char        *buffer,
-                            size_t      length,
-                            double      double_value,
-                            size_t      conv_length = 0u,
-                            size_t      precision   = 6u,
-                            char        fill_value  = '0',
-                            char        prefix_plus = 0)
+/**
+ * Convert a double to hex text: [sign]0x<mantissa>p<exponent>.
+ * @note conv_length, precision and fill_value are not implemented yet.
+ * @return size_t The number of chars written, including the zero terminator.
+ */
+inline size_t double_to_hex(char                    *buffer,
+                            size_t                  length,
+                            double                  double_value,
+                            [[maybe_unused]] size_t conv_length = 0u,
+                            [[maybe_unused]] size_t precision   = 6u,
+                            [[maybe_unused]] char   fill_value  = '0',
+                            char                    prefix_plus = 0)
 {
     double_parts const parts = double_extract_parts(double_value);
 

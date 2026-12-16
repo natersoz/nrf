@@ -18,7 +18,7 @@
 
 namespace ble
 {
-namespace profile { class connectable; }
+namespace profile { struct connectable; }
 namespace gatt
 {
 
@@ -150,7 +150,7 @@ public:
 private:
     ble::profile::connectable *connectable_;
 
-    friend class ble::profile::connectable;
+    friend struct ble::profile::connectable;
 };
 
 } // namespace gatt
