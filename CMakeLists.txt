@@ -26,6 +26,10 @@ project(nrf
 
 set(PROJECT_ROOT ${CMAKE_CURRENT_SOURCE_DIR})
 
+# Write compile_commands.json in the build directory for clangd;
+# the .clangd file in this directory points clangd at it.
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
 if(NOT DEFINED SDK_ROOT)
     set(SDK_ROOT ${PROJECT_ROOT}/sdk)
 endif()

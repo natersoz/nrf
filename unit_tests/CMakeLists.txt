@@ -16,6 +16,10 @@ cmake_minimum_required(VERSION 4.0.0)
 
 project(unit_tests LANGUAGES C CXX)
 
+# Write compile_commands.json in the build directory for clangd;
+# the .clangd file in this directory points clangd at it.
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
 if(NOT DEFINED PROJECT_ROOT)
     set(PROJECT_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/..)
 endif()
