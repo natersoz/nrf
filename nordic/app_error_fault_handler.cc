@@ -54,7 +54,7 @@ void app_error_fault_handler(uint32_t error_code, uint32_t pc, uint32_t info)
         break;
     }
 
-    // The logger output is buffered; write it out before stopping.
+    // Wait, briefly, for the RTT host to read the fault message.
     logger.flush();
     debugger_break();
 
