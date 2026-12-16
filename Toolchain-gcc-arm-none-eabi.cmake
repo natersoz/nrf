@@ -33,9 +33,9 @@ set(CMAKE_SIZE          ${ARM_GCC_PATH}/arm-none-eabi/bin/arm-none-eabi-size)
 # set(CMAKE_CXX_COMPILER_ID ARMCC)
 # set(CMAKE_ASM_COMPILER_ID ARMCC)
 
-set(CMAKE_C_COMPILER_VERSION,   13.2.0)
-set(CMAKE_CXX_COMPILER_VERSION, 13.2.0)
-set(CMAKE_ASM_COMPILER_VERSION, 13.2.0)
+set(CMAKE_C_COMPILER_VERSION    16.2.1)
+set(CMAKE_CXX_COMPILER_VERSION  16.2.1)
+set(CMAKE_ASM_COMPILER_VERSION  16.2.1)
 
 # The only directory that a toolchain files knows about is its current
 # directory CMAKE_CURRENT_LIST_DIR.
