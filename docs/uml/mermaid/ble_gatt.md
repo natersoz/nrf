@@ -156,8 +156,10 @@ namespace ble_gatt {
     class gatt_descriptor_base["descriptor_base"] {
         <<struct>>
         +characteristic_ptr : characteristic∗
+        -typed : bool const
         +descriptor_base()
         +descriptor_base(characteristic&, attribute_type, uint16_t property_bits)
+        +is_typed() bool
     }
     class gatt_cud["cud"] {
         <<struct>>
@@ -169,13 +171,19 @@ namespace ble_gatt {
     }
     class gatt_cpfd["cpfd"] {
         <<struct>>
+        +value_length : size_t const = 7$
+        +name_space_bluetooth_sig : uint8_t const = 0x01$
+        +description_unknown : uint16_t const = 0x0000$
         +format : format const
         +exponent : int8_t const
         +units : units_type const
         +name_space : uint8_t const
         +description : uint16_t const
-        +cpfd(characteristic&, format, int8_t exponent, units_type, uint8_t name_space, uint16_t description)
+        -value : uint8_t[value_length]
+        +cpfd(characteristic&, format, int8_t exponent, units_type, uint8_t name_space = name_space_bluetooth_sig, uint16_t description = description_unknown)
         +cpfd(characteristic&, format, units_type)
+        +data_pointer() «override»
+        +data_length() «override»
     }
     class gatt_cccd["cccd"] {
         <<struct>>
@@ -219,14 +227,6 @@ namespace ble_gatt {
         +characteristic_add(characteristic&)
         +find_attribute(uint16_t handle) attribute∗
         +find_characteristic(att::uuid const&) characteristic∗
-    }
-    class gatt_service_include["service_include"] {
-        +decl : declaration
-        +service_ptr : service∗
-        +characteristic_begin_ptr : characteristic∗
-        +characteristic_last_ptr : characteristic∗
-        +service_include()
-        +service_include(service&, characteristic& begin, characteristic& last)
     }
     class gatt_service_list_type["service_list_type"] {
         <<typedef>>
@@ -296,9 +296,6 @@ gatt_characteristic ..> gatt_characteristic_type
 gatt_service *-- gatt_declaration
 gatt_service o-- "*" gatt_characteristic : characteristic_list
 gatt_service ..> gatt_service_type
-gatt_service_include *-- gatt_declaration
-gatt_service_include --> gatt_service
-gatt_service_include --> "2" gatt_characteristic
 ext_intrusive_list <|-- gatt_service_list_type : «bind» service
 gatt_service_list_type <|-- gatt_service_container
 gatt_service_container o-- "*" gatt_service

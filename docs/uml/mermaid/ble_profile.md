@@ -13,10 +13,10 @@ namespace ble {
     class ble_stack["stack"] {
         <<abstract>>
         #constraints_ : constraints
-        +init(unsigned peripheral_count, unsigned central_count) std::errc*
-        +set_mtu_max_size(att::length_t) std::errc*
-        +enable() std::errc*
-        +disable() std::errc*
+        +init(unsigned peripheral_count, unsigned central_count) std::errc «nodiscard»*
+        +set_mtu_max_size(att::length_t) std::errc «nodiscard»*
+        +enable() std::errc «nodiscard»*
+        +disable() std::errc «nodiscard»*
         +is_enabled() bool*
         +get_version() version*
         +get_constraints() constraints const&
@@ -127,6 +127,7 @@ namespace ble_gattc {
         +handle_value_confirm(conn_handle, attr_handle) std::errc*
         +exchange_mtu_request(conn_handle, att::length_t mtu_size) std::errc*
         +mtu_size_requested() att::length_t
+        +mtu_size_requested_clear()
     }
     class gattc_discovery_operations["discovery_operations"] {
         <<interface>>

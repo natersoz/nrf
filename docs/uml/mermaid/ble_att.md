@@ -100,7 +100,7 @@ namespace ble_att {
         +conversion_length : size_t const = 37$
         +uuid()
         +uuid(boost::uuids::uuid const&)
-        +uuid(uint32_t uuid_32)
+        +uuid(uint32_t uuid_32) «explicit»
         +uuid(gatt::attribute_type)
         +uuid(gatt::descriptor_type)
         +uuid(gatt::characteristic_type)
@@ -306,8 +306,12 @@ namespace ble_hci {
         ...
         remote_user_terminated_connection = 0x13
         ...
-        Operation_Cancelled_by_Host = 0x44
-        ‥ 69 values total ‥
+        operation_cancelled_by_host = 0x44
+        packet_too_long = 0x45
+        too_late = 0x46
+        too_early = 0x47
+        insufficient_channels = 0x48
+        ‥ 73 values total ‥
     }
 }
 namespace ble_common {

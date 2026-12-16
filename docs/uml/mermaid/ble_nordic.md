@@ -35,30 +35,31 @@ namespace nordic {
     class nrd_ble_gap_advertising["ble_gap_advertising"] {
         +interval_default : uint16_t const = 100 msec$
         -advertising_handle_ : uint8_t
-        +ble_gap_advertising(uint16_t interval = interval_unspecified)
+        -nordic_config_tag_ : uint8_t const
+        +ble_gap_advertising(uint8_t nordic_config_tag, uint16_t interval = interval_unspecified) «explicit»
         +start() std::errc «override»
         +stop() std::errc «override»
     }
     class nrd_gap_advertising_params_t["gap_advertising_params_t"] {
         <<struct · copyable>>
-        +interval_unspecified : uint16_t const = 0xFFFF$
-        +interval_unlimited : uint16_t const = 0x0000$
+        +unlimited : uint16_t const = 0x0000$
         +gap_advertising_params_t(uint16_t interval)
     }
     class nrd_ble_gap_scanning["ble_gap_scanning"] {
         +connect_timeout : uint16_t const = 500$
-        -scan_parameters_ : ble_gap_scan_parameters
+        -nordic_config_tag_ : uint8_t const
+        -scan_parameters_ : ble_gap_scan_parameters const
         -response_data_ : uint8_t[response_max_length]
         -nordic_response_data_ : ble_data_t
-        +ble_gap_scanning()
-        +ble_gap_scanning(uint16_t interval, uint16_t window)
+        +ble_gap_scanning(uint8_t nordic_config_tag) «explicit»
+        +ble_gap_scanning(uint8_t nordic_config_tag, uint16_t interval, uint16_t window)
         ‥ gap::scanning overrides ‥
         -init_response_data()
     }
     class nrd_ble_gap_scan_parameters["ble_gap_scan_parameters"] {
         <<copyable>>
-        +timeout_minimum : uint16_t const = 0x0001$
-        +timeout_unlimited : uint16_t const = 0x0000$
+        +timeout_minimum : uint16_t const = BLE_GAP_SCAN_TIMEOUT_MIN$
+        +timeout_unlimited : uint16_t const = BLE_GAP_SCAN_TIMEOUT_UNLIMITED$
         +ble_gap_scan_parameters()
         +ble_gap_scan_parameters(gap::scan_parameters const&)
         -init(gap::scan_parameters const&)

@@ -13,11 +13,11 @@ namespace ble_service {
     class svc_gap_service["gap_service"] {
     }
     class svc_device_name["device_name"] {
-        -device_name_ : char const∗
-        -device_name_length_ : att::length_t
-        +device_name()
+        -device_name_ : char const* const
+        -device_name_length_ : att::length_t const
         +device_name(char const*, att::length_t)
-        +set_device_name(char const*, att::length_t)
+        +data_pointer() «override»
+        +data_length() «override»
     }
     class svc_appearance["appearance"] {
         -appearance_ : gatt::appearance const
@@ -29,21 +29,17 @@ namespace ble_service {
         +ppcp(gap::connection_parameters)
     }
     class svc_gatt_service["gatt_service"] {
-        +service_changed : service_changed
+        +service_changed_characteristic : service_changed
     }
     class svc_service_changed["service_changed"] {
-        -service_changed_handles_ : handles
-        -cccd_ : gatt::cccd
-        +services_changed(uint16_t first, uint16_t last)
-    }
-    class svc_service_changed_handles["service_changed::handles"] {
-        <<struct>>
-        +first : uint16_t
-        +last : uint16_t
+        +cccd : gatt::cccd
+        +service_changed()
+        ‥ the SoftDevice owns the value; sd_ble_gatts_service_changed() indicates ‥
     }
     class svc_battery_service["battery_service"] {
     }
     class svc_battery_level["battery_level"] {
+        +battery_percentage_max : uint8_t const = 100$
         +cccd : gatt::cccd
         -battery_percentage_ : uint8_t
         +write_battery_percentage(uint8_t)
@@ -88,32 +84,47 @@ namespace ble_service {
     }
     class svc_current_time_service["current_time_service"] {
         +current_time : current_time
+        +current_time_service()
+        +current_time_service(gatt::attribute_type)
     }
     class svc_date_time["date_time"] {
         <<struct>>
+        +value_length : size_t const = 7$
         +cccd : gatt::cccd
-        +greg_date : utility::gregorian
+        -value : uint8_t[value_length]
+        +set(utility::gregorian const&)
+        +date() utility::gregorian
     }
     class svc_day_date_time["day_date_time"] {
         <<struct>>
+        +value_length : size_t const = 8$
         +cccd : gatt::cccd
-        +greg_date : utility::gregorian
-        +week_day : utility::gregorian::day_of_week
+        -value : uint8_t[value_length]
+        +set(utility::gregorian const&, day_of_week)
+        +date() utility::gregorian
+        +week_day() utility::gregorian::day_of_week
     }
     class svc_exact_time_256["exact_time_256"] {
         <<struct>>
+        +value_length : size_t const = 9$
         +cccd : gatt::cccd
-        +greg_date : utility::gregorian
-        +week_day : utility::gregorian::day_of_week
-        +seconds_fraction_256 : uint8_t
+        -value : uint8_t[value_length]
+        +set(utility::gregorian const&, day_of_week, uint8_t fractions_256)
+        +date() utility::gregorian
+        +week_day() utility::gregorian::day_of_week
+        +fractions_256() uint8_t
     }
     class svc_current_time["current_time"] {
         <<struct>>
+        +value_length : size_t const = 10$
         +cccd : gatt::cccd
-        +greg_date : utility::gregorian
-        +week_day : utility::gregorian::day_of_week
-        +seconds_fraction_256 : uint8_t
-        +adjust_reason : adjust_reason
+        -value : uint8_t[value_length]
+        +set(utility::gregorian const&, day_of_week, uint8_t fractions_256, adjust_reason)
+        +date() utility::gregorian
+        +week_day() utility::gregorian::day_of_week
+        +fractions_256() uint8_t
+        +reason() adjust_reason
+        ‥ values are packed in the specification byte order ‥
     }
     class svc_adjust_reason["current_time::adjust_reason : uint8_t"] {
         <<enumeration>>
@@ -129,7 +140,7 @@ namespace ble_service {
     }
     class svc_dst_offset["dst_offset"] {
         <<struct>>
-        +offset : offset
+        +dst : offset
     }
     class svc_dst_offset_offset["dst_offset::offset : uint8_t"] {
         <<enumeration>>
@@ -140,7 +151,7 @@ namespace ble_service {
     }
     class svc_time_source["time_source"] {
         <<struct>>
-        +source : source
+        +time_source_value : source
     }
     class svc_time_source_source["time_source::source : uint8_t"] {
         <<enumeration>>
@@ -160,10 +171,13 @@ namespace ble_service {
     }
     class svc_device_information_service["device_information_service"] {
     }
-    class svc_serial_number_string["serial_number_string‹string_length›"] {
-        +serial_number : std::array‹uint8_t, string_length›
+    class svc_serial_number_string["serial_number_string‹string_capacity›"] {
+        -serial_number : std::array‹uint8_t, string_capacity›
+        -serial_number_length : att::length_t
         +serial_number_string(void const* data, size_t length)
         +serial_number_string(char const*)
+        +data_pointer() «override»
+        +data_length() «override»
     }
 }
 namespace ble_service_custom {
@@ -175,7 +189,7 @@ namespace ble_service_custom {
         <<enumeration>>
         adc_samples = 0x0001
         adc_enable = 0x0002
-        adc_scaling = 0x0003
+        adc_scaling = 0x0003 [reserved]
     }
     class cust_adc_sensor_service["adc_sensor_service"] {
         +adc_sensor_service()
@@ -196,6 +210,7 @@ namespace ble_service_custom {
         +data_pointer() void const* «override»
         +data_length() att::length_t «override»
         +data_length_max() att::length_t «override»
+        +data_length_is_variable() bool «override»
         +set_adc_sensor_acq(adc_sensor_acquisition‹sample_type›&)
         +adc_sensor_acq() adc_sensor_acquisition‹sample_type›∗
         +sample_conversion_complete(sample_type const*, uint16_t length)
@@ -206,12 +221,14 @@ namespace ble_service_custom {
     }
     class cust_adc_enable_characteristic["adc_enable_characteristic‹channel_count›"] {
         <<struct>>
-        +sample_enable : std::array‹bool, channel_count›
+        +sample_enable : std::array‹uint8_t, channel_count›
+        +channel_enabled(size_t channel) bool
+        +data_pointer() «override»
+        +data_length() «override»
     }
 }
 
 svc_gatt_service *-- svc_service_changed
-svc_service_changed -- svc_service_changed_handles : nested
 svc_battery_power_state -- svc_bps_presence : nested
 svc_battery_power_state -- svc_bps_discharging : nested
 svc_battery_power_state -- svc_bps_charging : nested
@@ -220,7 +237,7 @@ svc_current_time_service *-- svc_current_time
 svc_current_time -- svc_adjust_reason : nested
 svc_dst_offset -- svc_dst_offset_offset : nested
 svc_time_source -- svc_time_source_source : nested
-svc_date_time *-- ext_gregorian
+svc_date_time ..> ext_gregorian : encodes
 cust_adc_samples_characteristic *-- cust_adc_samples_cccd : cccd
 cust_adc_samples_cccd --> cust_adc_samples_characteristic : characteristic_
 cust_adc_samples_characteristic --> "0..1" cust_adc_sensor_acquisition

@@ -35,7 +35,7 @@ namespace ble_gap {
         manufacturer_specific_data = 0xFF
         ‥ 45 values total ‥
     }
-    class gap_phy_layer_parameters["phy_layer_parameters"] {
+    class gap_phy_layer_parameters["phy_layer_parameters : uint8_t"] {
         <<enumeration>>
         automatic = 0
         rate_1_Mbps = 1
@@ -114,14 +114,16 @@ namespace ble_gap {
         +connection_parameters(min, max, latency, timeout)
     }
     class gap_scan_parameters["scan_parameters"] {
-        <<struct · copyable>>
+        <<struct · copy-constructible>>
         +interval_minimum : uint16_t const = 0x0004$
         +interval_maximum : uint16_t const = 0xFFFF$
+        +window_minimum : uint16_t const = 0x0004$
         +interval : uint16_t const
         +window : uint16_t const
-        +interval_msec(uint32_t) uint16_t$
+        +interval_msec(uint32_t msec) uint16_t$
         +scan_parameters()
         +scan_parameters(uint16_t interval, uint16_t window)
+        ‥ clamps the interval to its range, the window from window_minimum to the interval ‥
     }
     class gap_ltv_data["ltv_data"] {
         <<struct>>
@@ -158,18 +160,25 @@ namespace ble_gap {
     class gap_advertising_data_iterator["advertising_data::iterator"] {
         <<copyable>>
         -ltv_pointer : uint8_t const∗
+        -end_pointer : uint8_t const∗
+        +iterator(void const* ltv, void const* ltv_end)
         +operator++() : iterator&
         +operator==(iterator const&) : bool
+        +operator!=(iterator const&) : bool
         +operator‹(iterator const&) : bool
         +operator*() : ltv_data
+        -end_if_not_valid()
+        ‥ stops at the end of the data or a malformed entry ‥
     }
     class gap_advertising["advertising"] {
         <<abstract>>
         +interval_unspecified : uint16_t const = 0xFFFF$
+        +interval_minimum : uint16_t const = 0x0020$
+        +interval_maximum : uint16_t const = 0x4000$
         +data : advertising_data
         +interval : uint16_t
         +interval_msec(uint32_t) uint16_t$
-        +advertising(uint16_t interval)
+        +advertising(uint16_t interval = interval_unspecified) «explicit»
         +start() std::errc*
         +stop() std::errc*
     }
@@ -194,7 +203,7 @@ namespace ble_gap {
         +connection_secure(conn_handle) status*
         +pairing_request(conn_handle, bool create_bond, security::pairing_request const&) status*
         +pairing_response(conn_handle, bool create_bond, security::pairing_response const&) status*
-        +security_authentication_key_response(conn_handle, uint8_t key_type, uint8_t* key_data) status*
+        +security_authentication_key_response(conn_handle, uint8_t key_type, uint8_t const* key_data) status*
         +pairing_dhkey_response(conn_handle, security::dhkey const&) status*
     }
     class gap_operations_status["operations::status"] {
@@ -250,11 +259,10 @@ namespace ble_gap {
     }
     class gap_connection["connection"] {
         -handle_ : uint16_t
-        -mtu_size_ : att::length_t
         -operations_ : operations&
         -connection_parameters_ : connection_parameters
         -negotiation_state_ : negotiation_state
-        +connection(operations&)
+        +connection(operations&) «explicit»
         +connection(operations&, connection_parameters const&)
         +operations() operations&
         +get_connection_handle() uint16_t
@@ -287,7 +295,7 @@ namespace ble_gap {
         +set_link_layer_update_pending(bool)
         +set_phy_layer_update_pending(bool)
         +set_completion_notification(completion_notify*)
-        #set_pending_state_update(bool)
+        #set_pending(bool& pending_flag, bool is_pending, char const* name)
         #timer_start()
         #timer_stop()
     }

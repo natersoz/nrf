@@ -128,7 +128,7 @@ package "ble::att" {
         --
         +uuid()
         +uuid(boost::uuids::uuid const&)
-        +uuid(uint32_t uuid_32)
+        +uuid(uint32_t uuid_32) <<explicit>>
         +uuid(gatt::attribute_type)
         +uuid(gatt::descriptor_type)
         +uuid(gatt::characteristic_type)
@@ -308,8 +308,12 @@ package "ble::hci" {
         ...
         remote_user_terminated_connection = 0x13
         ...
-        Operation_Cancelled_by_Host = 0x44
-        .. 69 values total ..
+        operation_cancelled_by_host = 0x44
+        packet_too_long = 0x45
+        too_late = 0x46
+        too_early = 0x47
+        insufficient_channels = 0x48
+        .. 73 values total ..
     }
 }
 
@@ -332,10 +336,10 @@ package "ble" {
     abstract class "stack" as ble_stack {
         #constraints_ : constraints
         --
-        +{abstract} init(unsigned peripheral_count, unsigned central_count) : std::errc
-        +{abstract} set_mtu_max_size(att::length_t) : std::errc
-        +{abstract} enable() : std::errc
-        +{abstract} disable() : std::errc
+        +{abstract} init(unsigned peripheral_count, unsigned central_count) : std::errc <<nodiscard>>
+        +{abstract} set_mtu_max_size(att::length_t) : std::errc <<nodiscard>>
+        +{abstract} enable() : std::errc <<nodiscard>>
+        +{abstract} disable() : std::errc <<nodiscard>>
         +{abstract} is_enabled() : bool
         +{abstract} get_version() : version
         +get_constraints() : constraints const&
@@ -375,7 +379,7 @@ package "ble::gap" {
         manufacturer_specific_data = 0xFF
         .. 45 values total ..
     }
-    enum "phy_layer_parameters" as gap_phy_layer_parameters {
+    enum "phy_layer_parameters : uint8_t" as gap_phy_layer_parameters {
         automatic = 0
         rate_1_Mbps = 1
         rate_2_Mbps = 2
@@ -452,15 +456,17 @@ package "ble::gap" {
         +connection_parameters(min, max, latency, timeout)
     }
 
-    struct "scan_parameters" as gap_scan_parameters <<copyable>> {
+    struct "scan_parameters" as gap_scan_parameters <<copy-constructible>> {
         {static} +interval_minimum : uint16_t const = 0x0004
         {static} +interval_maximum : uint16_t const = 0xFFFF
+        {static} +window_minimum : uint16_t const = 0x0004
         +interval : uint16_t const
         +window : uint16_t const
         --
-        {static} +interval_msec(uint32_t) : uint16_t
+        {static} +interval_msec(uint32_t msec) : uint16_t
         +scan_parameters()
         +scan_parameters(uint16_t interval, uint16_t window)
+        .. clamps the interval to its range, the window from window_minimum to the interval ..
     }
 
     struct "ltv_data" as gap_ltv_data {
@@ -498,20 +504,27 @@ package "ble::gap" {
     }
     class "advertising_data::iterator" as gap_advertising_data_iterator <<copyable>> {
         -ltv_pointer : uint8_t const*
+        -end_pointer : uint8_t const*
         --
+        +iterator(void const* ltv, void const* ltv_end)
         +operator++() : iterator&
         +operator==(iterator const&) : bool
+        +operator!=(iterator const&) : bool
         +operator<(iterator const&) : bool
         +operator*() : ltv_data
+        -end_if_not_valid()
+        .. stops at the end of the data or a malformed entry ..
     }
 
     abstract class "advertising" as gap_advertising {
         {static} +interval_unspecified : uint16_t const = 0xFFFF
+        {static} +interval_minimum : uint16_t const = 0x0020
+        {static} +interval_maximum : uint16_t const = 0x4000
         +data : advertising_data
         +interval : uint16_t
         --
         {static} +interval_msec(uint32_t) : uint16_t
-        +advertising(uint16_t interval)
+        +advertising(uint16_t interval = interval_unspecified) <<explicit>>
         +{abstract} start() : std::errc
         +{abstract} stop() : std::errc
     }
@@ -537,7 +550,7 @@ package "ble::gap" {
         +{abstract} connection_secure(conn_handle) : status
         +{abstract} pairing_request(conn_handle, bool create_bond, security::pairing_request const&) : status
         +{abstract} pairing_response(conn_handle, bool create_bond, security::pairing_response const&) : status
-        +{abstract} security_authentication_key_response(conn_handle, uint8_t key_type, uint8_t* key_data) : status
+        +{abstract} security_authentication_key_response(conn_handle, uint8_t key_type, uint8_t const* key_data) : status
         +{abstract} pairing_dhkey_response(conn_handle, security::dhkey const&) : status
     }
     enum "operations::status" as gap_operations_status {
@@ -599,12 +612,11 @@ package "ble::gap" {
 
     class "connection" as gap_connection {
         -handle_ : uint16_t
-        -mtu_size_ : att::length_t
         -operations_ : operations&
         -connection_parameters_ : connection_parameters
         -negotiation_state_ : negotiation_state
         --
-        +connection(operations&)
+        +connection(operations&) <<explicit>>
         +connection(operations&, connection_parameters const&)
         +operations() : operations&
         +get_connection_handle() : uint16_t
@@ -638,7 +650,7 @@ package "ble::gap" {
         +set_link_layer_update_pending(bool)
         +set_phy_layer_update_pending(bool)
         +set_completion_notification(completion_notify*)
-        #set_pending_state_update(bool)
+        #set_pending(bool& pending_flag, bool is_pending, char const* name)
         #timer_start()
         #timer_stop()
     }
@@ -899,9 +911,11 @@ package "ble::gatt" {
 
     struct "descriptor_base" as gatt_descriptor_base {
         +characteristic_ptr : characteristic*
+        -typed : bool const
         --
         +descriptor_base()
         +descriptor_base(characteristic&, attribute_type, uint16_t property_bits)
+        +is_typed() : bool
     }
     struct "cud" as gatt_cud {
         +user_string_ptr : char const* const
@@ -912,14 +926,20 @@ package "ble::gatt" {
         +data_length() <<override>>
     }
     struct "cpfd" as gatt_cpfd {
+        {static} +value_length : size_t const = 7
+        {static} +name_space_bluetooth_sig : uint8_t const = 0x01
+        {static} +description_unknown : uint16_t const = 0x0000
         +format : format const
         +exponent : int8_t const
         +units : units_type const
         +name_space : uint8_t const
         +description : uint16_t const
+        -value : uint8_t[value_length]
         --
-        +cpfd(characteristic&, format, int8_t exponent, units_type, uint8_t name_space, uint16_t description)
+        +cpfd(characteristic&, format, int8_t exponent, units_type, uint8_t name_space = name_space_bluetooth_sig, uint16_t description = description_unknown)
         +cpfd(characteristic&, format, units_type)
+        +data_pointer() <<override>>
+        +data_length() <<override>>
     }
     struct "cccd" as gatt_cccd {
         {static} +notification_enable : uint16_t const = 0x01
@@ -964,16 +984,6 @@ package "ble::gatt" {
         +characteristic_add(characteristic&)
         +find_attribute(uint16_t handle) : attribute*
         +find_characteristic(att::uuid const&) : characteristic*
-    }
-
-    class "service_include" as gatt_service_include {
-        +decl : declaration
-        +service_ptr : service*
-        +characteristic_begin_ptr : characteristic*
-        +characteristic_last_ptr : characteristic*
-        --
-        +service_include()
-        +service_include(service&, characteristic& begin, characteristic& last)
     }
 
     class "service_list_type" as gatt_service_list_type <<typedef>> {
@@ -1124,6 +1134,7 @@ package "ble::gattc" {
         +{abstract} handle_value_confirm(conn_handle, attr_handle) : std::errc
         +{abstract} exchange_mtu_request(conn_handle, att::length_t mtu_size) : std::errc
         +mtu_size_requested() : att::length_t
+        +mtu_size_requested_clear()
     }
     interface "discovery_operations" as gattc_discovery_operations {
         +{abstract} discover_primary_services(conn_handle, start, stop) : std::errc
@@ -1177,12 +1188,12 @@ package "ble::gattc" {
 package "ble::service" {
     class "gap_service" as svc_gap_service
     class "device_name" as svc_device_name {
-        -device_name_ : char const*
-        -device_name_length_ : att::length_t
+        -device_name_ : char const* const
+        -device_name_length_ : att::length_t const
         --
-        +device_name()
         +device_name(char const*, att::length_t)
-        +set_device_name(char const*, att::length_t)
+        +data_pointer() <<override>>
+        +data_length() <<override>>
     }
     class "appearance" as svc_appearance {
         -appearance_ : gatt::appearance const
@@ -1196,21 +1207,18 @@ package "ble::service" {
     }
 
     class "gatt_service" as svc_gatt_service {
-        +service_changed : service_changed
+        +service_changed_characteristic : service_changed
     }
     class "service_changed" as svc_service_changed {
-        -service_changed_handles_ : handles
-        -cccd_ : gatt::cccd
+        +cccd : gatt::cccd
         --
-        +services_changed(uint16_t first, uint16_t last)
-    }
-    struct "service_changed::handles" as svc_service_changed_handles {
-        +first : uint16_t
-        +last : uint16_t
+        +service_changed()
+        .. the SoftDevice owns the value; sd_ble_gatts_service_changed() indicates ..
     }
 
     class "battery_service" as svc_battery_service
     class "battery_level" as svc_battery_level {
+        {static} +battery_percentage_max : uint8_t const = 100
         +cccd : gatt::cccd
         -battery_percentage_ : uint8_t
         --
@@ -1254,28 +1262,48 @@ package "ble::service" {
 
     class "current_time_service" as svc_current_time_service {
         +current_time : current_time
+        --
+        +current_time_service()
+        +current_time_service(gatt::attribute_type)
     }
     struct "date_time" as svc_date_time {
+        {static} +value_length : size_t const = 7
         +cccd : gatt::cccd
-        +greg_date : utility::gregorian
+        -value : uint8_t[value_length]
+        --
+        +set(utility::gregorian const&)
+        +date() : utility::gregorian
     }
     struct "day_date_time" as svc_day_date_time {
+        {static} +value_length : size_t const = 8
         +cccd : gatt::cccd
-        +greg_date : utility::gregorian
-        +week_day : utility::gregorian::day_of_week
+        -value : uint8_t[value_length]
+        --
+        +set(utility::gregorian const&, day_of_week)
+        +date() : utility::gregorian
+        +week_day() : utility::gregorian::day_of_week
     }
     struct "exact_time_256" as svc_exact_time_256 {
+        {static} +value_length : size_t const = 9
         +cccd : gatt::cccd
-        +greg_date : utility::gregorian
-        +week_day : utility::gregorian::day_of_week
-        +seconds_fraction_256 : uint8_t
+        -value : uint8_t[value_length]
+        --
+        +set(utility::gregorian const&, day_of_week, uint8_t fractions_256)
+        +date() : utility::gregorian
+        +week_day() : utility::gregorian::day_of_week
+        +fractions_256() : uint8_t
     }
     struct "current_time" as svc_current_time {
+        {static} +value_length : size_t const = 10
         +cccd : gatt::cccd
-        +greg_date : utility::gregorian
-        +week_day : utility::gregorian::day_of_week
-        +seconds_fraction_256 : uint8_t
-        +adjust_reason : adjust_reason
+        -value : uint8_t[value_length]
+        --
+        +set(utility::gregorian const&, day_of_week, uint8_t fractions_256, adjust_reason)
+        +date() : utility::gregorian
+        +week_day() : utility::gregorian::day_of_week
+        +fractions_256() : uint8_t
+        +reason() : adjust_reason
+        .. values are packed in the specification byte order ..
     }
     enum "current_time::adjust_reason : uint8_t" as svc_adjust_reason {
         none = 0x00
@@ -1288,7 +1316,7 @@ package "ble::service" {
         +tz_offset : int8_t
     }
     struct "dst_offset" as svc_dst_offset {
-        +offset : offset
+        +dst : offset
     }
     enum "dst_offset::offset : uint8_t" as svc_dst_offset_offset {
         standard_time = 0
@@ -1297,7 +1325,7 @@ package "ble::service" {
         daylight_time_double = 8
     }
     struct "time_source" as svc_time_source {
-        +source : source
+        +time_source_value : source
     }
     enum "time_source::source : uint8_t" as svc_time_source_source {
         unknown = 0
@@ -1315,11 +1343,14 @@ package "ble::service" {
     }
 
     class "device_information_service" as svc_device_information_service
-    class "serial_number_string<string_length>" as svc_serial_number_string {
-        +serial_number : std::array<uint8_t, string_length>
+    class "serial_number_string<string_capacity>" as svc_serial_number_string {
+        -serial_number : std::array<uint8_t, string_capacity>
+        -serial_number_length : att::length_t
         --
         +serial_number_string(void const* data, size_t length)
         +serial_number_string(char const*)
+        +data_pointer() <<override>>
+        +data_length() <<override>>
     }
 }
 
@@ -1330,7 +1361,7 @@ package "ble::service::custom" {
     enum "characteristics : uint16_t" as cust_characteristics {
         adc_samples = 0x0001
         adc_enable = 0x0002
-        adc_scaling = 0x0003
+        adc_scaling = 0x0003 (reserved)
     }
     class "adc_sensor_service" as cust_adc_sensor_service {
         +adc_sensor_service()
@@ -1350,6 +1381,7 @@ package "ble::service::custom" {
         +data_pointer() : void const* <<override>>
         +data_length() : att::length_t <<override>>
         +data_length_max() : att::length_t <<override>>
+        +data_length_is_variable() : bool <<override>>
         +set_adc_sensor_acq(adc_sensor_acquisition<sample_type>&)
         +adc_sensor_acq() : adc_sensor_acquisition<sample_type>*
         +sample_conversion_complete(sample_type const*, uint16_t length)
@@ -1360,7 +1392,11 @@ package "ble::service::custom" {
         +write(...) <<override>> : starts/stops conversion
     }
     struct "adc_enable_characteristic<channel_count>" as cust_adc_enable_characteristic {
-        +sample_enable : std::array<bool, channel_count>
+        +sample_enable : std::array<uint8_t, channel_count>
+        --
+        +channel_enabled(size_t channel) : bool
+        +data_pointer() <<override>>
+        +data_length() <<override>>
     }
 }
 
@@ -1386,31 +1422,32 @@ package "nordic" {
     class "ble_gap_advertising" as nrd_ble_gap_advertising {
         {static} +interval_default : uint16_t const = 100 msec
         -advertising_handle_ : uint8_t
+        -nordic_config_tag_ : uint8_t const
         --
-        +ble_gap_advertising(uint16_t interval = interval_unspecified)
+        +ble_gap_advertising(uint8_t nordic_config_tag, uint16_t interval = interval_unspecified) <<explicit>>
         +start() : std::errc <<override>>
         +stop() : std::errc <<override>>
     }
     struct "gap_advertising_params_t" as nrd_gap_advertising_params_t <<copyable>> {
-        {static} +interval_unspecified : uint16_t const = 0xFFFF
-        {static} +interval_unlimited : uint16_t const = 0x0000
+        {static} +unlimited : uint16_t const = 0x0000
         --
         +gap_advertising_params_t(uint16_t interval)
     }
     class "ble_gap_scanning" as nrd_ble_gap_scanning {
         {static} +connect_timeout : uint16_t const = 500
-        -scan_parameters_ : ble_gap_scan_parameters
+        -nordic_config_tag_ : uint8_t const
+        -scan_parameters_ : ble_gap_scan_parameters const
         -response_data_ : uint8_t[response_max_length]
         -nordic_response_data_ : ble_data_t
         --
-        +ble_gap_scanning()
-        +ble_gap_scanning(uint16_t interval, uint16_t window)
+        +ble_gap_scanning(uint8_t nordic_config_tag) <<explicit>>
+        +ble_gap_scanning(uint8_t nordic_config_tag, uint16_t interval, uint16_t window)
         .. gap::scanning overrides ..
         -init_response_data()
     }
     class "ble_gap_scan_parameters" as nrd_ble_gap_scan_parameters <<copyable>> {
-        {static} +timeout_minimum : uint16_t const = 0x0001
-        {static} +timeout_unlimited : uint16_t const = 0x0000
+        {static} +timeout_minimum : uint16_t const = BLE_GAP_SCAN_TIMEOUT_MIN
+        {static} +timeout_unlimited : uint16_t const = BLE_GAP_SCAN_TIMEOUT_UNLIMITED
         --
         +ble_gap_scan_parameters()
         +ble_gap_scan_parameters(gap::scan_parameters const&)
@@ -1529,9 +1566,6 @@ gatt_service *-- gatt_declaration
 gatt_service o-- "*" gatt_characteristic : characteristic_list
 gatt_service --> "0..1" prof_connectable : connectable_
 gatt_service ..> gatt_service_type
-gatt_service_include *-- gatt_declaration
-gatt_service_include --> gatt_service
-gatt_service_include --> "2" gatt_characteristic
 
 ext_intrusive_list <|-- gatt_service_list_type : <<bind>> service
 gatt_service_list_type <|-- gatt_service_container
@@ -1596,7 +1630,6 @@ svc_ppcp *-- gap_connection_parameters
 gatt_service <|-- svc_gatt_service
 gatt_characteristic <|-- svc_service_changed
 svc_gatt_service *-- svc_service_changed
-svc_service_changed +-- svc_service_changed_handles
 svc_service_changed *-- gatt_cccd
 
 gatt_service <|-- svc_battery_service
@@ -1622,7 +1655,7 @@ svc_current_time_service *-- svc_current_time
 svc_current_time +-- svc_adjust_reason
 svc_dst_offset +-- svc_dst_offset_offset
 svc_time_source +-- svc_time_source_source
-svc_date_time *-- ext_gregorian
+svc_date_time ..> ext_gregorian : encodes
 svc_current_time *-- gatt_cccd
 
 gatt_service <|-- svc_device_information_service
