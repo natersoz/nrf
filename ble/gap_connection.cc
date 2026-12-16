@@ -36,6 +36,12 @@ namespace gap
         {
             connectable->service_container.cccd_reset();
         }
+
+        // An MTU requested as a client applies to this connection only.
+        if (connectable and connectable->gattc.operations)
+        {
+            connectable->gattc.operations->mtu_size_requested_clear();
+        }
     }
 
     void connection::phy_update_request(

@@ -143,6 +143,10 @@ public:
         return this->mtu_size_requested_;
     }
 
+    virtual void mtu_size_requested_clear() override {
+        this->mtu_size_requested_ = 0u;
+    }
+
 private:
     ble::att::length_t mtu_size_requested_ = 0u;
 };

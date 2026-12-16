@@ -73,12 +73,17 @@ std::errc ble_stack::init(unsigned int peripheral_count,
 {
     logger& logger = logger::instance();
 
-    // The softdevice connection and role counts are uint8_t.
-    if ((peripheral_count > UINT8_MAX) or (central_count > UINT8_MAX) or
-        (peripheral_count + central_count > UINT8_MAX))
+    // The softdevice supports at most BLE_GAP_ROLE_COUNT_COMBINED_MAX links.
+    // Tables indexed by connection handle are sized for it; e.g. in
+    // nordic_ble_gattc_event_observable.cc and ble_conn_state.
+    // Each count is checked first so that the sum cannot wrap.
+    if ((peripheral_count > BLE_GAP_ROLE_COUNT_COMBINED_MAX) or
+        (central_count    > BLE_GAP_ROLE_COUNT_COMBINED_MAX) or
+        (peripheral_count + central_count > BLE_GAP_ROLE_COUNT_COMBINED_MAX))
     {
         logger.error("ble_stack::init(%u, %u): counts exceed %u",
-                     peripheral_count, central_count, UINT8_MAX);
+                     peripheral_count, central_count,
+                     BLE_GAP_ROLE_COUNT_COMBINED_MAX);
         return std::errc::invalid_argument;
     }
 
@@ -268,10 +273,11 @@ std::errc ble_stack::set_link_count(uint8_t  peripheral_link_count,
     ble_cfg.conn_cfg.conn_cfg_tag = this->connection_configuration_tag;
 
     unsigned int const conn_count = peripheral_link_count + central_link_count;
-    if (conn_count > UINT8_MAX)
+    if (conn_count > BLE_GAP_ROLE_COUNT_COMBINED_MAX)
     {
         logger.error("set_link_count(%u, %u): count exceeds %u",
-                     peripheral_link_count, central_link_count, UINT8_MAX);
+                     peripheral_link_count, central_link_count,
+                     BLE_GAP_ROLE_COUNT_COMBINED_MAX);
         return std::errc::invalid_argument;
     }
     ble_cfg.conn_cfg.params.gap_conn_cfg.conn_count = static_cast<uint8_t>(conn_count);

@@ -172,10 +172,10 @@ void ble_gap_event_notify(
                                      pairing_request.initiator_key_distribution.sign_key,
                                      pairing_request.initiator_key_distribution.link_key);
             logger.debug("key dist resp: enc: %u, id: %u, sign: %u, link: %u",
-                                     pairing_request.initiator_key_distribution.enc_key,
-                                     pairing_request.initiator_key_distribution.id_key,
-                                     pairing_request.initiator_key_distribution.sign_key,
-                                     pairing_request.initiator_key_distribution.link_key);
+                                     pairing_request.responder_key_distribution.enc_key,
+                                     pairing_request.responder_key_distribution.id_key,
+                                     pairing_request.responder_key_distribution.sign_key,
+                                     pairing_request.responder_key_distribution.link_key);
 
             observer.security_pairing_request(
                 event_data.conn_handle,
@@ -503,8 +503,8 @@ void ble_gap_event_notify(
     case BLE_GAP_EVT_PHY_UPDATE:
         {
             logger.debug(
-                "GAP phy update request: h: 0x%04x, rx: %u, tx: %u",
-                event_data.conn_handle,
+                "GAP phy update: h: 0x%04x, status: 0x%02x, rx: %u, tx: %u",
+                event_data.conn_handle, event_data.params.phy_update.status,
                 event_data.params.phy_update.rx_phy, event_data.params.phy_update.tx_phy);
 
             observer.phy_update(
@@ -519,7 +519,7 @@ void ble_gap_event_notify(
         // ble::gap::connection replies; sd_ble_gap_data_length_update().
         {
             logger.debug(
-                "GAP phy update request: h: 0x%04x, rx: (%u, %u), tx: (%u, %u)",
+                "GAP data length update request: h: 0x%04x, rx: (%u, %u), tx: (%u, %u)",
                 event_data.conn_handle,
                 event_data.params.data_length_update_request.peer_params.max_rx_octets,
                 event_data.params.data_length_update_request.peer_params.max_rx_time_us,
@@ -538,12 +538,12 @@ void ble_gap_event_notify(
     case BLE_GAP_EVT_DATA_LENGTH_UPDATE:
         {
             logger.debug(
-                "GAP phy update request: h: 0x%04x, rx: (%u, %u), tx: (%u, %u)",
+                "GAP data length update: h: 0x%04x, rx: (%u, %u), tx: (%u, %u)",
                 event_data.conn_handle,
-                event_data.params.data_length_update_request.peer_params.max_rx_octets,
-                event_data.params.data_length_update_request.peer_params.max_rx_time_us,
-                event_data.params.data_length_update_request.peer_params.max_tx_octets,
-                event_data.params.data_length_update_request.peer_params.max_tx_time_us);
+                event_data.params.data_length_update.effective_params.max_rx_octets,
+                event_data.params.data_length_update.effective_params.max_rx_time_us,
+                event_data.params.data_length_update.effective_params.max_tx_octets,
+                event_data.params.data_length_update.effective_params.max_tx_time_us);
 
             observer.link_layer_update(
                 event_data.conn_handle,

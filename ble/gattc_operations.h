@@ -160,6 +160,13 @@ public:
      *         connection must reply with the same value.
      */
     virtual att::length_t mtu_size_requested() const { return 0u; }
+
+    /**
+     * Forget the MTU requested by exchange_mtu_request(). Called when the
+     * connection ends: the reply rule applies only to a request made on the
+     * same connection.
+     */
+    virtual void mtu_size_requested_clear() {}
 };
 
 } // namespace ble

@@ -62,7 +62,7 @@ public:
 
     /**
      * @return std::errc::invalid_argument if a count, or their sum, is more
-     *         than a softdevice connection count can hold: UINT8_MAX.
+     *         than the softdevice supports: BLE_GAP_ROLE_COUNT_COMBINED_MAX.
      */
     [[nodiscard]] std::errc init(unsigned int peripheral_count,
                                  unsigned int central_count) override;
@@ -90,7 +90,8 @@ public:
      *                              connection interval in 1.25 ms units.
      *                              Minimum event length: BLE_GAP_EVENT_LENGTH_MIN
      *                              See the SoftDevice Specification for details.
-     * @return std::errc
+     * @return std::errc std::errc::invalid_argument if the sum of the link
+     *         counts is more than BLE_GAP_ROLE_COUNT_COMBINED_MAX.
      */
     std::errc set_link_count(uint8_t  peripheral_link_count,
                              uint8_t  central_link_count,

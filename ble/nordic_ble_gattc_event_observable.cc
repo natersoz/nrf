@@ -13,6 +13,7 @@
 #include "ble/gattc_event_observer.h"
 #include "logger.h"
 
+#include <ble_gap.h>
 #include <ble_gatt.h>
 
 #include <array>
@@ -22,8 +23,10 @@ namespace nordic
 
 /// For each connection handle, whether the last Execute Write Request sent
 /// cancelled the prepared writes. Connection handles are assigned by the
-/// softdevice from 0 up to the number of links configured.
-static std::array<bool volatile, 8u> execute_write_cancelled{};
+/// softdevice from 0 up to the number of links configured, which
+/// ble_stack::init() limits to BLE_GAP_ROLE_COUNT_COMBINED_MAX.
+static std::array<bool volatile, BLE_GAP_ROLE_COUNT_COMBINED_MAX>
+    execute_write_cancelled{};
 
 void gattc_execute_write_sent(uint16_t connection_handle, bool cancelled)
 {

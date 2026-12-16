@@ -145,6 +145,7 @@ struct fake_gattc_operations: public ble::gattc::operations
     }
     std::errc exchange_mtu_request(uint16_t, length_t) override { return std::errc(0); }
     length_t mtu_size_requested() const override { return requested; }
+    void mtu_size_requested_clear() override { requested = 0u; }
 };
 
 struct fake_discovery_operations: public ble::gattc::discovery_operations
@@ -277,6 +278,21 @@ TEST_F(GattsDualTest, MtuReplyMatchesClientRequest)
 
     EXPECT_EQ(gatts_operations.mtu_replies,
               (std::vector<ble::att::length_t>{100u, 240u, 240u}));
+}
+
+TEST_F(GattsDualTest, DisconnectClearsMtuRequest)
+{
+    stack.set_mtu_max_size(200u);
+    gattc_operations.requested = 240u;
+
+    static_cast<ble::gap::event_observer&>(connection).disconnect(
+        connection_handle, ble::hci::error_code::remote_user_terminated_connection);
+    EXPECT_EQ(gattc_operations.requested, 0u);
+
+    // The next connection replies as if nothing had been requested.
+    connect();
+    observer.exchange_mtu_request(connection_handle, 100u);
+    EXPECT_EQ(gatts_operations.mtu_replies, (std::vector<ble::att::length_t>{100u}));
 }
 
 TEST_F(GattsDualTest, IndicationIsConfirmed)
