@@ -13,7 +13,7 @@ extern "C" {
 #endif
 
 /**
- * Fill the unused region of stack with a 32-bit user defined patter.
+ * Fill the unused region of stack with a 32-bit user defined pattern.
  * @param pattern A 32-bit value.
  */
 void stack_fill(uint32_t pattern);

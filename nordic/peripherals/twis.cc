@@ -67,16 +67,16 @@ struct twis_control_block_t
      * @note The instance of the registers must match the ISR found in the
      * vector table for this set of registers.
      * @example NRF_TWIS0_BASE must associate with
-     *          irq_type SPIM0_SPIS0_TWIS0_TWIS0_SPI0_TWI0_IRQn whose ISR
-     *          is SPIM0_SPIS0_TWIS0_TWIS0_SPI0_TWI0_IRQHandler().
+     *          irq_type SPIM0_SPIS0_TWIM0_TWIS0_SPI0_TWI0_IRQn whose ISR
+     *          is SPIM0_SPIS0_TWIM0_TWIS0_SPI0_TWI0_IRQHandler().
      */
     NRF_TWIS_Type* const twis_registers;
 
     /**
      * TWI/TWIS peripheral instance IRQ number.
      * This will be one of
-     * - SPIM0_SPIS0_TWIS0_TWIS0_SPI0_TWI0_IRQn,
-     * - SPIM1_SPIS1_TWIS1_TWIS1_SPI1_TWI1_IRQn,
+     * - SPIM0_SPIS0_TWIM0_TWIS0_SPI0_TWI0_IRQn,
+     * - SPIM1_SPIS1_TWIM1_TWIS1_SPI1_TWI1_IRQn,
      * @see association notes in .twis_registers above.
      */
     IRQn_Type const irq_type;
@@ -121,7 +121,7 @@ static struct twis_control_block_t twis_instance_0(NRF_TWIS0_BASE, TWIS0_IRQn);
 static constexpr struct twis_control_block_t* const twis_instance_ptr_0 =
     &twis_instance_0;
 
-extern "C" void SPIM0_SPIS0_TWIS0_TWIS0_SPI0_TWI0_IRQHandler(void)
+extern "C" void SPIM0_SPIS0_TWIM0_TWIS0_SPI0_TWI0_IRQHandler(void)
 {
     irq_handler_twis(&twis_instance_0);
 }
