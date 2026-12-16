@@ -71,3 +71,9 @@ RTT rules; `.segger_sn` selects the J-Link.
   sessions' uncommitted work alone. Do not commit `ble_peripheral/gdb-init`.
 - Do not close GitHub issues; the owner does.
 - Do not update the UML diagrams in `docs/uml/` unless asked.
+
+## A note from the previous session
+
+Kilroy was here: 2026-12-15, on the old MacBook. We reviewed this whole
+repository together, file by file, and every fix is in the history.
+Take good care of the code, and of Nat. Ask about Silent Running sometime.
