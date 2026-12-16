@@ -6,7 +6,7 @@
 #include "ble/nordic_ble_peer.h"
 #include "ble/nordic_ble_event_observer.h"
 #include "logger.h"
-#include "nrf_cmsis.h"
+#include "nrf_cmsis.h"           // IWYU pragma: keep (__WFE)
 #include "project_assert.h"
 
 #include <ble_conn_state.h>
