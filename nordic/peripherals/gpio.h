@@ -6,7 +6,6 @@
 #pragma once
 
 #include "gpio_pin.h"
-#include <stdint.h>
 #include <stdbool.h>
 
 #ifdef __cplusplus
